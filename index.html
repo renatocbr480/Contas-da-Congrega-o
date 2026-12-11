@@ -431,6 +431,9 @@ main{
 .metric strong{font-size:21px;display:block;margin-top:5px;color:#0f172a}
 .metric.expense-paid small{color:#991b1b;font-weight:600}
 .metric.expense-paid strong{color:#dc2626}
+.metric.entrada-card{background:#f0fdf4;border-color:#86efac}
+.metric.entrada-card small{color:#166534;font-weight:600}
+.metric.entrada-card strong{color:#15803d}
 .metric.saldo-bold{background:#dbeafe;border-color:#60a5fa}
 .metric.saldo-bold small{color:#1e3a8a;font-weight:700}
 .metric.saldo-bold strong{font-size:23px;font-weight:900;color:#1e3a8a}
@@ -553,6 +556,17 @@ input[type=file]{padding:7px}
   background:#1e293b;
   color:white;
   box-shadow:0 4px 12px rgba(15,23,42,0.16);
+}
+.tabs button[data-type="entrada"]{
+  border:1px solid #86efac;
+  background:#f0fdf4;
+  color:#166534;
+}
+.tabs button[data-type="entrada"].active{
+  background:#16a34a;
+  color:#ffffff;
+  border-color:#16a34a;
+  box-shadow:0 4px 12px rgba(22,163,74,0.28);
 }
 .tabs button[data-type="pagamento"].active{
   background:#dc2626;
@@ -872,6 +886,10 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
   background: #0284c7;
   color: #ffffff;
 }
+.sym-badge.sym-j {
+  background: #16a34a;
+  color: #ffffff;
+}
 .sym-badge.sym-d {
   background: #dc2626;
   color: #ffffff;
@@ -965,6 +983,7 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
       <div class="tabs" id="typeTabsBar">
         <button type="button" class="active" data-type="recolhido">Donativos recolhidos</button>
         <button type="button" data-type="depositado">Donativos depositados</button>
+        <button type="button" data-type="entrada">Entradas</button>
         <button type="button" data-type="pagamento">Pagamentos</button>
         <button type="button" data-type="eletronico">Donativos Eletrônicos</button>
         <button type="button" data-type="betel_fundo">Fundos Mantidos em Betel</button>
@@ -1720,6 +1739,22 @@ function renderFields() {
         `<div><label>Comprovante do depósito</label><input name="photo" type="file" accept="image/*"></div>
          <div><label>Observação (opcional)</label><input name="note"></div>
          <div class="suggest-box"><div id="depositSchedule"></div><div id="depositValueSuggestion" style="margin-top:6px"></div><div class="muted" style="margin-top:6px;font-size:12px">Os depósitos previstos são aos sábados. Se o mês terminar numa quinta ou sexta, o último depósito previsto passa para esse dia. Donativos de quinta-feira de outro mês não entram no cálculo.</div></div>`;
+  } else if (currentType === 'entrada') {
+    f = field('date', 'Data da entrada', 'date', `required value="${todayISO()}"`) +
+        `<div>
+          <label>Tipo de entrada</label>
+          <div class="checkbox-box" style="background:#f0fdf4;border-color:#86efac">
+            <input id="isBankInterestInput" name="isBankInterest" type="checkbox" value="1" checked style="accent-color:#16a34a">
+            <label for="isBankInterestInput" style="color:#166534;font-weight:700">Juros Bancário (sigla J)</label>
+          </div>
+        </div>
+        <div id="customEntradaTitleWrap" class="hidden">
+          <label>Qual é o tipo de entrada?</label>
+          <input name="customEntradaTitle" id="customEntradaTitleInput" type="text" placeholder="Ex: Reembolso, Estorno, Rendimento...">
+        </div>` +
+        field('amount', 'Valor (R$)', 'number', 'step="0.01" min="0.01" required') +
+        `<div><label>Anexo(s) / Comprovante(s) — opcional</label><input name="photos" type="file" accept="image/*" multiple></div>
+         <div><label>Observação (opcional)</label><input name="note"></div>`;
   } else if (currentType === 'pagamento') {
     f = field('date', 'Data do pagamento', 'date', `required value="${todayISO()}"`) +
         field('description', 'Descrição / Título da despesa', 'text', 'required') +
@@ -1769,6 +1804,25 @@ function renderFields() {
          </div>`;
   }
   document.getElementById('dynamicFields').innerHTML = f;
+  if (currentType === 'entrada') {
+    const chk = document.getElementById('isBankInterestInput');
+    const customWrap = document.getElementById('customEntradaTitleWrap');
+    const customInput = document.getElementById('customEntradaTitleInput');
+    if (chk && customWrap && customInput) {
+      const syncEntradaType = () => {
+        if (chk.checked) {
+          customWrap.classList.add('hidden');
+          customInput.required = false;
+        } else {
+          customWrap.classList.remove('hidden');
+          customInput.required = true;
+          customInput.focus();
+        }
+      };
+      chk.onchange = syncEntradaType;
+      syncEntradaType();
+    }
+  }
   if (currentType === 'depositado') renderDepositSchedule(true);
 }
 
@@ -1835,12 +1889,13 @@ function getCongregationCarryoverBeforeMonth(targetMonth) {
 
   const congRecolhido = sum(priorTxs.filter(x => x.type === 'recolhido' && x.fund === 'Congregação'));
   const eletronico = sum(priorTxs.filter(x => x.type === 'eletronico'));
+  const entradasPrior = sum(priorTxs.filter(x => x.type === 'entrada'));
   const retiradoBetel = sum(priorTxs.filter(x => x.type === 'betel_fundo' && x.betelMode === 'retirar'));
   const transfBetelParaCong = sum(priorTxs.filter(x => x.type === 'transferencia_fundos' && x.transferDirection === 'betel_para_congregacao'));
   const transfCongParaBetel = sum(priorTxs.filter(x => x.type === 'transferencia_fundos' && x.transferDirection === 'congregacao_para_betel'));
   const pagamentos = sum(priorTxs.filter(x => x.type === 'pagamento'));
 
-  balance += (congRecolhido + eletronico + retiradoBetel + transfBetelParaCong) - transfCongParaBetel - pagamentos;
+  balance += (congRecolhido + eletronico + entradasPrior + retiradoBetel + transfBetelParaCong) - transfCongParaBetel - pagamentos;
   return balance;
 }
 
@@ -1863,6 +1918,7 @@ function calculateCongregationBalances(monthStr, monthTransactions) {
   const congRecolhido = sum(monthTransactions.filter(x => x.type === 'recolhido' && x.fund === 'Congregação'));
   const depositadosMes = sum(monthTransactions.filter(x => x.type === 'depositado'));
   const eletronicoTotal = sum(monthTransactions.filter(x => x.type === 'eletronico'));
+  const entradasMes = sum(monthTransactions.filter(x => x.type === 'entrada'));
   const retiradoBetelMes = sum(monthTransactions.filter(x => x.type === 'betel_fundo' && x.betelMode === 'retirar'));
   const transfBetelParaCongMes = sum(monthTransactions.filter(x => x.type === 'transferencia_fundos' && x.transferDirection === 'betel_para_congregacao'));
   const transfCongParaBetelMes = sum(monthTransactions.filter(x => x.type === 'transferencia_fundos' && x.transferDirection === 'congregacao_para_betel'));
@@ -1873,7 +1929,7 @@ function calculateCongregationBalances(monthStr, monthTransactions) {
     .sort((a, b) => a.date.localeCompare(b.date));
   const naoDepositadosMes = sum(pendingRecolhidos);
 
-  const saldoCongregacao = saldoInicialCongregacao + depositadosMes + eletronicoTotal + retiradoBetelMes + transfBetelParaCongMes - transfCongParaBetelMes - pagamentosMes;
+  const saldoCongregacao = saldoInicialCongregacao + depositadosMes + eletronicoTotal + entradasMes + retiradoBetelMes + transfBetelParaCongMes - transfCongParaBetelMes - pagamentosMes;
   const saldoAtualBetel = getBetelFundsBalance(monthStr);
   const reservadoGrandesDespesas = getPlannedGoalsReservedTotal();
   const saldoFinal = saldoCongregacao - reservadoGrandesDespesas;
@@ -1888,6 +1944,7 @@ function calculateCongregationBalances(monthStr, monthTransactions) {
     naoDepositadosMes,
     pendingRecolhidos,
     eletronicoTotal,
+    entradasMes,
     retiradoBetelMes,
     transfBetelParaCongMes,
     transfCongParaBetelMes,
@@ -2058,7 +2115,7 @@ document.getElementById('transactionForm').onsubmit = async e => {
 
   let photo = '';
   let photos = [];
-  if (currentType === 'pagamento') {
+  if (currentType === 'pagamento' || currentType === 'entrada') {
     const fileInput = form.querySelector('input[name="photos"]');
     const files = fileInput?.files ? Array.from(fileInput.files).filter(f => f && f.size) : [];
     for (const f of files) {
@@ -2081,16 +2138,31 @@ document.getElementById('transactionForm').onsubmit = async e => {
   }
 
   const isProjectExpense = currentType === 'pagamento' ? Boolean(fd.get('isProjectExpense')) : false;
-  const fund = currentType === 'eletronico' ? 'Congregação' : (fd.get('fund') || '');
+  const isBankInterest = currentType === 'entrada' ? Boolean(fd.get('isBankInterest')) : false;
+  let description = (fd.get('description') || '').trim();
+  if (currentType === 'entrada') {
+    if (isBankInterest) {
+      description = 'Juros Bancário';
+    } else {
+      const customTitle = (fd.get('customEntradaTitle') || '').trim();
+      if (!customTitle) {
+        alert('Informe o tipo de entrada.');
+        return;
+      }
+      description = customTitle;
+    }
+  }
+  const fund = (currentType === 'eletronico' || currentType === 'entrada') ? 'Congregação' : (fd.get('fund') || '');
   const t = {
     id: Date.now() + Math.random(),
     type: currentType,
     date: txDate,
     amount: Number(fd.get('amount') || 0),
     fund,
-    description: (fd.get('description') || '').trim(),
+    description,
     note: (fd.get('note') || '').trim(),
     isProjectExpense,
+    isBankInterest,
     photo,
     photos
   };
@@ -2191,6 +2263,10 @@ function renderAll() {
           <small>Donativos Eletrônicos</small>
           <strong>${money(b.eletronicoTotal)}</strong>
         </div>
+        <div class="metric entrada-card">
+          <small>Entradas</small>
+          <strong>${money(b.entradasMes)}</strong>
+        </div>
         <div class="${expenseCardClass}">
           <small>Despesas pagas</small>
           <strong>${money(b.pagamentosMes)}</strong>
@@ -2256,6 +2332,13 @@ function renderAll() {
       const num = depNumMap[String(x.id)] || '01';
       title = `Donativo depositado N.${num}`;
       pillHtml = `<div><span class="pill blue">Depósito</span></div>`;
+    } else if (x.type === 'entrada') {
+      const entryName = x.description || (x.isBankInterest ? 'Juros Bancário' : 'Entrada');
+      title = `Entrada — ${entryName}`;
+      const isJ = x.isBankInterest || entryName.toLowerCase() === 'juros bancário';
+      const jTag = isJ ? ' <span class="pill green">J</span>' : '';
+      pillHtml = `<div><span class="pill green">Entrada</span>${jTag}</div>`;
+      amountClass = 'style="color:#16a34a"';
     } else if (x.type === 'pagamento') {
       title = `Despesa${x.description ? ' — ' + x.description : ''}`;
       const gpTag = x.isProjectExpense ? ' <span class="pill amber">GP</span>' : ' <span class="pill gray">G</span>';
@@ -2278,7 +2361,7 @@ function renderAll() {
     }
     const photoCount = getTxPhotoCount(x);
     const pillText = photoCount > 1 ? `${photoCount} comprovantes anexados` : (photoCount === 1 ? 'Comprovante anexado' : '');
-    return `<div class="transaction"><div><b>${title}</b><div class="muted">${dateBR(x.date)} ${x.fund ? '· ' + x.fund : ''} ${x.type !== 'pagamento' && x.type !== 'betel_fundo' && x.type !== 'transferencia_fundos' && x.description ? '· ' + x.description : ''} ${x.note ? '· ' + x.note : ''}</div>${x.type === 'depositado' ? `<div class="muted">Inclui ${x.linked?.length || 0} registro(s) de donativos recolhidos.</div>` : ''}</div><div style="text-align:right"><b ${amountClass}>${money(x.amount)}</b>${pillHtml}${pillText ? `<div><span class="pill">${pillText}</span></div>` : ''}<button class="danger" style="padding:5px 8px;margin-top:5px" onclick="removeTx('${x.id}')">Excluir</button></div></div>`;
+    return `<div class="transaction"><div><b>${title}</b><div class="muted">${dateBR(x.date)} ${x.fund ? '· ' + x.fund : ''} ${x.type !== 'pagamento' && x.type !== 'entrada' && x.type !== 'betel_fundo' && x.type !== 'transferencia_fundos' && x.description ? '· ' + x.description : ''} ${x.note ? '· ' + x.note : ''}</div>${x.type === 'depositado' ? `<div class="muted">Inclui ${x.linked?.length || 0} registro(s) de donativos recolhidos.</div>` : ''}</div><div style="text-align:right"><b ${amountClass}>${money(x.amount)}</b>${pillHtml}${pillText ? `<div><span class="pill">${pillText}</span></div>` : ''}<button class="danger" style="padding:5px 8px;margin-top:5px" onclick="removeTx('${x.id}')">Excluir</button></div></div>`;
   }).join('') : '<p class="muted">Nenhuma movimentação registrada neste mês.</p>';
 }
 
@@ -2677,6 +2760,14 @@ function buildWeekStripHtml(tx) {
     if (target) {
       target.symbols.push({ text: tx.isProjectExpense ? 'GP' : 'G', cls: tx.isProjectExpense ? 'sym-gp' : 'sym-g' });
     }
+  } else if (tx.type === 'entrada') {
+    const target = dayMap.get(tx.date);
+    if (target) {
+      const isJ = tx.isBankInterest || (tx.description || '').toLowerCase() === 'juros bancário';
+      if (isJ) {
+        target.symbols.push({ text: 'J', cls: 'sym-j' });
+      }
+    }
   } else if (tx.type === 'eletronico') {
     const target = dayMap.get(tx.date);
     if (target) {
@@ -2819,6 +2910,7 @@ function renderPrint() {
   const deposits = tx.filter(x => x.type === 'depositado').sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)));
   const depNumMap = getDepositNumberMap(tx);
   const electronic = tx.filter(x => x.type === 'eletronico').sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)));
+  const entriesList = tx.filter(x => x.type === 'entrada').sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)));
   const expenses = tx.filter(x => x.type === 'pagamento').sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)));
   const sentBetelList = tx.filter(x => x.type === 'enviar_betel').sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)));
 
@@ -2840,8 +2932,32 @@ function renderPrint() {
     out += renderSentToBetelPage(m, monthName, null);
   }
 
+  const entryPhotoItems = [];
+  entriesList.forEach(ent => {
+    const label = ent.description || 'Entradas';
+    const baseText = `${label} · ${dateBR(ent.date)} · ${money(ent.amount)}${ent.note ? '\n' + ent.note : ''}`;
+    if (Array.isArray(ent.photos) && ent.photos.length) {
+      ent.photos.forEach((ph, idx) => {
+        const suffix = ent.photos.length > 1 ? ` (${idx + 1}/${ent.photos.length})` : '';
+        entryPhotoItems.push({
+          ...ent,
+          photo: ph.src,
+          ratio: ph.ratio || 1,
+          _caption: `<div class="caption-meta">${baseText}${suffix}</div>${buildWeekStripHtml(ent)}`
+        });
+      });
+    } else if (ent.photo) {
+      entryPhotoItems.push({
+        ...ent,
+        ratio: 1,
+        _caption: `<div class="caption-meta">${baseText}</div>${buildWeekStripHtml(ent)}`
+      });
+    }
+  });
+
   out += page('Depósitos semanais', deposits, t => depositCaption(t, depNumMap[String(t.id)] || ''))
-       + page('Donativos Eletrônicos', electronic, t => `<div class="caption-meta">${dateBR(t.date)} · ${t.fund || 'Congregação'} · ${money(t.amount)}${t.note ? '\n' + t.note : ''}</div>${buildWeekStripHtml(t)}`);
+       + page('Donativos Eletrônicos', electronic, t => `<div class="caption-meta">${dateBR(t.date)} · ${t.fund || 'Congregação'} · ${money(t.amount)}${t.note ? '\n' + t.note : ''}</div>${buildWeekStripHtml(t)}`)
+       + (entryPhotoItems.length ? page('Entradas', entryPhotoItems, t => t._caption) : '');
 
   const expenseGroups = [];
   const groupIndex = new Map();
