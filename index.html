@@ -510,7 +510,24 @@ main{
 
 label{display:block;font-size:13px;font-weight:650;color:#475569;margin:0 0 5px}
 input,select,textarea{width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px;background:white;color:#172033}
+input[type=checkbox]{width:auto;padding:0;accent-color:#2563eb;cursor:pointer}
 input[type=file]{padding:7px}
+.checkbox-box{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:10px 12px;
+  border:1px solid #cbd5e1;
+  border-radius:8px;
+  background:#f8fafc;
+  min-height:42px;
+}
+.checkbox-box label{
+  margin:0;
+  cursor:pointer;
+  color:#1e293b;
+  font-size:13.5px;
+}
 .formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;align-items:end}
 .hidden{display:none!important}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
@@ -644,7 +661,7 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
 }
 .betel-receipt-box img{
   max-width:100%;
-  max-height:96mm;
+  max-height:70%;
   width:auto;
   height:auto;
   object-fit:contain;
@@ -723,7 +740,7 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
 .receipt-row{
   display:flex;
   justify-content:center;
-  align-items:flex-start;
+  align-items:stretch;
   gap:4mm;
   width:100%;
   flex:1;
@@ -732,6 +749,7 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
 .receipt-item{
   flex:1;
   min-width:0;
+  height:100%;
   max-height:100%;
   display:flex;
   flex-direction:column;
@@ -741,23 +759,105 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
 }
 .receipt-item img{
   width:auto;
-  height:auto;
+  height:70%;
   max-width:100%;
-  max-height:calc(100% - 11mm);
+  max-height:70%;
   object-fit:contain;
   object-position:top center;
   display:block;
+  flex-shrink:0;
 }
 .receipt-item .caption{
-  font-size:10px;
+  font-size:9.5px;
   line-height:1.25;
   text-align:center;
   width:100%;
-  white-space:pre-line;
   margin-top:1.5mm;
-  flex-shrink:0;
+  flex:1;
+  min-height:0;
+  color:#1e293b;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:flex-start;
+  gap:1.2mm;
+}
+.caption-meta{
+  white-space:pre-line;
+  font-size:9.5px;
+  line-height:1.2;
+}
+
+/* Faixa semanal do calendário abaixo do comprovante */
+.week-strip{
+  display:grid;
+  grid-template-columns:repeat(7,1fr);
+  width:100%;
+  max-width:96%;
+  border:1px solid #94a3b8;
+  border-radius:4px;
+  overflow:hidden;
+  background:#ffffff;
+  margin-top:0.8mm;
+}
+.week-day-cell{
+  position:relative;
+  min-height:11.5mm;
+  padding:1mm 1.5mm;
+  border-right:1px solid #cbd5e1;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:9px;
+  font-weight:700;
   color:#1e293b;
 }
+.week-day-cell:last-child{
+  border-right:0;
+}
+.week-day-cell.active-day{
+  background:#eff6ff;
+}
+.week-day-num{
+  z-index:1;
+  font-size:9.5px;
+  font-weight:800;
+  color:#0f172a;
+}
+.sym-tl{
+  position:absolute;
+  top:0.5mm;
+  left:1mm;
+  font-size:7.2px;
+  font-weight:800;
+  line-height:1;
+  color:#1d4ed8;
+}
+.sym-tr{
+  position:absolute;
+  top:0.5mm;
+  right:1mm;
+  font-size:7.2px;
+  font-weight:800;
+  line-height:1;
+  color:#b91c1c;
+}
+.sym-tr.sym-ce{
+  color:#0369a1;
+}
+.sym-br{
+  position:absolute;
+  bottom:0.5mm;
+  right:1mm;
+  font-size:8.4px;
+  font-weight:900;
+  line-height:1;
+  color:#ffffff;
+  background:#1e3a8a;
+  padding:0.4mm 1mm;
+  border-radius:2px;
+}
+
 .empty-page-space{flex:1}
 
 @media(max-width:800px){
@@ -773,7 +873,7 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
   .auth-screen,.sync-badge,.fab-tx,.menu-wrapper,.tx-drawer,.drawer-backdrop,main{display:none!important}
   .print-area{display:block!important}
   .a4-page{margin:0;width:210mm;height:297mm;box-shadow:none}
-  .print-head,.betel-summary-box,.group-badge{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .print-head,.betel-summary-box,.group-badge,.week-day-cell,.sym-br{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
 </head>
@@ -1584,7 +1684,8 @@ function renderFields() {
     f = field('date', 'Data do pagamento', 'date', `required value="${todayISO()}"`) +
         field('description', 'Descrição / Título da despesa', 'text', 'required') +
         field('amount', 'Valor (R$)', 'number', 'step="0.01" min="0.01" required') +
-        `<div><label>Comprovante(s) — pode anexar mais de uma foto</label><input name="photos" type="file" accept="image/*" multiple></div>`;
+        `<div><label>Comprovante(s) — pode anexar mais de uma foto</label><input name="photos" type="file" accept="image/*" multiple></div>
+         <div><label>Tipo de gasto</label><div class="checkbox-box"><input id="isProjectExpenseInput" name="isProjectExpense" type="checkbox" value="1"><label for="isProjectExpenseInput">Gastos com Projeto (GP)</label></div></div>`;
   } else if (currentType === 'eletronico') {
     f = field('date', 'Data do donativo eletrônico', 'date', `required value="${todayISO()}"`) +
         field('amount', 'Valor (R$)', 'number', 'step="0.01" min="0.01" required') +
@@ -1939,6 +2040,7 @@ document.getElementById('transactionForm').onsubmit = async e => {
     }
   }
 
+  const isProjectExpense = currentType === 'pagamento' ? Boolean(fd.get('isProjectExpense')) : false;
   const fund = currentType === 'eletronico' ? 'Congregação' : (fd.get('fund') || '');
   const t = {
     id: Date.now() + Math.random(),
@@ -1948,6 +2050,7 @@ document.getElementById('transactionForm').onsubmit = async e => {
     fund,
     description: (fd.get('description') || '').trim(),
     note: (fd.get('note') || '').trim(),
+    isProjectExpense,
     photo,
     photos
   };
@@ -2121,7 +2224,8 @@ function renderAll() {
       pillHtml = `<div><span class="pill blue">Depósito</span></div>`;
     } else if (x.type === 'pagamento') {
       title = `Despesa${x.description ? ' — ' + x.description : ''}`;
-      pillHtml = `<div><span class="pill red">Despesa paga</span></div>`;
+      const gpTag = x.isProjectExpense ? ' <span class="pill amber">GP</span>' : ' <span class="pill gray">G</span>';
+      pillHtml = `<div><span class="pill red">Despesa paga</span>${gpTag}</div>`;
       amountClass = 'style="color:#dc2626"';
     } else if (x.type === 'betel_fundo') {
       const isWithdraw = x.betelMode === 'retirar';
@@ -2508,6 +2612,78 @@ function renderDocs() {
 }
 
 function fmtShort(s) { return String(Number(s.slice(8, 10))).padStart(2, '0'); }
+
+/* Gera a faixa semanal de segunda a domingo com os símbolos da transação */
+function buildWeekStripHtml(tx) {
+  if (!tx || !tx.date || !/^\d{4}-\d{2}-\d{2}$/.test(tx.date)) return '';
+  const [y, m, d] = tx.date.split('-').map(Number);
+  const baseDate = new Date(y, m - 1, d);
+  const monOffset = (baseDate.getDay() + 6) % 7; // Segunda = 0, Domingo = 6
+  const monday = new Date(y, m - 1, d - monOffset);
+
+  const weekDays = [];
+  for (let i = 0; i < 7; i++) {
+    const cur = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+    const iso = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`;
+    weekDays.push({
+      iso,
+      dayNum: cur.getDate(),
+      tl: '',
+      tr: '',
+      trClass: 'sym-tr',
+      br: '',
+      active: iso === tx.date
+    });
+  }
+
+  const dayMap = new Map(weekDays.map(wd => [wd.iso, wd]));
+
+  if (tx.type === 'pagamento') {
+    const target = dayMap.get(tx.date);
+    if (target) {
+      target.tr = tx.isProjectExpense ? 'GP' : 'G';
+    }
+  } else if (tx.type === 'eletronico') {
+    const target = dayMap.get(tx.date);
+    if (target) {
+      target.tr = 'CE';
+      target.trClass = 'sym-tr sym-ce';
+    }
+  } else if (tx.type === 'depositado') {
+    const depositCell = dayMap.get(tx.date);
+    if (depositCell) {
+      depositCell.br = 'D';
+      depositCell.active = true;
+    }
+    const linkedItems = (tx.linked || [])
+      .map(id => db.transactions.find(x => String(x.id) === String(id)))
+      .filter(Boolean);
+
+    linkedItems.forEach(rec => {
+      const cell = dayMap.get(rec.date);
+      if (!cell) return;
+      cell.active = true;
+      if (rec.fund === 'Obra Mundial') {
+        cell.tl = 'O';
+      } else if (rec.fund === 'Congregação') {
+        cell.tr = 'C';
+        cell.trClass = 'sym-tr';
+      }
+    });
+  }
+
+  const cellsHtml = weekDays.map(wd => `
+    <div class="week-day-cell${wd.active ? ' active-day' : ''}">
+      ${wd.tl ? `<span class="sym-tl">${wd.tl}</span>` : ''}
+      ${wd.tr ? `<span class="${wd.trClass}">${wd.tr}</span>` : ''}
+      <span class="week-day-num">${wd.dayNum}</span>
+      ${wd.br ? `<span class="sym-br">${wd.br}</span>` : ''}
+    </div>
+  `).join('');
+
+  return `<div class="week-strip">${cellsHtml}</div>`;
+}
+
 function depositCaption(t, numStr = '') {
   const linked = (t.linked || []).map(id => db.transactions.find(x => x.id === id)).filter(Boolean);
   let lines = [];
@@ -2519,7 +2695,7 @@ function depositCaption(t, numStr = '') {
   }
   lines.push(`Total — ${money(t.amount || sum(linked))}`);
   if (t.note) lines.push(t.note);
-  return lines.join('\n');
+  return `<div class="caption-meta">${lines.join('\n')}</div>${buildWeekStripHtml(t)}`;
 }
 
 function orderRowTallestFirst(rowItems) {
@@ -2631,7 +2807,7 @@ function renderPrint() {
   }
 
   out += page('Depósitos semanais', deposits, t => depositCaption(t, depNumMap[String(t.id)] || ''))
-       + page('Donativos Eletrônicos', electronic, t => `${dateBR(t.date)} · ${t.fund || 'Congregação'} · ${money(t.amount)}${t.note ? '\n' + t.note : ''}`);
+       + page('Donativos Eletrônicos', electronic, t => `<div class="caption-meta">${dateBR(t.date)} · ${t.fund || 'Congregação'} · ${money(t.amount)}${t.note ? '\n' + t.note : ''}</div>${buildWeekStripHtml(t)}`);
 
   const expenseGroups = [];
   const groupIndex = new Map();
@@ -2641,7 +2817,7 @@ function renderPrint() {
       groupIndex.set(key, expenseGroups.length);
       expenseGroups.push({ title: key, items: [] });
     }
-    const baseCaption = `${exp.description || key} · ${dateBR(exp.date)} · ${money(exp.amount)}${exp.note ? '\n' + exp.note : ''}`;
+    const baseText = `${exp.description || key} · ${dateBR(exp.date)} · ${money(exp.amount)}${exp.note ? '\n' + exp.note : ''}`;
     if (Array.isArray(exp.photos) && exp.photos.length) {
       exp.photos.forEach((ph, idx) => {
         const suffix = exp.photos.length > 1 ? ` (${idx + 1}/${exp.photos.length})` : '';
@@ -2649,14 +2825,14 @@ function renderPrint() {
           ...exp,
           photo: ph.src,
           ratio: ph.ratio || 1,
-          _caption: `${baseCaption}${suffix}`
+          _caption: `<div class="caption-meta">${baseText}${suffix}</div>${buildWeekStripHtml(exp)}`
         });
       });
     } else if (exp.photo) {
       expenseGroups[groupIndex.get(key)].items.push({
         ...exp,
         ratio: 1,
-        _caption: baseCaption
+        _caption: `<div class="caption-meta">${baseText}</div>${buildWeekStripHtml(exp)}`
       });
     }
   });
@@ -2665,7 +2841,7 @@ function renderPrint() {
     out += page(
       grp.title.toUpperCase(),
       grp.items,
-      t => t._caption || `${t.description || grp.title} · ${dateBR(t.date)} · ${money(t.amount)}`,
+      t => t._caption || `<div class="caption-meta">${t.description || grp.title} · ${dateBR(t.date)} · ${money(t.amount)}</div>${buildWeekStripHtml(t)}`,
       true
     );
   });
