@@ -788,74 +788,101 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
   line-height:1.2;
 }
 
-/* Faixa semanal do calendário abaixo do comprovante */
-.week-strip{
-  display:grid;
-  grid-template-columns:repeat(7,1fr);
-  width:100%;
-  max-width:96%;
-  border:1px solid #94a3b8;
-  border-radius:4px;
-  overflow:hidden;
-  background:#ffffff;
-  margin-top:0.8mm;
+/* FAIXA SEMANAL DISCRETA E REALISTA (Estilo Agenda/Calendário Elegante) */
+.week-strip {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  width: 100%;
+  max-width: 96%;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #ffffff;
+  margin-top: 2mm;
+  font-family: inherit;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.04);
 }
-.week-day-cell{
-  position:relative;
-  min-height:11.5mm;
-  padding:1mm 1.5mm;
-  border-right:1px solid #cbd5e1;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  font-size:9px;
-  font-weight:700;
-  color:#1e293b;
+.week-day-cell {
+  position: relative;
+  min-height: 14mm;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-right: 1px solid #e2e8f0;
+  padding: 1.5mm 0;
 }
-.week-day-cell:last-child{
-  border-right:0;
+.week-day-cell:last-child {
+  border-right: none;
 }
-.week-day-cell.active-day{
-  background:#eff6ff;
+.week-day-cell.active-day {
+  background: #f0f7ff;
 }
-.week-day-num{
-  z-index:1;
-  font-size:9.5px;
-  font-weight:800;
-  color:#0f172a;
+.week-day-header {
+  font-size: 8.5px;
+  font-weight: 500;
+  color: #64748b;
+  text-transform: capitalize;
+  margin-bottom: 2px;
 }
-.sym-tl{
-  position:absolute;
-  top:0.5mm;
-  left:1mm;
-  font-size:7.2px;
-  font-weight:800;
-  line-height:1;
-  color:#1d4ed8;
+.week-day-cell.active-day .week-day-header {
+  color: #2563eb;
+  font-weight: 600;
 }
-.sym-tr{
-  position:absolute;
-  top:0.5mm;
-  right:1mm;
-  font-size:7.2px;
-  font-weight:800;
-  line-height:1;
-  color:#b91c1c;
+.week-day-num {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e293b;
+  line-height: 1;
 }
-.sym-tr.sym-ce{
-  color:#0369a1;
+.week-day-cell.active-day .week-day-num {
+  color: #1d4ed8;
 }
-.sym-br{
-  position:absolute;
-  bottom:0.5mm;
-  right:1mm;
-  font-size:8.4px;
-  font-weight:900;
-  line-height:1;
-  color:#ffffff;
-  background:#1e3a8a;
-  padding:0.4mm 1mm;
-  border-radius:2px;
+
+/* Símbolos elegantes em crachás discretos e nítidos */
+.sym-container {
+  display: flex;
+  gap: 3px;
+  justify-content: center;
+  align-items: center;
+  min-height: 4mm;
+  margin-top: 3px;
+}
+.sym-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 7.5px;
+  font-weight: 800;
+  border-radius: 50%;
+  width: 12px;
+  height: 12px;
+  text-align: center;
+  line-height: 1;
+}
+.sym-badge.sym-o {
+  background: #2563eb;
+  color: #ffffff;
+}
+.sym-badge.sym-c {
+  background: #38bdf8;
+  color: #0369a1;
+}
+.sym-badge.sym-ce {
+  background: #0284c7;
+  color: #ffffff;
+}
+.sym-badge.sym-d {
+  background: #dc2626;
+  color: #ffffff;
+}
+.sym-badge.sym-g {
+  background: #64748b;
+  color: #ffffff;
+}
+.sym-badge.sym-gp {
+  background: #d97706;
+  color: #ffffff;
 }
 
 .empty-page-space{flex:1}
@@ -873,7 +900,7 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
   .auth-screen,.sync-badge,.fab-tx,.menu-wrapper,.tx-drawer,.drawer-backdrop,main{display:none!important}
   .print-area{display:block!important}
   .a4-page{margin:0;width:210mm;height:297mm;box-shadow:none}
-  .print-head,.betel-summary-box,.group-badge,.week-day-cell,.sym-br{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .print-head,.betel-summary-box,.group-badge,.week-day-cell,.sym-badge{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
 </head>
@@ -952,7 +979,7 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
         </div>
       </form>
     </div>
-  </aside>
+  </</aside>
 
   <main>
     <section id="contas" class="view active">
@@ -1719,7 +1746,7 @@ function renderFields() {
     const obraVal = getMonthObraDonations(m);
     const totalCalc = resVal + obraVal;
     f = field('date', 'Data da confirmação do envio', 'date', `required value="${todayISO()}"`) +
-        field('amount', 'Valor total confirmado (R$)', 'number', `step="0.01" min="0" required value="${totalCalc.toFixed(2)}"`) +
+        field('amount', 'Valor total confirmed (R$)', 'number', `step="0.01" min="0" required value="${totalCalc.toFixed(2)}"`) +
         `<div><label>Foto do recibo de envio para Betel</label><input name="photo" type="file" accept="image/*" required></div>
          <div><label>Observação (opcional)</label><input name="note" placeholder="Ex: Remessa mensal confirmada"></div>
          <div class="suggest-box" style="background:#fefce8;border-color:#eab308;color:#713f12">
@@ -2613,7 +2640,7 @@ function renderDocs() {
 
 function fmtShort(s) { return String(Number(s.slice(8, 10))).padStart(2, '0'); }
 
-/* Gera a faixa semanal de segunda a domingo com os símbolos da transação */
+/* Gera a faixa semanal de segunda a domingo com os símbolos da transação de forma discreta e bonita */
 function buildWeekStripHtml(tx) {
   if (!tx || !tx.date || !/^\d{4}-\d{2}-\d{2}$/.test(tx.date)) return '';
   const [y, m, d] = tx.date.split('-').map(Number);
@@ -2622,16 +2649,16 @@ function buildWeekStripHtml(tx) {
   const monday = new Date(y, m - 1, d - monOffset);
 
   const weekDays = [];
+  const dayNames = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+
   for (let i = 0; i < 7; i++) {
     const cur = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
     const iso = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`;
     weekDays.push({
       iso,
-      dayNum: cur.getDate(),
-      tl: '',
-      tr: '',
-      trClass: 'sym-tr',
-      br: '',
+      dayName: dayNames[i],
+      dayNum: String(cur.getDate()).padStart(2, '0'),
+      symbols: [], // Array de crachás
       active: iso === tx.date
     });
   }
@@ -2641,18 +2668,17 @@ function buildWeekStripHtml(tx) {
   if (tx.type === 'pagamento') {
     const target = dayMap.get(tx.date);
     if (target) {
-      target.tr = tx.isProjectExpense ? 'GP' : 'G';
+      target.symbols.push({ text: tx.isProjectExpense ? 'GP' : 'G', cls: tx.isProjectExpense ? 'sym-gp' : 'sym-g' });
     }
   } else if (tx.type === 'eletronico') {
     const target = dayMap.get(tx.date);
     if (target) {
-      target.tr = 'CE';
-      target.trClass = 'sym-tr sym-ce';
+      target.symbols.push({ text: 'CE', cls: 'sym-ce' });
     }
   } else if (tx.type === 'depositado') {
     const depositCell = dayMap.get(tx.date);
     if (depositCell) {
-      depositCell.br = 'D';
+      depositCell.symbols.push({ text: 'D', cls: 'sym-d' });
       depositCell.active = true;
     }
     const linkedItems = (tx.linked || [])
@@ -2664,22 +2690,23 @@ function buildWeekStripHtml(tx) {
       if (!cell) return;
       cell.active = true;
       if (rec.fund === 'Obra Mundial') {
-        cell.tl = 'O';
+        if (!cell.symbols.some(s => s.text === 'O')) cell.symbols.push({ text: 'O', cls: 'sym-o' });
       } else if (rec.fund === 'Congregação') {
-        cell.tr = 'C';
-        cell.trClass = 'sym-tr';
+        if (!cell.symbols.some(s => s.text === 'C')) cell.symbols.push({ text: 'C', cls: 'sym-c' });
       }
     });
   }
 
-  const cellsHtml = weekDays.map(wd => `
-    <div class="week-day-cell${wd.active ? ' active-day' : ''}">
-      ${wd.tl ? `<span class="sym-tl">${wd.tl}</span>` : ''}
-      ${wd.tr ? `<span class="${wd.trClass}">${wd.tr}</span>` : ''}
-      <span class="week-day-num">${wd.dayNum}</span>
-      ${wd.br ? `<span class="sym-br">${wd.br}</span>` : ''}
-    </div>
-  `).join('');
+  const cellsHtml = weekDays.map(wd => {
+    const symsHtml = wd.symbols.map(s => `<span class="sym-badge ${s.cls}">${s.text}</span>`).join('');
+    return `
+      <div class="week-day-cell${wd.active ? ' active-day' : ''}">
+        <span class="week-day-header">${wd.dayName}</span>
+        <span class="week-day-num">${wd.dayNum}</span>
+        <div class="sym-container">${symsHtml}</div>
+      </div>
+    `;
+  }).join('');
 
   return `<div class="week-strip">${cellsHtml}</div>`;
 }
