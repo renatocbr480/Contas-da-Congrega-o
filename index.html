@@ -5,7 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Contas da Congregação</title>
 <style>
-:root{--navy:#1e293b;--blue:#2563eb;--bg:#f1f5f9;--line:#dbe2ea;--muted:#64748b}
+:root{
+  --navy:#1e293b;
+  --blue:#2563eb;
+  --bg:#f1f5f9;
+  --line:#dbe2ea;
+  --muted:#64748b;
+  --betel-bg:#fefce8;
+  --betel-border:#facc15;
+  --betel-soft:#fef08a;
+  --betel-text:#854d0e;
+}
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:#172033}
 button,input,select,textarea{font:inherit}
@@ -17,6 +27,7 @@ button.secondary{background:#e2e8f0;color:#172033}
 button.danger{background:#dc2626;color:white}
 button.warning{background:#f59e0b;color:#172033}
 button.success{background:#16a34a;color:white}
+button.betel-btn{background:#eab308;color:#1e293b}
 
 /* Tela de Login Google */
 .auth-screen{
@@ -224,7 +235,7 @@ button.success{background:#16a34a;color:white}
 .navbtn.logout{color:#dc2626;margin-top:4px;border-top:1px solid var(--line);border-radius:0 0 9px 9px;padding-top:12px}
 .navbtn.logout:hover{background:#fef2f2}
 
-/* Gaveta lateral de transações (80% da tela, esquerda para direita) */
+/* Gaveta lateral de transações (70% da tela, esquerda para direita) */
 .drawer-backdrop{
   position:fixed;
   inset:0;
@@ -243,7 +254,7 @@ button.success{background:#16a34a;color:white}
   top:0;
   left:0;
   bottom:0;
-  width:80vw;
+  width:70vw;
   max-width:1100px;
   background:white;
   z-index:60;
@@ -280,14 +291,87 @@ main{
 .page-title{font-size:25px;margin:0 0 5px}
 .sub{color:var(--muted);margin:0 0 20px}
 .panel{background:white;border:1px solid var(--line);border-radius:14px;padding:18px;margin:14px 0;box-shadow:0 2px 8px #0f172a08}
+.panel.betel-panel{
+  background:var(--betel-bg);
+  border-color:var(--betel-border);
+}
+
+/* Blocos separados no resumo do mês */
+.summary-sections{
+  display:flex;
+  flex-direction:column;
+  gap:22px;
+  margin-top:18px;
+}
+.summary-group{
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:16px;
+  background:#fafcff;
+}
+.summary-group.donations-group{
+  background:#f8fafc;
+  border-color:#cbd5e1;
+}
+.summary-group.congregation-group{
+  background:#eff6ff66;
+  border-color:#bfdbfe;
+}
+.summary-group.betel-group{
+  background:var(--betel-bg);
+  border-color:var(--betel-border);
+}
+.summary-group-header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:8px;
+  margin-bottom:12px;
+  padding-bottom:8px;
+  border-bottom:1px solid rgba(15,23,42,0.08);
+}
+.group-badge{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  font-size:15px;
+  font-weight:800;
+  padding:6px 12px;
+  border-radius:9px;
+}
+.group-badge.donations{background:#dbeafe;color:#1e3a8a}
+.group-badge.congregation{background:#1d4ed8;color:#ffffff}
+.group-badge.betel{background:#fef08a;color:#713f12;border:1px solid #eab308}
+
+.pending-box{
+  margin-top:12px;
+  padding:12px 14px;
+  border-radius:10px;
+  background:#ffffff;
+  border:1px dashed #94a3b8;
+  font-size:13.5px;
+  line-height:1.5;
+}
+
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
-.metric{background:#f8fafc;border:1px solid var(--line);padding:14px;border-radius:11px}
-.metric small{display:block;color:var(--muted)}
-.metric strong{font-size:21px;display:block;margin-top:5px}
+.metric{background:#ffffff;border:1px solid var(--line);padding:14px;border-radius:11px}
+.metric small{display:block;color:var(--muted);font-size:12.5px}
+.metric strong{font-size:21px;display:block;margin-top:5px;color:#0f172a}
+.metric.expense-paid small{color:#991b1b;font-weight:600}
+.metric.expense-paid strong{color:#dc2626}
+.metric.saldo-bold{background:#dbeafe;border-color:#60a5fa}
+.metric.saldo-bold small{color:#1e3a8a;font-weight:700}
+.metric.saldo-bold strong{font-size:23px;font-weight:900;color:#1e3a8a}
+.metric.betel-card{background:#fef9c3;border-color:#facc15}
+.metric.betel-card small{color:#854d0e;font-weight:600}
+.metric.betel-card strong{color:#713f12}
+.metric.betel-card-strong{background:#fef08a;border-color:#eab308}
+.metric.betel-card-strong small{color:#713f12;font-weight:700}
+.metric.betel-card-strong strong{font-size:23px;font-weight:900;color:#713f12}
+
 .metric.highlight{background:#eff6ff;border-color:#bfdbfe}
 .metric.highlight strong{color:#1d4ed8}
-.metric.betel{background:#f0fdf4;border-color:#bbf7d0}
-.metric.betel strong{color:#15803d}
 .metric.final-balance{background:#f8fafc;border-color:#94a3b8}
 .metric.final-balance strong{color:#0f172a}
 .metric.alert-over{background:#fef2f2;border-color:#fecaca}
@@ -359,9 +443,35 @@ input[type=file]{padding:7px}
 .formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;align-items:end}
 .hidden{display:none!important}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.tabs{display:flex;gap:8px;flex-wrap:wrap}
-.tabs button{background:#e2e8f0;color:#334155}
-.tabs button.active{background:#1e293b;color:white}
+
+/* Fileira uniforme de botões de tipo de transação */
+.tabs{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(145px,1fr));
+  gap:8px;
+  align-items:stretch;
+}
+.tabs button{
+  background:#e2e8f0;
+  color:#334155;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  min-height:46px;
+  padding:10px 12px;
+  line-height:1.25;
+}
+.tabs button.active{
+  background:#1e293b;
+  color:white;
+  box-shadow:0 4px 12px rgba(15,23,42,0.16);
+}
+.tabs button[data-type="betel_fundo"].active,
+.tabs button[data-type="enviar_betel"].active{
+  background:#eab308;
+  color:#1e293b;
+}
 
 .panel-header-row{
   display:flex;
@@ -382,7 +492,8 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
 .pill{font-size:12px;background:#eaf0f8;padding:3px 8px;border-radius:20px;display:inline-block}
 .pill.green{background:#dcfce7;color:#166534}
 .pill.blue{background:#dbeafe;color:#1d4ed8}
-.pill.amber{background:#fef3c7;color:#92400e}
+.pill.amber{background:#fef08a;color:#854d0e}
+.pill.red{background:#fee2e2;color:#991b1b}
 .pill.gray{background:#f1f5f9;color:#475569}
 .suggest-box{grid-column:1/-1;background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:13.5px;line-height:1.5}
 .chip-btn{padding:4px 10px;font-size:12.5px;border-radius:999px;background:#dbeafe;color:#1d4ed8;margin:2px 4px 2px 0;font-weight:600}
@@ -425,6 +536,102 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
   align-items:center;
   justify-content:center;
 }
+.print-head.betel-head{
+  background:#ca8a04;
+  color:#111827;
+}
+
+/* Layout especial da folha "Enviado para Betel": Recibo em cima à esquerda + Quadro detalhado em cima à direita */
+.betel-top-split{
+  display:flex;
+  gap:6mm;
+  align-items:flex-start;
+  width:100%;
+  min-height:92mm;
+  max-height:125mm;
+  margin-bottom:4mm;
+}
+.betel-receipt-box{
+  flex:1.15;
+  min-width:0;
+  max-height:100%;
+  border:1px solid #cbd5e1;
+  border-radius:8px;
+  padding:3mm;
+  background:#f8fafc;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:flex-start;
+  overflow:hidden;
+}
+.betel-receipt-box img{
+  max-width:100%;
+  max-height:96mm;
+  width:auto;
+  height:auto;
+  object-fit:contain;
+  object-position:top center;
+  border-radius:4px;
+}
+.betel-receipt-placeholder{
+  width:100%;
+  min-height:60mm;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  color:#64748b;
+  font-size:12px;
+  padding:12px;
+  border:1px dashed #cbd5e1;
+  border-radius:6px;
+}
+.betel-summary-box{
+  flex:0.95;
+  min-width:0;
+  border:2px solid #eab308;
+  background:#fefce8;
+  border-radius:8px;
+  padding:4mm;
+  color:#1e293b;
+}
+.betel-summary-box h3{
+  margin:0 0 3mm;
+  font-size:13pt;
+  color:#713f12;
+  border-bottom:1px solid #facc15;
+  padding-bottom:2mm;
+}
+.betel-summary-table{
+  width:100%;
+  border-collapse:collapse;
+  font-size:10.5pt;
+}
+.betel-summary-table td{
+  padding:2.2mm 1mm;
+  border-bottom:1px solid #fde047;
+}
+.betel-summary-table td:last-child{
+  text-align:right;
+  font-weight:700;
+  white-space:nowrap;
+}
+.betel-summary-table tr.total-row td{
+  border-bottom:0;
+  border-top:2px solid #ca8a04;
+  padding-top:3mm;
+  font-size:11.5pt;
+  font-weight:900;
+  color:#713f12;
+}
+.betel-meta-note{
+  margin-top:2.5mm;
+  font-size:9.5pt;
+  color:#475569;
+  line-height:1.35;
+}
+
 .receipts-container{
   flex:1;
   min-height:0;
@@ -481,13 +688,14 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
   .sync-badge{top:64px;font-size:11.5px;padding:4px 10px}
   .tx-drawer{width:92vw}
   .a4-page{width:100%;height:auto;min-height:900px;padding:18px}
+  .betel-top-split{flex-direction:column;max-height:none}
 }
 @media print{
   body{background:white}
   .auth-screen,.sync-badge,.fab-tx,.menu-wrapper,.tx-drawer,.drawer-backdrop,main{display:none!important}
   .print-area{display:block!important}
   .a4-page{margin:0;width:210mm;height:297mm;box-shadow:none}
-  .print-head{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .print-head,.betel-summary-box,.group-badge{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
 </head>
@@ -544,7 +752,7 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
     </div>
   </div>
 
-  <!-- Painel Lateral Flutuante de Transação (80% da tela, esquerda para direita) -->
+  <!-- Painel Lateral Flutuante de Transação (Esquerda -> Direita, 70% da tela) -->
   <div class="drawer-backdrop" id="drawerBackdrop"></div>
   <aside class="tx-drawer" id="txDrawer" aria-hidden="true">
     <div class="drawer-header">
@@ -553,16 +761,13 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
     </div>
     <div class="drawer-body">
       <p class="muted" style="margin-top:0">Selecione o tipo de movimentação que deseja registrar:</p>
-      <div class="tabs" id="typeTabs">
-        <button type="button" class="active" data-type="recolhido">Donativos recolhidos</button>
-        <button type="button" class="active" data-type="depositado" style="display:none"></button>
-      </div>
-      <div class="tabs" id="typeTabsBar" style="margin-top:-8px">
+      <div class="tabs" id="typeTabsBar">
         <button type="button" class="active" data-type="recolhido">Donativos recolhidos</button>
         <button type="button" data-type="depositado">Donativos depositados</button>
         <button type="button" data-type="pagamento">Pagamentos</button>
         <button type="button" data-type="eletronico">Donativos Eletrônicos</button>
         <button type="button" data-type="betel_fundo">Fundos Mantidos em Betel</button>
+        <button type="button" data-type="enviar_betel">Enviar para Betel</button>
       </div>
       <form id="transactionForm" style="margin-top:18px">
         <div id="dynamicFields" class="formgrid"></div>
@@ -591,43 +796,45 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
             <button id="goMonth" class="secondary" type="button">Ver mês</button>
           </div>
         </div>
-        <div class="grid" id="summaryCards" style="margin-top:15px"></div>
+
+        <!-- Quadro Resumo Organizado em Seções Separadas -->
+        <div id="summarySections" class="summary-sections"></div>
         <div id="budgetStatusBanner" class="budget-banner ok" style="display:none"></div>
       </div>
 
-      <!-- Painel Rápido: Fundos Mantidos em Betel -->
-      <div class="panel">
+      <!-- Painel Rápido: Fundos Mantidos em Betel (Amarelo) -->
+      <div class="panel betel-panel">
         <div class="panel-header-row">
-          <h2>Fundos Mantidos em Betel</h2>
-          <span class="pill green" id="betelCurrentBalancePill">Saldo em Betel: R$ 0,00</span>
+          <h2 style="color:#713f12">Fundos Mantidos em Betel</h2>
+          <span class="pill amber" id="betelCurrentBalancePill">Saldo atual em Betel: R$ 0,00</span>
         </div>
-        <p class="muted" style="margin-top:0;font-size:13.5px">
+        <p class="muted" style="margin-top:0;font-size:13.5px;color:#854d0e">
           Donativos feitos à congregação pelo site que ficam retidos em Betel até solicitar a retirada. Ao <b>retirar/solicitar de Betel</b>, o valor entra para os recursos disponíveis da congregação.
         </p>
         <form id="betelQuickForm">
           <div class="formgrid">
             <div>
-              <label>Ação</label>
+              <label style="color:#713f12">Ação</label>
               <select name="betelAction" id="betelQuickAction">
                 <option value="adicionar">Adicionar valor mantido em Betel (doação via site)</option>
                 <option value="retirar">Retirar / solicitar valor de Betel para a congregação</option>
               </select>
             </div>
             <div>
-              <label>Data</label>
+              <label style="color:#713f12">Data</label>
               <input name="date" type="date" id="betelQuickDate" required>
             </div>
             <div>
-              <label>Valor (R$)</label>
+              <label style="color:#713f12">Valor (R$)</label>
               <input name="amount" type="number" step="0.01" min="0.01" required placeholder="0,00">
             </div>
             <div>
-              <label>Observação (opcional)</label>
+              <label style="color:#713f12">Observação (opcional)</label>
               <input name="note" type="text" placeholder="Ex: Doação online / Solicitação mensal">
             </div>
             <div>
               <label>&nbsp;</label>
-              <button type="submit" class="success">Registrar em Betel</button>
+              <button type="submit" class="betel-btn">Registrar em Betel</button>
             </div>
           </div>
         </form>
@@ -657,7 +864,35 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
     <!-- VIEW: CONFIGURAÇÕES -->
     <section id="configuracoes" class="view">
       <h1 class="page-title">Configurações</h1>
-      <p class="sub">Defina a previsão mensal de gastos, grandes despesas previstas, resoluções para Betel e preferências do sistema.</p>
+      <p class="sub">Defina os saldos iniciais vindos de outros meses, previsão de gastos, grandes despesas e resoluções para Betel.</p>
+
+      <!-- Saldos Iniciais (Congregação e Fundos Mantidos em Betel) -->
+      <div class="panel">
+        <h2>Saldos Iniciais de Outros Meses</h2>
+        <p class="muted" style="margin-top:0;font-size:13.5px">
+          Informe quanto já havia guardado na <b>Congregação</b> e nos <b>Fundos Mantidos em Betel</b> antes do início do registro neste sistema (a partir do mês inicial definido).
+        </p>
+        <form id="openingBalancesForm" style="margin-top:12px">
+          <div class="formgrid">
+            <div>
+              <label>Mês inicial de referência</label>
+              <input name="openingMonth" id="openingMonthInput" type="month">
+            </div>
+            <div>
+              <label>Saldo inicial da Congregação (R$)</label>
+              <input name="congregationOpeningBalance" id="congregationOpeningInput" type="number" step="0.01" placeholder="0,00">
+            </div>
+            <div>
+              <label style="color:#713f12">Saldo inicial mantido em Betel (R$)</label>
+              <input name="betelOpeningBalance" id="betelOpeningInput" type="number" step="0.01" placeholder="0,00" style="background:#fefce8;border-color:#eab308">
+            </div>
+            <div>
+              <label>&nbsp;</label>
+              <button type="submit">Salvar saldos iniciais</button>
+            </div>
+          </div>
+        </form>
+      </div>
 
       <!-- Previsão Mensal de Gastos -->
       <div class="panel">
@@ -714,22 +949,22 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
       </div>
 
       <!-- Resoluções Mensais para Betel -->
-      <div class="panel">
-        <h2>Adicionar resolução mensal para Betel</h2>
-        <p class="muted" style="margin-top:0;font-size:13.5px">As resoluções ativas são somadas automaticamente aos donativos da Obra Mundial para compor o valor total a ser transferido para Betel no fim de cada mês.</p>
+      <div class="panel betel-panel">
+        <h2 style="color:#713f12">Resoluções mensais para Betel</h2>
+        <p class="muted" style="margin-top:0;font-size:13.5px;color:#854d0e">As resoluções ativas (por padrão, R$ 200,00 da resolução mensal) são somadas aos donativos da Obra Mundial para compor o valor enviado para Betel no fim de cada mês.</p>
         <form id="resolutionForm" style="margin-top:12px">
           <div class="formgrid">
             <div>
               <label>Nome / Descrição da resolução</label>
-              <input name="title" type="text" required placeholder="Ex: Resolução para Obra Mundial">
+              <input name="title" type="text" required placeholder="Ex: Resolução mensal para Betel">
             </div>
             <div>
               <label>Valor mensal fixo (R$)</label>
-              <input name="amount" type="number" step="0.01" min="0.01" required placeholder="0,00">
+              <input name="amount" type="number" step="0.01" min="0.01" required placeholder="200,00">
             </div>
             <div>
               <label>&nbsp;</label>
-              <button type="submit">Adicionar resolução</button>
+              <button type="submit" class="betel-btn">Adicionar resolução</button>
             </div>
           </div>
         </form>
@@ -780,7 +1015,7 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
     <!-- VIEW: FOLHA DE IMPRESSÃO -->
     <section id="imprimir" class="view">
       <h1 class="page-title">Folha de impressão</h1>
-      <p class="sub">As folhas são preenchidas automaticamente com os comprovantes registrados em Contas.</p>
+      <p class="sub">As folhas são preenchidas automaticamente com os comprovantes e envios registrados em Contas.</p>
       <div class="panel">
         <div class="formgrid">
           <div><label>Mês das folhas</label><input type="month" id="printMonth"></div>
@@ -839,7 +1074,7 @@ if (isFirebaseConfigured) {
 }
 
 const DEFAULT_RESOLUTIONS = [
-  { id: 'default-obra-mundial', title: 'Resolução para Obra Mundial', amount: 200, active: true }
+  { id: 'default-obra-mundial', title: 'Resolução mensal para Betel', amount: 200, active: true }
 ];
 
 function createEmptyDb() {
@@ -849,7 +1084,10 @@ function createEmptyDb() {
     currentDocs: [],
     resolutions: JSON.parse(JSON.stringify(DEFAULT_RESOLUTIONS)),
     monthlyExpenseLimit: 0,
-    plannedExpenses: []
+    plannedExpenses: [],
+    openingMonth: monthNow(),
+    congregationOpeningBalance: 0,
+    betelOpeningBalance: 0
   };
 }
 
@@ -940,10 +1178,13 @@ function normalizeDb(raw) {
   if (!Array.isArray(clean.transactions)) clean.transactions = [];
   if (!Array.isArray(clean.permanentDocs)) clean.permanentDocs = [];
   if (!Array.isArray(clean.currentDocs)) clean.currentDocs = [];
-  if (!Array.isArray(clean.resolutions)) {
+  if (!Array.isArray(clean.resolutions) || !clean.resolutions.length) {
     clean.resolutions = JSON.parse(JSON.stringify(DEFAULT_RESOLUTIONS));
   }
   clean.monthlyExpenseLimit = Number(clean.monthlyExpenseLimit || 0);
+  clean.openingMonth = clean.openingMonth || monthNow();
+  clean.congregationOpeningBalance = Number(clean.congregationOpeningBalance || 0);
+  clean.betelOpeningBalance = Number(clean.betelOpeningBalance || 0);
   if (!Array.isArray(clean.plannedExpenses)) clean.plannedExpenses = [];
   clean.plannedExpenses = clean.plannedExpenses.map(g => ({
     id: g.id || ('goal-' + Date.now() + Math.random()),
@@ -1102,7 +1343,7 @@ document.getElementById('logoutBtn').onclick = async () => {
   await signOut(auth);
 };
 
-/* Controle do Painel Flutuante de Transações (Esquerda -> Direita, 80% da tela) */
+/* Controle do Painel Flutuante de Transações (Esquerda -> Direita, 70% da tela) */
 const txDrawer = document.getElementById('txDrawer');
 const drawerBackdrop = document.getElementById('drawerBackdrop');
 
@@ -1223,7 +1464,20 @@ function updateDepositSuggestion(updateAmount = true) {
   }
 }
 
+function getActiveResolutionsTotal() {
+  return sum((db.resolutions || []).filter(r => r.active !== false));
+}
+
+function getMonthObraDonations(monthStr) {
+  return sum(db.transactions.filter(x => x.type === 'recolhido' && x.fund === 'Obra Mundial' && x.date && x.date.startsWith(monthStr)));
+}
+
+function getSuggestedBetelSendAmount(monthStr) {
+  return getActiveResolutionsTotal() + getMonthObraDonations(monthStr);
+}
+
 function renderFields() {
+  const m = document.getElementById('monthView').value || monthNow();
   let f = '';
   if (currentType === 'recolhido') {
     f = field('date', 'Data', 'date', `required value="${todayISO()}"`) +
@@ -1255,6 +1509,19 @@ function renderFields() {
         field('amount', 'Valor (R$)', 'number', 'step="0.01" min="0.01" required') +
         `<div><label>Comprovante (opcional)</label><input name="photo" type="file" accept="image/*"></div>
          <div><label>Observação (opcional)</label><input name="note" placeholder="Ex: Donativo pelo site / Retirada solicitada"></div>`;
+  } else if (currentType === 'enviar_betel') {
+    const resVal = getActiveResolutionsTotal();
+    const obraVal = getMonthObraDonations(m);
+    const totalCalc = resVal + obraVal;
+    f = field('date', 'Data da confirmação do envio', 'date', `required value="${todayISO()}"`) +
+        field('amount', 'Valor total confirmado (R$)', 'number', `step="0.01" min="0" required value="${totalCalc.toFixed(2)}"`) +
+        `<div><label>Foto do recibo de envio para Betel</label><input name="photo" type="file" accept="image/*" required></div>
+         <div><label>Observação (opcional)</label><input name="note" placeholder="Ex: Remessa mensal confirmada"></div>
+         <div class="suggest-box" style="background:#fefce8;border-color:#eab308;color:#713f12">
+           <b>Composição calculada para ${formatMonthLabel(m)}:</b><br>
+           Resolução mensal: <b>${money(resVal)}</b> + Donativos para a Obra Mundial: <b>${money(obraVal)}</b> = <b>${money(totalCalc)}</b>.<br>
+           <span style="font-size:12px">Ao salvar, este registro gera a folha <b>Enviado para Betel</b> na aba Folha de impressão com a foto do recibo à esquerda e o quadro detalhado à direita.</span>
+         </div>`;
   }
   document.getElementById('dynamicFields').innerHTML = f;
   if (currentType === 'depositado') renderDepositSchedule(true);
@@ -1285,37 +1552,96 @@ function renderDepositSchedule(autoSelect = false) {
   updateDepositSuggestion(autoSelect);
 }
 
-/* Cálculos de Fundos Mantidos em Betel, Saldo Disponível e Saldo Final */
-function getBetelFundsBalance() {
-  return db.transactions
-    .filter(x => x.type === 'betel_fundo')
-    .reduce((acc, x) => x.betelMode === 'retirar' ? acc - Number(x.amount || 0) : acc + Number(x.amount || 0), 0);
+/* Cálculos de Fundos Mantidos em Betel, Saldo Inicial, Saldo da Congregação e Saldo Final */
+function isOnOrAfterOpening(dateStr) {
+  if (!dateStr) return true;
+  const openMonth = db.openingMonth || '0000-00';
+  return dateStr.slice(0, 7) >= openMonth;
+}
+
+function getBetelFundsBalance(upToMonth = null) {
+  const baseBetel = Number(db.betelOpeningBalance || 0);
+  const movements = db.transactions.filter(x => {
+    if (x.type !== 'betel_fundo' || !x.date) return false;
+    if (!isOnOrAfterOpening(x.date)) return false;
+    if (upToMonth && x.date.slice(0, 7) > upToMonth) return false;
+    return true;
+  });
+  return movements.reduce((acc, x) => {
+    return x.betelMode === 'retirar' ? acc - Number(x.amount || 0) : acc + Number(x.amount || 0);
+  }, baseBetel);
+}
+
+function getCongregationCarryoverBeforeMonth(targetMonth) {
+  let balance = Number(db.congregationOpeningBalance || 0);
+  const openMonth = db.openingMonth || '0000-00';
+  const priorTxs = db.transactions.filter(x => {
+    if (!x.date) return false;
+    const txMonth = x.date.slice(0, 7);
+    if (txMonth < openMonth) return false;
+    return txMonth < targetMonth;
+  });
+
+  const congRecolhido = sum(priorTxs.filter(x => x.type === 'recolhido' && x.fund === 'Congregação'));
+  const eletronico = sum(priorTxs.filter(x => x.type === 'eletronico'));
+  const retiradoBetel = sum(priorTxs.filter(x => x.type === 'betel_fundo' && x.betelMode === 'retirar'));
+  const pagamentos = sum(priorTxs.filter(x => x.type === 'pagamento'));
+
+  balance += (congRecolhido + eletronico + retiradoBetel) - pagamentos;
+  return balance;
 }
 
 function getPlannedGoalsReservedTotal() {
   return (db.plannedExpenses || []).reduce((acc, g) => acc + Number(g.savedAmount || 0), 0);
 }
 
-function calculateCongregationBalances(monthTransactions) {
+function calculateCongregationBalances(monthStr, monthTransactions) {
+  const saldoInicialCongregacao = getCongregationCarryoverBeforeMonth(monthStr);
+  const saldoInicialBetel = getBetelFundsBalance(
+    (() => {
+      const [y, m] = monthStr.split('-').map(Number);
+      const prev = new Date(y, m - 2, 1);
+      return `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}`;
+    })()
+  );
+
+  const recolhidosTotalMes = sum(monthTransactions.filter(x => x.type === 'recolhido'));
   const obraTotal = sum(monthTransactions.filter(x => x.type === 'recolhido' && x.fund === 'Obra Mundial'));
   const congRecolhido = sum(monthTransactions.filter(x => x.type === 'recolhido' && x.fund === 'Congregação'));
+  const depositadosMes = sum(monthTransactions.filter(x => x.type === 'depositado'));
   const eletronicoTotal = sum(monthTransactions.filter(x => x.type === 'eletronico'));
   const retiradoBetelMes = sum(monthTransactions.filter(x => x.type === 'betel_fundo' && x.betelMode === 'retirar'));
   const pagamentosMes = sum(monthTransactions.filter(x => x.type === 'pagamento'));
 
-  const congTotal = congRecolhido + eletronicoTotal;
-  const saldoDisponivel = (congRecolhido + eletronicoTotal + retiradoBetelMes) - pagamentosMes;
-  const fundosEmBetel = getBetelFundsBalance();
+  // Donativos não depositados do mês
+  const pendingRecolhidos = monthTransactions
+    .filter(x => x.type === 'recolhido' && !x.depositId)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const naoDepositadosMes = sum(pendingRecolhidos);
+
+  // Saldo da Conta da Congregação no mês
+  const saldoCongregacao = saldoInicialCongregacao + depositadosMes + eletronicoTotal + retiradoBetelMes - pagamentosMes;
+
+  // Saldo atual dos Fundos Mantidos em Betel (até o mês consultado)
+  const saldoAtualBetel = getBetelFundsBalance(monthStr);
+
   const reservadoGrandesDespesas = getPlannedGoalsReservedTotal();
-  const saldoFinal = saldoDisponivel - reservadoGrandesDespesas;
+  const saldoFinal = saldoCongregacao - reservadoGrandesDespesas;
 
   return {
+    saldoInicialCongregacao,
+    saldoInicialBetel,
+    recolhidosTotalMes,
     obraTotal,
-    congTotal,
+    congRecolhido,
+    depositadosMes,
+    naoDepositadosMes,
+    pendingRecolhidos,
+    eletronicoTotal,
     retiradoBetelMes,
     pagamentosMes,
-    saldoDisponivel,
-    fundosEmBetel,
+    saldoCongregacao,
+    saldoAtualBetel,
     reservadoGrandesDespesas,
     saldoFinal
   };
@@ -1411,6 +1737,41 @@ document.getElementById('transactionForm').onsubmit = async e => {
     await save(); form.reset(); renderFields(); closeTxDrawer(); return;
   }
 
+  if (currentType === 'enviar_betel') {
+    const file = fd.get('photo');
+    let photo = '';
+    let ratio = 1;
+    if (file && file.size) {
+      const compressed = await compressImageFile(file);
+      photo = compressed.src;
+      ratio = compressed.ratio || 1;
+    }
+    const mKey = (txDate || monthNow()).slice(0, 7);
+    const resolutionAmount = getActiveResolutionsTotal();
+    const obraAmount = getMonthObraDonations(mKey);
+    const confirmedAmount = Number(fd.get('amount') || 0);
+
+    db.transactions.push({
+      id: Date.now() + Math.random(),
+      type: 'enviar_betel',
+      date: txDate,
+      amount: confirmedAmount,
+      resolutionAmount,
+      obraAmount,
+      fund: 'Betel / Obra Mundial',
+      description: 'Enviado para Betel',
+      note: (fd.get('note') || '').trim(),
+      photo,
+      ratio,
+      photos: []
+    });
+    await save();
+    form.reset();
+    renderFields();
+    closeTxDrawer();
+    return;
+  }
+
   let photo = '';
   let photos = [];
   if (currentType === 'pagamento') {
@@ -1475,10 +1836,6 @@ function getTxPhotoCount(x) {
   return x.photo ? 1 : 0;
 }
 
-function getActiveResolutionsTotal() {
-  return sum((db.resolutions || []).filter(r => r.active !== false));
-}
-
 function formatMonthLabel(m) {
   if (!m || !m.includes('-')) return m || '';
   const [yy, mm] = m.split('-');
@@ -1488,64 +1845,135 @@ function formatMonthLabel(m) {
 function renderAll() {
   const m = document.getElementById('monthView').value || monthNow();
   const a = db.transactions.filter(x => x.date && x.date.startsWith(m));
-  const types = ['recolhido', 'depositado', 'pagamento', 'eletronico'];
-  const labels = ['Donativos recolhidos', 'Donativos depositados', 'Pagamentos / Despesas', 'Donativos Eletrônicos'];
-
-  const balances = calculateCongregationBalances(a);
-  const resolucoesTotal = getActiveResolutionsTotal();
-  const remessaBetelTotal = balances.obraTotal + resolucoesTotal;
+  const b = calculateCongregationBalances(m, a);
   const monthlyLimit = Number(db.monthlyExpenseLimit || 0);
 
-  let expenseCardClass = 'metric';
+  let expenseCardClass = 'metric expense-paid';
   if (monthlyLimit > 0) {
-    if (balances.pagamentosMes > monthlyLimit) expenseCardClass = 'metric alert-over';
-    else if (balances.pagamentosMes >= monthlyLimit * 0.85) expenseCardClass = 'metric alert-warn';
+    if (b.pagamentosMes > monthlyLimit) expenseCardClass = 'metric alert-over';
+    else if (b.pagamentosMes >= monthlyLimit * 0.85) expenseCardClass = 'metric alert-warn';
   }
 
   let finalCardClass = 'metric final-balance';
-  if (monthlyLimit > 0 && balances.saldoFinal > monthlyLimit) {
+  if (monthlyLimit > 0 && b.saldoFinal > monthlyLimit) {
     finalCardClass = 'metric alert-over';
   }
 
-  document.getElementById('summaryCards').innerHTML =
-    types.map((t, i) => {
-      const cls = t === 'pagamento' ? expenseCardClass : 'metric';
-      return `<div class="${cls}"><small>${labels[i]}</small><strong>${money(sum(a.filter(x => x.type === t)))}</strong></div>`;
-    }).join('') +
-    `<div class="metric"><small>Recolhidos — Obra Mundial</small><strong>${money(balances.obraTotal)}</strong></div>` +
-    `<div class="metric"><small>Congregação + Eletrônicos</small><strong>${money(balances.congTotal)}</strong></div>` +
-    `<div class="metric"><small>Resoluções mensais (Betel)</small><strong>${money(resolucoesTotal)}</strong></div>` +
-    `<div class="metric highlight"><small>Total a transferir p/ Betel (Obra Mundial + Resoluções)</small><strong>${money(remessaBetelTotal)}</strong></div>` +
-    `<div class="metric betel"><small>Fundos Mantidos em Betel</small><strong>${money(balances.fundosEmBetel)}</strong></div>` +
-    `<div class="metric highlight"><small>Saldo Disponível da Congregação</small><strong>${money(balances.saldoDisponivel)}</strong></div>` +
-    `<div class="${finalCardClass}"><small>Saldo Final (menos Grandes Despesas)</small><strong>${money(balances.saldoFinal)}</strong></div>` +
-    `<div class="metric"><small>Previsão mensal de gastos</small><strong>${monthlyLimit > 0 ? money(monthlyLimit) : 'Não definida'}</strong></div>`;
+  // Detalhamento dos donativos da semana / não depositados
+  let pendingDetailsHtml = '';
+  if (b.pendingRecolhidos.length) {
+    const itemsTxt = b.pendingRecolhidos
+      .map(item => `<b>${dateBR(item.date)}</b> (${item.fund || 'Geral'}): ${money(item.amount)}${item.note ? ' — ' + item.note : ''}`)
+      .join(' · ');
+    pendingDetailsHtml = `
+      <div class="pending-box">
+        <b>Não depositados (${money(b.naoDepositadosMes)}):</b> ${itemsTxt}
+      </div>`;
+  } else {
+    pendingDetailsHtml = `
+      <div class="pending-box">
+        <b>Não depositados (${money(0)}):</b> Todos os donativos recolhidos do mês já foram depositados ou ainda não há recolhimentos pendentes.
+      </div>`;
+  }
+
+  document.getElementById('summarySections').innerHTML = `
+    <!-- 1. DONATIVOS -->
+    <div class="summary-group donations-group">
+      <div class="summary-group-header">
+        <span class="group-badge donations">🎁 Donativos</span>
+        <span class="muted" style="font-size:12.5px">Obra Mundial: <b>${money(b.obraTotal)}</b> · Congregação (recolhido): <b>${money(b.congRecolhido)}</b></span>
+      </div>
+      <div class="grid">
+        <div class="metric">
+          <small>Recolhidos</small>
+          <strong>${money(b.recolhidosTotalMes)}</strong>
+        </div>
+        <div class="metric highlight">
+          <small>Não depositados</small>
+          <strong>${money(b.naoDepositadosMes)}</strong>
+        </div>
+        <div class="metric">
+          <small>Depositados</small>
+          <strong>${money(b.depositadosMes)}</strong>
+        </div>
+      </div>
+      ${pendingDetailsHtml}
+    </div>
+
+    <!-- 2. CONTA DA CONGREGAÇÃO -->
+    <div class="summary-group congregation-group">
+      <div class="summary-group-header">
+        <span class="group-badge congregation">🏛️ Conta da Congregação</span>
+        <span class="muted" style="font-size:12.5px">Saldo Final (após grandes despesas reservadas): <b>${money(b.saldoFinal)}</b></span>
+      </div>
+      <div class="grid">
+        <div class="metric">
+          <small>Saldo inicial</small>
+          <strong>${money(b.saldoInicialCongregacao)}</strong>
+        </div>
+        <div class="metric">
+          <small>Donativos depositados</small>
+          <strong>${money(b.depositadosMes)}</strong>
+        </div>
+        <div class="metric">
+          <small>Donativos Eletrônicos</small>
+          <strong>${money(b.eletronicoTotal)}</strong>
+        </div>
+        <div class="${expenseCardClass}">
+          <small>Despesas pagas</small>
+          <strong>${money(b.pagamentosMes)}</strong>
+        </div>
+        <div class="metric saldo-bold">
+          <small>Saldo</small>
+          <strong>${money(b.saldoCongregacao)}</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. FUNDOS MANTIDOS EM BETEL -->
+    <div class="summary-group betel-group">
+      <div class="summary-group-header">
+        <span class="group-badge betel">🟡 Fundos mantidos em Betel</span>
+        <span style="font-size:12.5px;color:#854d0e">Retirado no mês p/ congregação: <b>${money(b.retiradoBetelMes)}</b></span>
+      </div>
+      <div class="grid">
+        <div class="metric betel-card">
+          <small>Saldo inicial</small>
+          <strong>${money(b.saldoInicialBetel)}</strong>
+        </div>
+        <div class="metric betel-card-strong">
+          <small>Saldo atual</small>
+          <strong>${money(b.saldoAtualBetel)}</strong>
+        </div>
+      </div>
+    </div>
+  `;
 
   const banner = document.getElementById('budgetStatusBanner');
   if (monthlyLimit > 0) {
     banner.style.display = 'block';
-    const overExpenses = balances.pagamentosMes > monthlyLimit;
-    const overFinal = balances.saldoFinal > monthlyLimit;
-    const nearExpenses = !overExpenses && balances.pagamentosMes >= monthlyLimit * 0.85;
+    const overExpenses = b.pagamentosMes > monthlyLimit;
+    const overFinal = b.saldoFinal > monthlyLimit;
+    const nearExpenses = !overExpenses && b.pagamentosMes >= monthlyLimit * 0.85;
 
     if (overExpenses || overFinal) {
       banner.className = 'budget-banner over';
       const reasons = [];
-      if (overExpenses) reasons.push(`os gastos do mês (${money(balances.pagamentosMes)}) ultrapassaram a previsão mensal de gastos (${money(monthlyLimit)}) em ${money(balances.pagamentosMes - monthlyLimit)}`);
-      if (overFinal) reasons.push(`o Saldo Final (${money(balances.saldoFinal)}) está acima da previsão mensal de gastos (${money(monthlyLimit)})`);
+      if (overExpenses) reasons.push(`as despesas pagas no mês (${money(b.pagamentosMes)}) ultrapassaram a previsão mensal de gastos (${money(monthlyLimit)}) em ${money(b.pagamentosMes - monthlyLimit)}`);
+      if (overFinal) reasons.push(`o Saldo Final (${money(b.saldoFinal)}) está acima da previsão mensal de gastos (${money(monthlyLimit)})`);
       banner.innerHTML = `<b>Atenção ao limite da comissão dos anciãos (${money(monthlyLimit)}):</b> ${reasons.join(' e ')}.`;
     } else if (nearExpenses) {
       banner.className = 'budget-banner warn';
-      banner.innerHTML = `<b>Aviso de proximidade do limite:</b> Os gastos do mês (${money(balances.pagamentosMes)}) atingiram ${((balances.pagamentosMes / monthlyLimit) * 100).toFixed(0)}% da previsão mensal de gastos (${money(monthlyLimit)}). Saldo Final atual: <b>${money(balances.saldoFinal)}</b>.`;
+      banner.innerHTML = `<b>Aviso de proximidade do limite:</b> As despesas pagas no mês (${money(b.pagamentosMes)}) atingiram ${((b.pagamentosMes / monthlyLimit) * 100).toFixed(0)}% da previsão mensal de gastos (${money(monthlyLimit)}). Saldo Final atual: <b>${money(b.saldoFinal)}</b>.`;
     } else {
       banner.className = 'budget-banner ok';
-      banner.innerHTML = `<b>Dentro da previsão mensal de gastos (${money(monthlyLimit)}):</b> Gastos do mês: <b>${money(balances.pagamentosMes)}</b> · Grandes despesas reservadas: <b>${money(balances.reservadoGrandesDespesas)}</b> · Saldo Final: <b>${money(balances.saldoFinal)}</b>.`;
+      banner.innerHTML = `<b>Dentro da previsão mensal de gastos (${money(monthlyLimit)}):</b> Despesas pagas: <b>${money(b.pagamentosMes)}</b> · Grandes despesas reservadas: <b>${money(b.reservadoGrandesDespesas)}</b> · Saldo Final: <b>${money(b.saldoFinal)}</b>.`;
     }
   } else {
     banner.style.display = 'none';
   }
 
-  document.getElementById('betelCurrentBalancePill').textContent = `Saldo em Betel: ${money(balances.fundosEmBetel)}`;
+  document.getElementById('betelCurrentBalancePill').textContent = `Saldo atual em Betel: ${money(b.saldoAtualBetel)}`;
   renderPlannedGoalsSummaryOnContas();
 
   const depNumMap = getDepositNumberMap(a);
@@ -1553,21 +1981,29 @@ function renderAll() {
   document.getElementById('transactionList').innerHTML = list.length ? list.map(x => {
     let title = '';
     let pillHtml = '';
+    let amountClass = '';
     if (x.type === 'depositado') {
       const num = depNumMap[String(x.id)] || '01';
       title = `Donativo depositado N.${num}`;
+      pillHtml = `<div><span class="pill blue">Depósito</span></div>`;
     } else if (x.type === 'pagamento') {
       title = `Despesa${x.description ? ' — ' + x.description : ''}`;
+      pillHtml = `<div><span class="pill red">Despesa paga</span></div>`;
+      amountClass = 'style="color:#dc2626"';
     } else if (x.type === 'betel_fundo') {
       const isWithdraw = x.betelMode === 'retirar';
       title = isWithdraw ? 'Retirada de Fundos Mantidos em Betel' : 'Donativo mantido em Betel (site)';
-      pillHtml = `<div><span class="pill ${isWithdraw ? 'amber' : 'green'}">${isWithdraw ? 'Transferido p/ congregação' : 'Retido em Betel'}</span></div>`;
+      pillHtml = `<div><span class="pill amber">${isWithdraw ? 'Transferido p/ congregação' : 'Fundo em Betel'}</span></div>`;
+    } else if (x.type === 'enviar_betel') {
+      title = 'Enviado para Betel (Confirmado)';
+      pillHtml = `<div><span class="pill amber">Remessa Betel</span></div>`;
     } else {
       title = ({ recolhido: 'Donativo recolhido', eletronico: 'Donativo eletrônico' })[x.type] || 'Movimentação';
+      pillHtml = `<div><span class="pill green">${x.type === 'eletronico' ? 'Eletrônico' : 'Recolhido'}</span></div>`;
     }
     const photoCount = getTxPhotoCount(x);
     const pillText = photoCount > 1 ? `${photoCount} comprovantes anexados` : (photoCount === 1 ? 'Comprovante anexado' : '');
-    return `<div class="transaction"><div><b>${title}</b><div class="muted">${dateBR(x.date)} ${x.fund ? '· ' + x.fund : ''} ${x.type !== 'pagamento' && x.type !== 'betel_fundo' && x.description ? '· ' + x.description : ''} ${x.note ? '· ' + x.note : ''}</div>${x.type === 'depositado' ? `<div class="muted">Inclui ${x.linked?.length || 0} registro(s) de donativos recolhidos.</div>` : ''}</div><div style="text-align:right"><b>${money(x.amount)}</b>${pillHtml}${pillText ? `<div><span class="pill">${pillText}</span></div>` : ''}<button class="danger" style="padding:5px 8px;margin-top:5px" onclick="removeTx('${x.id}')">Excluir</button></div></div>`;
+    return `<div class="transaction"><div><b>${title}</b><div class="muted">${dateBR(x.date)} ${x.fund ? '· ' + x.fund : ''} ${x.type !== 'pagamento' && x.type !== 'betel_fundo' && x.description ? '· ' + x.description : ''} ${x.note ? '· ' + x.note : ''}</div>${x.type === 'depositado' ? `<div class="muted">Inclui ${x.linked?.length || 0} registro(s) de donativos recolhidos.</div>` : ''}</div><div style="text-align:right"><b ${amountClass}>${money(x.amount)}</b>${pillHtml}${pillText ? `<div><span class="pill">${pillText}</span></div>` : ''}<button class="danger" style="padding:5px 8px;margin-top:5px" onclick="removeTx('${x.id}')">Excluir</button></div></div>`;
   }).join('') : '<p class="muted">Nenhuma movimentação registrada neste mês.</p>';
 }
 
@@ -1658,7 +2094,20 @@ document.getElementById('clearMonthTransactionsBtn').onclick = async () => {
   alert(`Todas as transações de ${monthText} foram apagadas.`);
 };
 
-/* Configurações: Previsão Mensal de Gastos & Grandes Despesas Previstas */
+/* Configurações: Saldos Iniciais, Previsão Mensal de Gastos & Grandes Despesas Previstas */
+document.getElementById('openingBalancesForm').onsubmit = async e => {
+  e.preventDefault();
+  const openMonthVal = document.getElementById('openingMonthInput').value || monthNow();
+  const congInitVal = Number(document.getElementById('congregationOpeningInput').value || 0);
+  const betelInitVal = Number(document.getElementById('betelOpeningInput').value || 0);
+
+  db.openingMonth = openMonthVal;
+  db.congregationOpeningBalance = congInitVal;
+  db.betelOpeningBalance = betelInitVal;
+  await save();
+  alert('Saldos iniciais da Congregação e de Betel salvos na nuvem.');
+};
+
 document.getElementById('monthlyLimitForm').onsubmit = async e => {
   e.preventDefault();
   const rawVal = Number(document.getElementById('monthlyExpenseLimitInput').value || 0);
@@ -1723,6 +2172,19 @@ window.removePlannedGoal = async function(goalId) {
 };
 
 function renderSettingsBudgetAndGoals() {
+  const openMonthInput = document.getElementById('openingMonthInput');
+  if (openMonthInput && document.activeElement !== openMonthInput) {
+    openMonthInput.value = db.openingMonth || monthNow();
+  }
+  const congOpenInput = document.getElementById('congregationOpeningInput');
+  if (congOpenInput && document.activeElement !== congOpenInput) {
+    congOpenInput.value = Number(db.congregationOpeningBalance || 0) !== 0 ? Number(db.congregationOpeningBalance).toFixed(2) : '';
+  }
+  const betelOpenInput = document.getElementById('betelOpeningInput');
+  if (betelOpenInput && document.activeElement !== betelOpenInput) {
+    betelOpenInput.value = Number(db.betelOpeningBalance || 0) !== 0 ? Number(db.betelOpeningBalance).toFixed(2) : '';
+  }
+
   const limitInput = document.getElementById('monthlyExpenseLimitInput');
   if (limitInput && document.activeElement !== limitInput) {
     limitInput.value = db.monthlyExpenseLimit > 0 ? Number(db.monthlyExpenseLimit).toFixed(2) : '';
@@ -1814,7 +2276,7 @@ function renderResolutions() {
     return `<div class="transaction">
       <div>
         <b>${r.title}</b>
-        <div class="muted">Despesa mensal fixa enviada para Betel · <span class="pill ${isActive ? 'green' : 'gray'}">${isActive ? 'Ativa no cálculo mensal' : 'Pausada'}</span></div>
+        <div class="muted">Resolução mensal enviada para Betel · <span class="pill ${isActive ? 'green' : 'gray'}">${isActive ? 'Ativa no cálculo mensal' : 'Pausada'}</span></div>
       </div>
       <div style="text-align:right;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end">
         <b style="margin-right:6px">${money(r.amount)}</b>
@@ -1825,7 +2287,7 @@ function renderResolutions() {
   }).join('') +
   `<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center">
     <span class="muted">Total das resoluções ativas somadas mensalmente à Obra Mundial:</span>
-    <strong style="font-size:17px;color:#1d4ed8">${money(activeTotal)}</strong>
+    <strong style="font-size:17px;color:#854d0e">${money(activeTotal)}</strong>
   </div>`;
 }
 
@@ -1966,6 +2428,54 @@ function renderReceiptsLayout(items, captionFn, tallestFirst = false) {
   return `<div class="receipts-container">${rowsHtml}</div>`;
 }
 
+function renderSentToBetelPage(monthKey, monthName, sentTx) {
+  const resDefault = getActiveResolutionsTotal();
+  const obraMonth = getMonthObraDonations(monthKey);
+  const resVal = sentTx && typeof sentTx.resolutionAmount === 'number' ? sentTx.resolutionAmount : resDefault;
+  const obraVal = sentTx && typeof sentTx.obraAmount === 'number' ? sentTx.obraAmount : obraMonth;
+  const totalVal = sentTx && Number(sentTx.amount || 0) > 0 ? Number(sentTx.amount) : (resVal + obraVal);
+
+  const receiptHtml = sentTx && sentTx.photo
+    ? `<img src="${sentTx.photo}" alt="Recibo Enviado para Betel">
+       <div class="caption" style="font-size:10px;margin-top:2mm;color:#475569">Confirmado em ${dateBR(sentTx.date)}${sentTx.note ? ' · ' + sentTx.note : ''}</div>`
+    : `<div class="betel-receipt-placeholder">
+         Recibo ainda não anexado.<br>Use <b>+ Transação → Enviar para Betel</b> para confirmar o valor e anexar a foto do recibo.
+       </div>`;
+
+  return `
+    <div class="a4-page">
+      <div class="print-head betel-head">Enviado para Betel — ${monthName}</div>
+      <div class="betel-top-split">
+        <div class="betel-receipt-box">
+          ${receiptHtml}
+        </div>
+        <div class="betel-summary-box">
+          <h3>Resumo do Enviado para Betel</h3>
+          <table class="betel-summary-table">
+            <tr>
+              <td>Resolução mensal</td>
+              <td>${money(resVal)}</td>
+            </tr>
+            <tr>
+              <td>Donativos para a Obra Mundial</td>
+              <td>${money(obraVal)}</td>
+            </tr>
+            <tr class="total-row">
+              <td>Total enviado</td>
+              <td>${money(totalVal)}</td>
+            </tr>
+          </table>
+          <div class="betel-meta-note">
+            Mês de referência: <b>${monthName}</b><br>
+            ${sentTx?.date ? `Data da confirmação: <b>${dateBR(sentTx.date)}</b><br>` : ''}
+            ${sentTx?.note ? `Observação: ${sentTx.note}` : ''}
+          </div>
+        </div>
+      </div>
+      <div class="empty-page-space"></div>
+    </div>`;
+}
+
 function renderPrint() {
   const m = document.getElementById('printMonth').value || monthNow();
   const tx = db.transactions.filter(x => x.date && x.date.startsWith(m));
@@ -1973,6 +2483,7 @@ function renderPrint() {
   const depNumMap = getDepositNumberMap(tx);
   const electronic = tx.filter(x => x.type === 'eletronico').sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)));
   const expenses = tx.filter(x => x.type === 'pagamento').sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)));
+  const sentBetelList = tx.filter(x => x.type === 'enviar_betel').sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)));
 
   const [yy, mm] = m.split('-');
   const monthName = new Date(Number(yy), Number(mm) - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
@@ -1983,8 +2494,17 @@ function renderPrint() {
       ${renderReceiptsLayout(items, captionFn, tallestFirst)}
     </div>`;
 
-  let out = page('Depósitos semanais', deposits, t => depositCaption(t, depNumMap[String(t.id)] || ''))
-          + page('Donativos Eletrônicos', electronic, t => `${dateBR(t.date)} · ${t.fund || 'Congregação'} · ${money(t.amount)}${t.note ? '\n' + t.note : ''}`);
+  let out = '';
+  if (sentBetelList.length) {
+    sentBetelList.forEach(sTx => {
+      out += renderSentToBetelPage(m, monthName, sTx);
+    });
+  } else {
+    out += renderSentToBetelPage(m, monthName, null);
+  }
+
+  out += page('Depósitos semanais', deposits, t => depositCaption(t, depNumMap[String(t.id)] || ''))
+       + page('Donativos Eletrônicos', electronic, t => `${dateBR(t.date)} · ${t.fund || 'Congregação'} · ${money(t.amount)}${t.note ? '\n' + t.note : ''}`);
 
   const expenseGroups = [];
   const groupIndex = new Map();
@@ -2026,9 +2546,11 @@ function renderPrint() {
   const depositPhotosCount = deposits.filter(x => x.photo).length;
   const electronicPhotosCount = electronic.filter(x => x.photo).length;
   const expensePhotosCount = expenses.reduce((acc, x) => acc + getTxPhotoCount(x), 0);
+  const sentBetelPhotosCount = sentBetelList.filter(x => x.photo).length;
 
   document.getElementById('printPreview').innerHTML =
-    `<p class="muted">Prévia de impressão (${monthName}): ${deposits.length} depósito(s) (${depositPhotosCount} comprovante(s)), ` +
+    `<p class="muted">Prévia de impressão (${monthName}): Folha <b>Enviado para Betel</b> (${sentBetelList.length} registro(s), ${sentBetelPhotosCount} recibo(s)), ` +
+    `${deposits.length} depósito(s) (${depositPhotosCount} comprovante(s)), ` +
     `${electronic.length} donativo(s) eletrônico(s) (${electronicPhotosCount} comprovante(s)) e ` +
     `${expenses.length} despesa(s) em ${expenseGroups.length} folha(s) (${expensePhotosCount} comprovante(s)).</p>`;
   document.getElementById('printArea').innerHTML = out;
