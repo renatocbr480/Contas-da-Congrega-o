@@ -296,7 +296,6 @@ main{
   border-color:var(--betel-border);
 }
 
-/* Blocos separados no resumo do mês */
 .summary-sections{
   display:flex;
   flex-direction:column;
@@ -444,7 +443,6 @@ input[type=file]{padding:7px}
 .hidden{display:none!important}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 
-/* Fileira uniforme de botões de tipo de transação */
 .tabs{
   display:grid;
   grid-template-columns:repeat(auto-fit,minmax(145px,1fr));
@@ -499,7 +497,6 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
 .chip-btn{padding:4px 10px;font-size:12.5px;border-radius:999px;background:#dbeafe;color:#1d4ed8;margin:2px 4px 2px 0;font-weight:600}
 .chip-btn.active{background:#1d4ed8;color:white}
 
-/* Documentos nas Pastas */
 .doc-item{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:12px 0;border-bottom:1px solid var(--line)}
 .doc-item:last-child{border-bottom:0}
 .doc-preview{width:76px;height:76px;object-fit:contain;background:#f8fafc;border:1px solid var(--line);border-radius:8px;flex-shrink:0}
@@ -507,7 +504,6 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
 .doc-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .btn-link{display:inline-block;padding:6px 10px;border-radius:8px;background:#e2e8f0;color:#172033;font-size:13px;font-weight:650;text-decoration:none}
 
-/* Estilos das folhas de impressão */
 .print-area{display:none}
 .a4-page{
   background:white;
@@ -541,7 +537,6 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
   color:#111827;
 }
 
-/* Layout especial da folha "Enviado para Betel": Recibo em cima à esquerda + Quadro detalhado em cima à direita */
 .betel-top-split{
   display:flex;
   gap:6mm;
@@ -723,16 +718,13 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
 
 <!-- CONTEÚDO DO SISTEMA (SÓ LIBERADO APÓS LOGIN) -->
 <div id="appShell" class="hidden">
-  <!-- Indicador de Sincronização -->
   <div class="sync-badge" id="syncBadge">
     <span class="sync-dot" id="syncDot"></span>
     <span id="syncText">Sincronizado na nuvem</span>
   </div>
 
-  <!-- Botão Flutuante Superior Esquerdo: + Transação -->
   <button id="openTxDrawerBtn" class="fab-tx" type="button">+ Transação</button>
 
-  <!-- Botão Flutuante Superior Direito: Menu -->
   <div class="menu-wrapper" id="menuWrapper">
     <button id="menuToggleBtn" class="fab-menu" type="button">☰ Menu</button>
     <div class="menu-dropdown" id="menuDropdown">
@@ -752,7 +744,6 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
     </div>
   </div>
 
-  <!-- Painel Lateral Flutuante de Transação (Esquerda -> Direita, 70% da tela) -->
   <div class="drawer-backdrop" id="drawerBackdrop"></div>
   <aside class="tx-drawer" id="txDrawer" aria-hidden="true">
     <div class="drawer-header">
@@ -780,7 +771,6 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
   </aside>
 
   <main>
-    <!-- VIEW: CONTAS -->
     <section id="contas" class="view active">
       <h1 class="page-title">Contas</h1>
       <p class="sub">Resumo mensal, saldos da congregação, fundos em Betel e registro das movimentações.</p>
@@ -797,12 +787,10 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
           </div>
         </div>
 
-        <!-- Quadro Resumo Organizado em Seções Separadas -->
         <div id="summarySections" class="summary-sections"></div>
         <div id="budgetStatusBanner" class="budget-banner ok" style="display:none"></div>
       </div>
 
-      <!-- Painel Rápido: Fundos Mantidos em Betel (Amarelo) -->
       <div class="panel betel-panel">
         <div class="panel-header-row">
           <h2 style="color:#713f12">Fundos Mantidos em Betel</h2>
@@ -840,7 +828,6 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
         </form>
       </div>
 
-      <!-- Resumo de Grandes Despesas Previstas -->
       <div class="panel">
         <div class="panel-header-row">
           <h2>Grandes Despesas Previstas</h2>
@@ -861,12 +848,10 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
       </div>
     </section>
 
-    <!-- VIEW: CONFIGURAÇÕES -->
     <section id="configuracoes" class="view">
       <h1 class="page-title">Configurações</h1>
       <p class="sub">Defina os saldos iniciais vindos de outros meses, previsão de gastos, grandes despesas e resoluções para Betel.</p>
 
-      <!-- Saldos Iniciais (Congregação e Fundos Mantidos em Betel) -->
       <div class="panel">
         <h2>Saldos Iniciais de Outros Meses</h2>
         <p class="muted" style="margin-top:0;font-size:13.5px">
@@ -894,7 +879,6 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
         </form>
       </div>
 
-      <!-- Previsão Mensal de Gastos -->
       <div class="panel">
         <h2>Previsão mensal de gastos (Comissão dos Anciãos)</h2>
         <p class="muted" style="margin-top:0;font-size:13.5px">
@@ -914,7 +898,6 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
         </form>
       </div>
 
-      <!-- Grandes Despesas Previstas -->
       <div class="panel">
         <h2>Grandes Despesas Previstas</h2>
         <p class="muted" style="margin-top:0;font-size:13.5px">
@@ -948,7 +931,6 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
         <div id="plannedExpensesList" style="margin-top:18px"></div>
       </div>
 
-      <!-- Resoluções Mensais para Betel -->
       <div class="panel betel-panel">
         <h2 style="color:#713f12">Resoluções mensais para Betel</h2>
         <p class="muted" style="margin-top:0;font-size:13.5px;color:#854d0e">As resoluções ativas (por padrão, R$ 200,00 da resolução mensal) são somadas aos donativos da Obra Mundial para compor o valor enviado para Betel no fim de cada mês.</p>
@@ -976,7 +958,6 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
       </div>
     </section>
 
-    <!-- VIEW: PASTA PERMANENTE -->
     <section id="permanente" class="view">
       <h1 class="page-title">Pasta Permanente</h1>
       <p class="sub">Documentos e informações permanentes da congregação.</p>
@@ -994,7 +975,6 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
       <div class="panel"><h2>Documentos permanentes</h2><div id="permDocList"></div></div>
     </section>
 
-    <!-- VIEW: PASTA CORRENTE -->
     <section id="corrente" class="view">
       <h1 class="page-title">Pasta corrente</h1>
       <p class="sub">Documentos e registros do mês corrente.</p>
@@ -1012,7 +992,6 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
       <div class="panel"><h2>Documentos correntes</h2><div id="currDocList"></div></div>
     </section>
 
-    <!-- VIEW: FOLHA DE IMPRESSÃO -->
     <section id="imprimir" class="view">
       <h1 class="page-title">Folha de impressão</h1>
       <p class="sub">As folhas são preenchidas automaticamente com os comprovantes e envios registrados em Contas.</p>
@@ -1046,32 +1025,28 @@ import {
   setDoc
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
-// =========================================================================
-// CONFIGURAÇÃO DO PROJETO FIREBASE
-// =========================================================================
-const firebaseConfig = {
-  apiKey: "AIzaSyCWrA3axgkVdb4W0oH_7BubIvM9P5zgUeY",
-  authDomain: "jogo-abc-e1d09.firebaseapp.com",
-  projectId: "jogo-abc-e1d09",
-  storageBucket: "jogo-abc-e1d09.firebasestorage.app",
-  messagingSenderId: "833694130926",
-  appId: "1:833694130926:web:f6bf540fd2e8e7345a89ff",
-  measurementId: "G-QGWTPPQ2Q6"
-};
-const isFirebaseConfigured = firebaseConfig.apiKey && !firebaseConfig.apiKey.includes("COLE_SUA_API_KEY");
+const authScreen = document.getElementById('authScreen');
+const appShell = document.getElementById('appShell');
+const googleLoginBtn = document.getElementById('googleLoginBtn');
+const authStatus = document.getElementById('authStatus');
 
-let app = null;
-let auth = null;
-let firestore = null;
-let provider = null;
-let currentUser = null;
-
-if (isFirebaseConfigured) {
-  app = initializeApp(firebaseConfig);
-  auth = getAuth(app);
-  firestore = getFirestore(app);
-  provider = new GoogleAuthProvider();
+function showAuthError(msg) {
+  const box = document.getElementById('authError');
+  if (!box) return;
+  if (!msg) {
+    box.style.display = 'none';
+    box.textContent = '';
+  } else {
+    box.style.display = 'block';
+    box.textContent = msg;
+  }
 }
+
+const monthNow = () => new Date().toISOString().slice(0, 7);
+const todayISO = () => new Date().toISOString().slice(0, 10);
+const money = n => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const dateBR = s => s ? new Date(s + 'T12:00:00').toLocaleDateString('pt-BR') : '';
+const sum = arr => arr.reduce((s, x) => s + Number(x.amount || 0), 0);
 
 const DEFAULT_RESOLUTIONS = [
   { id: 'default-obra-mundial', title: 'Resolução mensal para Betel', amount: 200, active: true }
@@ -1094,10 +1069,22 @@ function createEmptyDb() {
 let db = createEmptyDb();
 let currentType = 'recolhido';
 
-const money = n => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const dateBR = s => s ? new Date(s + 'T12:00:00').toLocaleDateString('pt-BR') : '';
-const monthNow = () => new Date().toISOString().slice(0, 7);
-const todayISO = () => new Date().toISOString().slice(0, 10);
+const firebaseConfig = {
+  apiKey: "AIzaSyCWrA3axgkVdb4W0oH_7BubIvM9P5zgUeY",
+  authDomain: "jogo-abc-e1d09.firebaseapp.com",
+  projectId: "jogo-abc-e1d09",
+  storageBucket: "jogo-abc-e1d09.firebasestorage.app",
+  messagingSenderId: "833694130926",
+  appId: "1:833694130926:web:f6bf540fd2e8e7345a89ff",
+  measurementId: "G-QGWTPPQ2Q6"
+};
+const isFirebaseConfigured = Boolean(firebaseConfig.apiKey && !firebaseConfig.apiKey.includes("COLE_SUA_API_KEY"));
+
+let app = null;
+let auth = null;
+let firestore = null;
+let provider = null;
+let currentUser = null;
 
 function setSyncStatus(state, text) {
   const dot = document.getElementById('syncDot');
@@ -1107,31 +1094,13 @@ function setSyncStatus(state, text) {
   label.textContent = text;
 }
 
-function showAuthError(msg) {
-  const box = document.getElementById('authError');
-  if (!box) return;
-  if (!msg) {
-    box.style.display = 'none';
-    box.textContent = '';
-  } else {
-    box.style.display = 'block';
-    box.textContent = msg;
-  }
-}
-
-/* Compressão leve de imagem para evitar estourar o limite de 1 MB por documento do Firestore */
 function compressImageFile(file, maxSide = 1280, quality = 0.72) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = reject;
     reader.onload = () => {
       const img = new Image();
-      img.onerror = () => resolve({
-        src: reader.result,
-        width: 1,
-        height: 1,
-        ratio: 1
-      });
+      img.onerror = () => resolve({ src: reader.result, width: 1, height: 1, ratio: 1 });
       img.onload = () => {
         let w = img.naturalWidth || 1;
         let h = img.naturalHeight || 1;
@@ -1150,13 +1119,7 @@ function compressImageFile(file, maxSide = 1280, quality = 0.72) {
         canvas.height = h;
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, w, h);
-        const compressed = canvas.toDataURL('image/jpeg', quality);
-        resolve({
-          src: compressed,
-          width: w,
-          height: h,
-          ratio: origRatio
-        });
+        resolve({ src: canvas.toDataURL('image/jpeg', quality), width: w, height: h, ratio: origRatio });
       };
       img.src = reader.result;
     };
@@ -1202,6 +1165,10 @@ function getLocalBackupKey(uid) {
 
 async function loadCloudData(user) {
   setSyncStatus('saving', 'Carregando dados da nuvem...');
+  if (!firestore || !user) {
+    refreshUI();
+    return;
+  }
   const userDocRef = doc(firestore, 'contas_congregacao', user.uid);
   try {
     const snap = await getDoc(userDocRef);
@@ -1210,11 +1177,7 @@ async function loadCloudData(user) {
     } else {
       const legacyRaw = localStorage.getItem('contasCongregacao_v1');
       if (legacyRaw) {
-        try {
-          db = normalizeDb(JSON.parse(legacyRaw));
-        } catch (e) {
-          db = createEmptyDb();
-        }
+        try { db = normalizeDb(JSON.parse(legacyRaw)); } catch (e) { db = createEmptyDb(); }
       } else {
         db = createEmptyDb();
       }
@@ -1225,9 +1188,7 @@ async function loadCloudData(user) {
         payload: db
       });
     }
-    try {
-      localStorage.setItem(getLocalBackupKey(user.uid), JSON.stringify(db));
-    } catch (e) {}
+    try { localStorage.setItem(getLocalBackupKey(user.uid), JSON.stringify(db)); } catch (e) {}
     setSyncStatus('ok', 'Salvo na conta Google');
   } catch (err) {
     console.error('Erro ao carregar do Firestore:', err);
@@ -1245,9 +1206,7 @@ async function save() {
   refreshUI();
   if (!currentUser || !firestore) return;
 
-  try {
-    localStorage.setItem(getLocalBackupKey(currentUser.uid), JSON.stringify(db));
-  } catch (e) {}
+  try { localStorage.setItem(getLocalBackupKey(currentUser.uid), JSON.stringify(db)); } catch (e) {}
 
   setSyncStatus('saving', 'Salvando na nuvem...');
   try {
@@ -1280,70 +1239,79 @@ function refreshUI() {
   if (document.getElementById('imprimir')?.classList.contains('active')) renderPrint();
 }
 
-/* Autenticação com Google */
-const authScreen = document.getElementById('authScreen');
-const appShell = document.getElementById('appShell');
-const googleLoginBtn = document.getElementById('googleLoginBtn');
-const authStatus = document.getElementById('authStatus');
-
+/* Inicialização segura do Firebase Auth */
 if (!isFirebaseConfigured) {
   authStatus.textContent = 'Configuração do Firebase pendente no código.';
   showAuthError('Abra o arquivo HTML e cole o objeto firebaseConfig do seu projeto Firebase para ativar o login com Google.');
   googleLoginBtn.disabled = true;
 } else {
-  googleLoginBtn.onclick = async () => {
-    showAuthError('');
-    googleLoginBtn.disabled = true;
-    authStatus.textContent = 'Abrindo janela do Google...';
-    try {
-      await signInWithPopup(auth, provider);
-    } catch (err) {
-      console.error(err);
-      googleLoginBtn.disabled = false;
-      authStatus.textContent = 'Não foi possível concluir o login.';
-      if (err.code === 'auth/unauthorized-domain') {
-        showAuthError('Domínio não autorizado no Firebase! Adicione o domínio do seu GitHub Pages em Authentication > Settings > Authorized domains.');
-      } else if (err.code === 'auth/popup-closed-by-user') {
-        showAuthError('A janela de login foi fechada antes de concluir.');
-      } else {
-        showAuthError('Erro ao entrar com Google: ' + (err.message || err.code));
-      }
-    }
-  };
+  try {
+    app = initializeApp(firebaseConfig);
+    auth = getAuth(app);
+    firestore = getFirestore(app);
+    provider = new GoogleAuthProvider();
 
-  onAuthStateChanged(auth, async (user) => {
-    if (user) {
-      currentUser = user;
-      document.getElementById('userName').textContent = user.displayName || 'Conta Google';
-      document.getElementById('userEmail').textContent = user.email || '';
-      const avatar = document.getElementById('userAvatar');
-      if (user.photoURL) {
-        avatar.src = user.photoURL;
-        avatar.style.display = 'block';
-      } else {
-        avatar.style.display = 'none';
+    googleLoginBtn.onclick = async () => {
+      showAuthError('');
+      googleLoginBtn.disabled = true;
+      authStatus.textContent = 'Abrindo janela do Google...';
+      try {
+        await signInWithPopup(auth, provider);
+      } catch (err) {
+        console.error(err);
+        googleLoginBtn.disabled = false;
+        authStatus.textContent = 'Faça login para acessar as contas.';
+        if (err.code === 'auth/unauthorized-domain') {
+          showAuthError('Domínio não autorizado no Firebase! Adicione o domínio do seu site em Authentication > Settings > Authorized domains.');
+        } else if (err.code === 'auth/popup-closed-by-user') {
+          showAuthError('A janela de login foi fechada antes de concluir.');
+        } else if (window.location.protocol === 'file:') {
+          showAuthError('O login com Google exige abrir a página via http:// ou https:// (ex.: GitHub Pages ou servidor local), não diretamente por file://.');
+        } else {
+          showAuthError('Erro ao entrar com Google: ' + (err.message || err.code));
+        }
       }
-      authScreen.classList.add('hidden');
-      appShell.classList.remove('hidden');
-      await loadCloudData(user);
-    } else {
-      currentUser = null;
-      db = createEmptyDb();
-      appShell.classList.add('hidden');
-      authScreen.classList.remove('hidden');
-      googleLoginBtn.disabled = false;
-      authStatus.textContent = 'Faça login para acessar as contas.';
-    }
-  });
+    };
+
+    onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        currentUser = user;
+        document.getElementById('userName').textContent = user.displayName || 'Conta Google';
+        document.getElementById('userEmail').textContent = user.email || '';
+        const avatar = document.getElementById('userAvatar');
+        if (user.photoURL) {
+          avatar.src = user.photoURL;
+          avatar.style.display = 'block';
+        } else {
+          avatar.style.display = 'none';
+        }
+        authScreen.classList.add('hidden');
+        appShell.classList.remove('hidden');
+        await loadCloudData(user);
+      } else {
+        currentUser = null;
+        db = createEmptyDb();
+        appShell.classList.add('hidden');
+        authScreen.classList.remove('hidden');
+        googleLoginBtn.disabled = false;
+        authStatus.textContent = 'Faça login para acessar as contas.';
+      }
+    });
+  } catch (initErr) {
+    console.error('Erro ao inicializar Firebase:', initErr);
+    googleLoginBtn.disabled = false;
+    authStatus.textContent = 'Faça login para acessar as contas.';
+    showAuthError('Falha ao inicializar o Firebase: ' + (initErr.message || initErr));
+  }
 }
 
 document.getElementById('logoutBtn').onclick = async () => {
   if (!auth) return;
-  menuDropdown.classList.remove('open');
+  document.getElementById('menuDropdown')?.classList.remove('open');
   await signOut(auth);
 };
 
-/* Controle do Painel Flutuante de Transações (Esquerda -> Direita, 70% da tela) */
+/* Gaveta lateral de transações (Esquerda -> Direita, 70% da tela) */
 const txDrawer = document.getElementById('txDrawer');
 const drawerBackdrop = document.getElementById('drawerBackdrop');
 
@@ -1364,7 +1332,6 @@ document.getElementById('openTxDrawerBtn').onclick = openTxDrawer;
 document.getElementById('closeTxDrawerBtn').onclick = closeTxDrawer;
 drawerBackdrop.onclick = closeTxDrawer;
 
-/* Controle do Menu Flutuante Superior Direito */
 const menuToggleBtn = document.getElementById('menuToggleBtn');
 const menuDropdown = document.getElementById('menuDropdown');
 const menuWrapper = document.getElementById('menuWrapper');
@@ -1472,10 +1439,6 @@ function getMonthObraDonations(monthStr) {
   return sum(db.transactions.filter(x => x.type === 'recolhido' && x.fund === 'Obra Mundial' && x.date && x.date.startsWith(monthStr)));
 }
 
-function getSuggestedBetelSendAmount(monthStr) {
-  return getActiveResolutionsTotal() + getMonthObraDonations(monthStr);
-}
-
 function renderFields() {
   const m = document.getElementById('monthView').value || monthNow();
   let f = '';
@@ -1552,7 +1515,6 @@ function renderDepositSchedule(autoSelect = false) {
   updateDepositSuggestion(autoSelect);
 }
 
-/* Cálculos de Fundos Mantidos em Betel, Saldo Inicial, Saldo da Congregação e Saldo Final */
 function isOnOrAfterOpening(dateStr) {
   if (!dateStr) return true;
   const openMonth = db.openingMonth || '0000-00';
@@ -1613,18 +1575,13 @@ function calculateCongregationBalances(monthStr, monthTransactions) {
   const retiradoBetelMes = sum(monthTransactions.filter(x => x.type === 'betel_fundo' && x.betelMode === 'retirar'));
   const pagamentosMes = sum(monthTransactions.filter(x => x.type === 'pagamento'));
 
-  // Donativos não depositados do mês
   const pendingRecolhidos = monthTransactions
     .filter(x => x.type === 'recolhido' && !x.depositId)
     .sort((a, b) => a.date.localeCompare(b.date));
   const naoDepositadosMes = sum(pendingRecolhidos);
 
-  // Saldo da Conta da Congregação no mês
   const saldoCongregacao = saldoInicialCongregacao + depositadosMes + eletronicoTotal + retiradoBetelMes - pagamentosMes;
-
-  // Saldo atual dos Fundos Mantidos em Betel (até o mês consultado)
   const saldoAtualBetel = getBetelFundsBalance(monthStr);
-
   const reservadoGrandesDespesas = getPlannedGoalsReservedTotal();
   const saldoFinal = saldoCongregacao - reservadoGrandesDespesas;
 
@@ -1729,6 +1686,7 @@ document.getElementById('transactionForm').onsubmit = async e => {
     if (mv && mv.value !== txDate.slice(0, 7)) mv.value = txDate.slice(0, 7);
     if (pm && pm.value !== txDate.slice(0, 7)) pm.value = txDate.slice(0, 7);
   }
+
   if (currentType === 'recolhido') {
     const obra = Number(fd.get('amount_obra') || 0), cong = Number(fd.get('amount_congregacao') || 0), date = txDate, note = fd.get('note') || '';
     if (obra <= 0 && cong <= 0) { alert('Informe o valor de Obra Mundial ou de Congregação.'); return; }
@@ -1817,7 +1775,6 @@ document.getElementById('transactionForm').onsubmit = async e => {
 };
 
 document.getElementById('transactionForm').onreset = () => setTimeout(() => renderFields(), 0);
-function sum(arr) { return arr.reduce((s, x) => s + Number(x.amount || 0), 0); }
 
 function getDepositNumberMap(monthTransactions) {
   const sortedDeposits = monthTransactions
@@ -1859,7 +1816,6 @@ function renderAll() {
     finalCardClass = 'metric alert-over';
   }
 
-  // Detalhamento dos donativos da semana / não depositados
   let pendingDetailsHtml = '';
   if (b.pendingRecolhidos.length) {
     const itemsTxt = b.pendingRecolhidos
@@ -1877,7 +1833,6 @@ function renderAll() {
   }
 
   document.getElementById('summarySections').innerHTML = `
-    <!-- 1. DONATIVOS -->
     <div class="summary-group donations-group">
       <div class="summary-group-header">
         <span class="group-badge donations">🎁 Donativos</span>
@@ -1900,7 +1855,6 @@ function renderAll() {
       ${pendingDetailsHtml}
     </div>
 
-    <!-- 2. CONTA DA CONGREGAÇÃO -->
     <div class="summary-group congregation-group">
       <div class="summary-group-header">
         <span class="group-badge congregation">🏛️ Conta da Congregação</span>
@@ -1930,7 +1884,6 @@ function renderAll() {
       </div>
     </div>
 
-    <!-- 3. FUNDOS MANTIDOS EM BETEL -->
     <div class="summary-group betel-group">
       <div class="summary-group-header">
         <span class="group-badge betel">🟡 Fundos mantidos em Betel</span>
@@ -2049,7 +2002,6 @@ window.removeTx = async function(id) {
   if (currentType === 'depositado') updateDepositSuggestion(true);
 };
 
-/* Botão: Apagar todos os anexos do mês selecionado */
 document.getElementById('clearMonthAttachmentsBtn').onclick = async () => {
   const m = document.getElementById('monthView').value || monthNow();
   const monthTxs = db.transactions.filter(x => x.date && x.date.startsWith(m));
@@ -2069,7 +2021,6 @@ document.getElementById('clearMonthAttachmentsBtn').onclick = async () => {
   alert('Todos os anexos do mês selecionado foram apagados.');
 };
 
-/* Botão: Apagar todas as transações do mês (com DUPLA CONFIRMAÇÃO) */
 document.getElementById('clearMonthTransactionsBtn').onclick = async () => {
   const m = document.getElementById('monthView').value || monthNow();
   const monthTxs = db.transactions.filter(x => x.date && x.date.startsWith(m));
@@ -2094,7 +2045,6 @@ document.getElementById('clearMonthTransactionsBtn').onclick = async () => {
   alert(`Todas as transações de ${monthText} foram apagadas.`);
 };
 
-/* Configurações: Saldos Iniciais, Previsão Mensal de Gastos & Grandes Despesas Previstas */
 document.getElementById('openingBalancesForm').onsubmit = async e => {
   e.preventDefault();
   const openMonthVal = document.getElementById('openingMonthInput').value || monthNow();
@@ -2228,7 +2178,6 @@ function renderSettingsBudgetAndGoals() {
   }).join('');
 }
 
-/* Configurações: Resoluções Mensais para Betel */
 document.getElementById('resolutionForm').onsubmit = async e => {
   e.preventDefault();
   const form = e.target;
@@ -2291,7 +2240,6 @@ function renderResolutions() {
   </div>`;
 }
 
-/* Pastas Permanente e Corrente */
 async function handleDocSubmit(e, targetListKey) {
   e.preventDefault();
   const form = e.target;
@@ -2375,7 +2323,6 @@ function renderDocs() {
   renderDocList('currDocList', db.currentDocs, 'currentDocs', 'Nenhum documento anexado na Pasta Corrente até o momento.');
 }
 
-/* Impressão */
 function fmtShort(s) { return String(Number(s.slice(8, 10))).padStart(2, '0'); }
 function depositCaption(t, numStr = '') {
   const linked = (t.linked || []).map(id => db.transactions.find(x => x.id === id)).filter(Boolean);
@@ -2392,11 +2339,7 @@ function depositCaption(t, numStr = '') {
 }
 
 function orderRowTallestFirst(rowItems) {
-  return rowItems.slice().sort((a, b) => {
-    const ra = Number(a.ratio || 1);
-    const rb = Number(b.ratio || 1);
-    return rb - ra;
-  });
+  return rowItems.slice().sort((a, b) => Number(b.ratio || 1) - Number(a.ratio || 1));
 }
 
 function renderReceiptsLayout(items, captionFn, tallestFirst = false) {
