@@ -29,6 +29,78 @@ button.warning{background:#f59e0b;color:#172033}
 button.success{background:#16a34a;color:white}
 button.betel-btn{background:#eab308;color:#1e293b}
 
+/* Seletor de mês destacado com setas e escolha direta */
+.month-switcher-wrap{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  flex-wrap:wrap;
+}
+.month-switcher{
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  background:linear-gradient(135deg,#eff6ff 0%,#dbeafe 100%);
+  border:2px solid #3b82f6;
+  border-radius:14px;
+  padding:4px;
+  box-shadow:0 4px 14px rgba(37,99,235,0.16);
+}
+.month-arrow-btn{
+  width:42px;
+  height:42px;
+  padding:0;
+  border-radius:10px;
+  background:#ffffff;
+  color:#1d4ed8;
+  font-size:20px;
+  font-weight:800;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  box-shadow:0 1px 4px rgba(15,23,42,0.08);
+}
+.month-arrow-btn:hover{
+  background:#2563eb;
+  color:#ffffff;
+  filter:none;
+}
+.month-center-btn{
+  background:transparent;
+  color:#1e3a8a;
+  padding:8px 18px;
+  border-radius:10px;
+  font-size:16px;
+  font-weight:800;
+  text-transform:capitalize;
+  min-width:190px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+}
+.month-center-btn:hover{
+  background:rgba(255,255,255,0.7);
+  filter:none;
+}
+.month-center-btn small{
+  font-size:11.5px;
+  font-weight:700;
+  background:#2563eb;
+  color:#ffffff;
+  padding:2px 7px;
+  border-radius:999px;
+  text-transform:none;
+}
+.month-hidden-picker{
+  position:absolute;
+  opacity:0;
+  pointer-events:none;
+  width:1px;
+  height:1px;
+}
+
 /* Tela de Login Google */
 .auth-screen{
   position:fixed;
@@ -316,10 +388,6 @@ main{
   background:#eff6ff66;
   border-color:#bfdbfe;
 }
-.summary-group.betel-group{
-  background:var(--betel-bg);
-  border-color:var(--betel-border);
-}
 .summary-group-header{
   display:flex;
   align-items:center;
@@ -341,7 +409,6 @@ main{
 }
 .group-badge.donations{background:#dbeafe;color:#1e3a8a}
 .group-badge.congregation{background:#1d4ed8;color:#ffffff}
-.group-badge.betel{background:#fef08a;color:#713f12;border:1px solid #eab308}
 
 .pending-box{
   margin-top:12px;
@@ -362,12 +429,6 @@ main{
 .metric.saldo-bold{background:#dbeafe;border-color:#60a5fa}
 .metric.saldo-bold small{color:#1e3a8a;font-weight:700}
 .metric.saldo-bold strong{font-size:23px;font-weight:900;color:#1e3a8a}
-.metric.betel-card{background:#fef9c3;border-color:#facc15}
-.metric.betel-card small{color:#854d0e;font-weight:600}
-.metric.betel-card strong{color:#713f12}
-.metric.betel-card-strong{background:#fef08a;border-color:#eab308}
-.metric.betel-card-strong small{color:#713f12;font-weight:700}
-.metric.betel-card-strong strong{font-size:23px;font-weight:900;color:#713f12}
 
 .metric.highlight{background:#eff6ff;border-color:#bfdbfe}
 .metric.highlight strong{color:#1d4ed8}
@@ -682,6 +743,7 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
   main{padding:86px 12px 24px}
   .sync-badge{top:64px;font-size:11.5px;padding:4px 10px}
   .tx-drawer{width:92vw}
+  .month-center-btn{min-width:155px;padding:8px 12px;font-size:14.5px}
   .a4-page{width:100%;height:auto;min-height:900px;padding:18px}
   .betel-top-split{flex-direction:column;max-height:none}
 }
@@ -773,17 +835,24 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
   <main>
     <section id="contas" class="view active">
       <h1 class="page-title">Contas</h1>
-      <p class="sub">Resumo mensal, saldos da congregação, fundos em Betel e registro das movimentações.</p>
+      <p class="sub">Resumo mensal, saldos da congregação e registro das movimentações.</p>
 
       <div class="panel">
-        <div class="formgrid">
+        <div class="month-switcher-wrap">
           <div>
-            <label>Mês para consultar</label>
-            <input type="month" id="monthView">
+            <label style="margin-bottom:6px">Mês consultado</label>
+            <div class="month-switcher" id="monthSwitcher">
+              <button type="button" class="month-arrow-btn" id="prevMonthBtn" title="Mês anterior" aria-label="Mês anterior">‹</button>
+              <button type="button" class="month-center-btn" id="monthPickerTrigger" title="Clique para escolher outro mês">
+                <span id="currentMonthLabel">—</span>
+                <small>Escolher</small>
+              </button>
+              <button type="button" class="month-arrow-btn" id="nextMonthBtn" title="Próximo mês" aria-label="Próximo mês">›</button>
+              <input type="month" id="monthView" class="month-hidden-picker" aria-label="Selecionar mês">
+            </div>
           </div>
-          <div>
-            <label>&nbsp;</label>
-            <button id="goMonth" class="secondary" type="button">Ver mês</button>
+          <div class="muted" style="font-size:12.5px">
+            Use as setas para navegar ou clique no mês para escolher outro período.
           </div>
         </div>
 
@@ -1062,7 +1131,8 @@ function createEmptyDb() {
     plannedExpenses: [],
     openingMonth: monthNow(),
     congregationOpeningBalance: 0,
-    betelOpeningBalance: 0
+    betelOpeningBalance: 0,
+    lastActiveMonth: monthNow()
   };
 }
 
@@ -1148,6 +1218,7 @@ function normalizeDb(raw) {
   clean.openingMonth = clean.openingMonth || monthNow();
   clean.congregationOpeningBalance = Number(clean.congregationOpeningBalance || 0);
   clean.betelOpeningBalance = Number(clean.betelOpeningBalance || 0);
+  clean.lastActiveMonth = clean.lastActiveMonth || monthNow();
   if (!Array.isArray(clean.plannedExpenses)) clean.plannedExpenses = [];
   clean.plannedExpenses = clean.plannedExpenses.map(g => ({
     id: g.id || ('goal-' + Date.now() + Math.random()),
@@ -1163,9 +1234,38 @@ function getLocalBackupKey(uid) {
   return `contasCongregacao_backup_${uid}`;
 }
 
+function syncMonthUI(m) {
+  const validMonth = /^\d{4}-\d{2}$/.test(m || '') ? m : monthNow();
+  const monthInput = document.getElementById('monthView');
+  const labelEl = document.getElementById('currentMonthLabel');
+  if (monthInput) monthInput.value = validMonth;
+  if (labelEl) labelEl.textContent = formatMonthLabel(validMonth);
+}
+
+function shiftMonth(monthStr, deltaMonths) {
+  const [y, m] = (monthStr || monthNow()).split('-').map(Number);
+  const d = new Date(y, (m - 1) + deltaMonths, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+async function setConsultedMonth(newMonth, { persistCloud = true } = {}) {
+  if (!/^\d{4}-\d{2}$/.test(newMonth || '')) return;
+  db.lastActiveMonth = newMonth;
+  syncMonthUI(newMonth);
+  const pm = document.getElementById('printMonth');
+  if (pm) pm.value = newMonth;
+  if (persistCloud) {
+    await save();
+  } else {
+    refreshUI();
+  }
+  if (currentType === 'depositado') renderDepositSchedule(true);
+}
+
 async function loadCloudData(user) {
   setSyncStatus('saving', 'Carregando dados da nuvem...');
   if (!firestore || !user) {
+    syncMonthUI(db.lastActiveMonth || monthNow());
     refreshUI();
     return;
   }
@@ -1189,6 +1289,7 @@ async function loadCloudData(user) {
       });
     }
     try { localStorage.setItem(getLocalBackupKey(user.uid), JSON.stringify(db)); } catch (e) {}
+    syncMonthUI(db.lastActiveMonth || monthNow());
     setSyncStatus('ok', 'Salvo na conta Google');
   } catch (err) {
     console.error('Erro ao carregar do Firestore:', err);
@@ -1196,6 +1297,7 @@ async function loadCloudData(user) {
     if (cached) {
       try { db = normalizeDb(JSON.parse(cached)); } catch (e) {}
     }
+    syncMonthUI(db.lastActiveMonth || monthNow());
     setSyncStatus('error', 'Erro ao ler nuvem (verifique regras do Firestore)');
     alert('Não foi possível carregar os dados do Firestore. Verifique se o Firestore Database foi criado e se as regras permitem acesso ao usuário autenticado.');
   }
@@ -1368,10 +1470,51 @@ document.querySelectorAll('.navbtn[data-view]').forEach(b => b.onclick = () => {
   }
 });
 
-document.getElementById('monthView').value = monthNow();
+const monthViewInput = document.getElementById('monthView');
+const monthPickerTrigger = document.getElementById('monthPickerTrigger');
+const prevMonthBtn = document.getElementById('prevMonthBtn');
+const nextMonthBtn = document.getElementById('nextMonthBtn');
+
+syncMonthUI(monthNow());
 document.getElementById('printMonth').value = monthNow();
 document.getElementById('betelQuickDate').value = todayISO();
-document.getElementById('goMonth').onclick = () => { renderAll(); if (currentType === 'depositado') renderDepositSchedule(true); };
+
+prevMonthBtn.onclick = async () => {
+  const current = monthViewInput.value || db.lastActiveMonth || monthNow();
+  await setConsultedMonth(shiftMonth(current, -1));
+};
+
+nextMonthBtn.onclick = async () => {
+  const current = monthViewInput.value || db.lastActiveMonth || monthNow();
+  await setConsultedMonth(shiftMonth(current, 1));
+};
+
+monthPickerTrigger.onclick = () => {
+  if (typeof monthViewInput.showPicker === 'function') {
+    monthViewInput.showPicker();
+  } else {
+    monthViewInput.style.position = 'static';
+    monthViewInput.style.opacity = '1';
+    monthViewInput.style.pointerEvents = 'auto';
+    monthViewInput.style.width = '180px';
+    monthViewInput.style.height = '38px';
+    monthViewInput.style.marginLeft = '8px';
+    monthViewInput.focus();
+  }
+};
+
+monthViewInput.onchange = async () => {
+  if (monthViewInput.style.position === 'static') {
+    monthViewInput.style.position = 'absolute';
+    monthViewInput.style.opacity = '0';
+    monthViewInput.style.pointerEvents = 'none';
+    monthViewInput.style.width = '1px';
+    monthViewInput.style.height = '1px';
+    monthViewInput.style.marginLeft = '0';
+  }
+  await setConsultedMonth(monthViewInput.value);
+};
+
 document.getElementById('refreshPrint').onclick = renderPrint;
 
 document.querySelectorAll('#typeTabsBar button').forEach(b => b.onclick = () => {
@@ -1440,7 +1583,7 @@ function getMonthObraDonations(monthStr) {
 }
 
 function renderFields() {
-  const m = document.getElementById('monthView').value || monthNow();
+  const m = document.getElementById('monthView').value || db.lastActiveMonth || monthNow();
   let f = '';
   if (currentType === 'recolhido') {
     f = field('date', 'Data', 'date', `required value="${todayISO()}"`) +
@@ -1491,7 +1634,7 @@ function renderFields() {
 }
 
 function renderDepositSchedule(autoSelect = false) {
-  const m = document.getElementById('monthView').value || monthNow();
+  const m = document.getElementById('monthView').value || db.lastActiveMonth || monthNow();
   const dates = getDepositDates(m);
   const suggested = getSuggestedDepositDate(m);
   const form = document.getElementById('transactionForm');
@@ -1615,12 +1758,12 @@ async function registerBetelFundMovement({ mode, date, amount, note, photo = '' 
     alert(`Saldo insuficiente em Fundos Mantidos em Betel. Saldo atual em Betel: ${money(currentBetel)}.`);
     return false;
   }
-  if (date) {
-    const mv = document.getElementById('monthView');
-    const pm = document.getElementById('printMonth');
-    if (mv && mv.value !== date.slice(0, 7)) mv.value = date.slice(0, 7);
-    if (pm && pm.value !== date.slice(0, 7)) pm.value = date.slice(0, 7);
-  }
+  const txMonth = date.slice(0, 7);
+  db.lastActiveMonth = txMonth;
+  syncMonthUI(txMonth);
+  const pm = document.getElementById('printMonth');
+  if (pm) pm.value = txMonth;
+
   db.transactions.push({
     id: Date.now() + Math.random(),
     type: 'betel_fundo',
@@ -1681,10 +1824,11 @@ document.getElementById('transactionForm').onsubmit = async e => {
   }
 
   if (txDate) {
-    const mv = document.getElementById('monthView');
+    const txMonth = txDate.slice(0, 7);
+    db.lastActiveMonth = txMonth;
+    syncMonthUI(txMonth);
     const pm = document.getElementById('printMonth');
-    if (mv && mv.value !== txDate.slice(0, 7)) mv.value = txDate.slice(0, 7);
-    if (pm && pm.value !== txDate.slice(0, 7)) pm.value = txDate.slice(0, 7);
+    if (pm) pm.value = txMonth;
   }
 
   if (currentType === 'recolhido') {
@@ -1800,7 +1944,8 @@ function formatMonthLabel(m) {
 }
 
 function renderAll() {
-  const m = document.getElementById('monthView').value || monthNow();
+  const m = document.getElementById('monthView').value || db.lastActiveMonth || monthNow();
+  syncMonthUI(m);
   const a = db.transactions.filter(x => x.date && x.date.startsWith(m));
   const b = calculateCongregationBalances(m, a);
   const monthlyLimit = Number(db.monthlyExpenseLimit || 0);
@@ -1809,11 +1954,6 @@ function renderAll() {
   if (monthlyLimit > 0) {
     if (b.pagamentosMes > monthlyLimit) expenseCardClass = 'metric alert-over';
     else if (b.pagamentosMes >= monthlyLimit * 0.85) expenseCardClass = 'metric alert-warn';
-  }
-
-  let finalCardClass = 'metric final-balance';
-  if (monthlyLimit > 0 && b.saldoFinal > monthlyLimit) {
-    finalCardClass = 'metric alert-over';
   }
 
   let pendingDetailsHtml = '';
@@ -1880,23 +2020,6 @@ function renderAll() {
         <div class="metric saldo-bold">
           <small>Saldo</small>
           <strong>${money(b.saldoCongregacao)}</strong>
-        </div>
-      </div>
-    </div>
-
-    <div class="summary-group betel-group">
-      <div class="summary-group-header">
-        <span class="group-badge betel">🟡 Fundos mantidos em Betel</span>
-        <span style="font-size:12.5px;color:#854d0e">Retirado no mês p/ congregação: <b>${money(b.retiradoBetelMes)}</b></span>
-      </div>
-      <div class="grid">
-        <div class="metric betel-card">
-          <small>Saldo inicial</small>
-          <strong>${money(b.saldoInicialBetel)}</strong>
-        </div>
-        <div class="metric betel-card-strong">
-          <small>Saldo atual</small>
-          <strong>${money(b.saldoAtualBetel)}</strong>
         </div>
       </div>
     </div>
@@ -2003,7 +2126,7 @@ window.removeTx = async function(id) {
 };
 
 document.getElementById('clearMonthAttachmentsBtn').onclick = async () => {
-  const m = document.getElementById('monthView').value || monthNow();
+  const m = document.getElementById('monthView').value || db.lastActiveMonth || monthNow();
   const monthTxs = db.transactions.filter(x => x.date && x.date.startsWith(m));
   const totalAttachments = monthTxs.reduce((acc, x) => acc + getTxPhotoCount(x), 0);
   if (!totalAttachments) {
@@ -2022,7 +2145,7 @@ document.getElementById('clearMonthAttachmentsBtn').onclick = async () => {
 };
 
 document.getElementById('clearMonthTransactionsBtn').onclick = async () => {
-  const m = document.getElementById('monthView').value || monthNow();
+  const m = document.getElementById('monthView').value || db.lastActiveMonth || monthNow();
   const monthTxs = db.transactions.filter(x => x.date && x.date.startsWith(m));
   if (!monthTxs.length) {
     alert(`Não há transações registradas em ${formatMonthLabel(m)}.`);
@@ -2420,7 +2543,7 @@ function renderSentToBetelPage(monthKey, monthName, sentTx) {
 }
 
 function renderPrint() {
-  const m = document.getElementById('printMonth').value || monthNow();
+  const m = document.getElementById('printMonth').value || db.lastActiveMonth || monthNow();
   const tx = db.transactions.filter(x => x.date && x.date.startsWith(m));
   const deposits = tx.filter(x => x.type === 'depositado').sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)));
   const depNumMap = getDepositNumberMap(tx);
