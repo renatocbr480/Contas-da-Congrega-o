@@ -1177,7 +1177,7 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
 
     <section id="corrente" class="view">
       <h1 class="page-title">Pasta corrente</h1>
-      <p class="sub">Documentos e registros do mês corrente.</p>
+      <p class="sub">Documentos e anexos organizados separadamente por mês (conforme o mês selecionado em Contas).</p>
       <div class="panel">
         <h2>Anexar documento corrente</h2>
         <form id="currDocForm" style="margin-top:12px">
@@ -1221,8 +1221,11 @@ import {
 import {
   getFirestore,
   doc,
+  collection,
   getDoc,
-  setDoc
+  getDocs,
+  setDoc,
+  deleteDoc
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 const authScreen = document.getElementById('authScreen');
@@ -1300,7 +1303,7 @@ function setSyncStatus(state, text) {
   label.textContent = text;
 }
 
-function compressImageFile(file, maxSide = 1280, quality = 0.72) {
+function compressImageFile(file, maxSide = 960, quality = 0.58) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = reject;
@@ -1386,20 +1389,83 @@ function shiftMonth(monthStr, deltaMonths) {
 
 async function setConsultedMonth(newMonth, { persistCloud = true } = {}) {
   if (!/^\d{4}-\d{2}$/.test(newMonth || '')) return;
+  await ensureMonthLoaded(newMonth);
   db.lastActiveMonth = newMonth;
   syncMonthUI(newMonth);
   const pm = document.getElementById('printMonth');
   if (pm) pm.value = newMonth;
   if (persistCloud) {
-    await save();
+    await save(newMonth);
   } else {
     refreshUI();
   }
   if (currentType === 'depositado') renderDepositSchedule(true);
 }
 
+let dirtyMonths = new Set();
+let deletedMonths = new Set();
+
+function getMonthKeyFromTx(tx) {
+  if (tx && tx.date && /^\d{4}-\d{2}/.test(tx.date)) return tx.date.slice(0, 7);
+  return db.lastActiveMonth || monthNow();
+}
+
+function getMonthKeyFromDoc(docItem) {
+  if (docItem && docItem.month && /^\d{4}-\d{2}$/.test(docItem.month)) return docItem.month;
+  if (docItem && docItem.date && /^\d{4}-\d{2}/.test(docItem.date)) return docItem.date.slice(0, 7);
+  return db.lastActiveMonth || monthNow();
+}
+
+function buildMonthPayload(monthKey) {
+  return {
+    month: monthKey,
+    transactions: (db.transactions || []).filter(x => getMonthKeyFromTx(x) === monthKey),
+    currentDocs: (db.currentDocs || []).filter(d => getMonthKeyFromDoc(d) === monthKey),
+    updatedAt: new Date().toISOString()
+  };
+}
+
+function buildGeneralPayload() {
+  return {
+    permanentDocs: db.permanentDocs || [],
+    resolutions: db.resolutions || [],
+    monthlyExpenseLimit: Number(db.monthlyExpenseLimit || 0),
+    plannedExpenses: db.plannedExpenses || [],
+    openingMonth: db.openingMonth || monthNow(),
+    congregationOpeningBalance: Number(db.congregationOpeningBalance || 0),
+    betelOpeningBalance: Number(db.betelOpeningBalance || 0),
+    lastActiveMonth: db.lastActiveMonth || monthNow()
+  };
+}
+
+function markMonthDirty(monthKey) {
+  if (/^\d{4}-\d{2}$/.test(monthKey || '')) {
+    dirtyMonths.add(monthKey);
+    deletedMonths.delete(monthKey);
+  }
+}
+
+async function ensureMonthLoaded(monthKey) {
+  if (!firestore || !currentUser || !/^\d{4}-\d{2}$/.test(monthKey || '')) return;
+  try {
+    const mDocRef = doc(firestore, 'contas_congregacao', currentUser.uid, 'anexos_por_mes', monthKey);
+    const snap = await getDoc(mDocRef);
+    if (snap.exists()) {
+      const data = snap.data() || {};
+      const mTxs = Array.isArray(data.transactions) ? data.transactions : [];
+      const mDocs = Array.isArray(data.currentDocs) ? data.currentDocs.map(d => ({ ...d, month: d.month || monthKey })) : [];
+      db.transactions = (db.transactions || []).filter(x => getMonthKeyFromTx(x) !== monthKey).concat(mTxs);
+      db.currentDocs = (db.currentDocs || []).filter(d => getMonthKeyFromDoc(d) !== monthKey).concat(mDocs);
+    }
+  } catch (err) {
+    console.warn('Não foi possível carregar mês específico:', monthKey, err);
+  }
+}
+
 async function loadCloudData(user) {
   setSyncStatus('saving', 'Carregando dados da nuvem...');
+  dirtyMonths = new Set();
+  deletedMonths = new Set();
   if (!firestore || !user) {
     syncMonthUI(db.lastActiveMonth || monthNow());
     refreshUI();
@@ -1408,8 +1474,50 @@ async function loadCloudData(user) {
   const userDocRef = doc(firestore, 'contas_congregacao', user.uid);
   try {
     const snap = await getDoc(userDocRef);
-    if (snap.exists() && snap.data()?.payload) {
-      db = normalizeDb(snap.data().payload);
+    if (snap.exists()) {
+      const rootData = snap.data() || {};
+      if (rootData.payload) {
+        // Migra estrutura antiga (tudo em um único payload) para estrutura separada por mês
+        const legacyDb = normalizeDb(rootData.payload);
+        db = legacyDb;
+        const allMonths = new Set([
+          db.lastActiveMonth || monthNow(),
+          ...db.transactions.map(getMonthKeyFromTx),
+          ...db.currentDocs.map(getMonthKeyFromDoc)
+        ]);
+        for (const mk of allMonths) {
+          if (/^\d{4}-\d{2}$/.test(mk)) {
+            await setDoc(doc(firestore, 'contas_congregacao', user.uid, 'anexos_por_mes', mk), buildMonthPayload(mk));
+          }
+        }
+        await setDoc(userDocRef, {
+          email: user.email || '',
+          displayName: user.displayName || '',
+          updatedAt: new Date().toISOString(),
+          general: buildGeneralPayload()
+        });
+      } else {
+        const gen = rootData.general || {};
+        db = normalizeDb({
+          ...gen,
+          transactions: [],
+          currentDocs: []
+        });
+        const monthsColRef = collection(firestore, 'contas_congregacao', user.uid, 'anexos_por_mes');
+        const monthsSnap = await getDocs(monthsColRef);
+        const loadedTxs = [];
+        const loadedCurrentDocs = [];
+        monthsSnap.forEach(mDoc => {
+          const mData = mDoc.data() || {};
+          const mk = mData.month || mDoc.id;
+          if (Array.isArray(mData.transactions)) loadedTxs.push(...mData.transactions);
+          if (Array.isArray(mData.currentDocs)) {
+            loadedCurrentDocs.push(...mData.currentDocs.map(d => ({ ...d, month: d.month || mk })));
+          }
+        });
+        db.transactions = loadedTxs;
+        db.currentDocs = loadedCurrentDocs;
+      }
     } else {
       const legacyRaw = localStorage.getItem('contasCongregacao_v1');
       if (legacyRaw) {
@@ -1421,12 +1529,14 @@ async function loadCloudData(user) {
         email: user.email || '',
         displayName: user.displayName || '',
         updatedAt: new Date().toISOString(),
-        payload: db
+        general: buildGeneralPayload()
       });
+      const activeM = db.lastActiveMonth || monthNow();
+      await setDoc(doc(firestore, 'contas_congregacao', user.uid, 'anexos_por_mes', activeM), buildMonthPayload(activeM));
     }
     try { localStorage.setItem(getLocalBackupKey(user.uid), JSON.stringify(db)); } catch (e) {}
     syncMonthUI(db.lastActiveMonth || monthNow());
-    setSyncStatus('ok', 'Salvo na conta Google');
+    setSyncStatus('ok', 'Salvo na conta Google (por mês)');
   } catch (err) {
     console.error('Erro ao carregar do Firestore:', err);
     const cached = localStorage.getItem(getLocalBackupKey(user.uid));
@@ -1440,32 +1550,54 @@ async function loadCloudData(user) {
   refreshUI();
 }
 
-async function save() {
+async function save(targetMonths = null) {
   refreshUI();
   if (!currentUser || !firestore) return;
 
   try { localStorage.setItem(getLocalBackupKey(currentUser.uid), JSON.stringify(db)); } catch (e) {}
 
-  setSyncStatus('saving', 'Salvando na nuvem...');
+  setSyncStatus('saving', 'Salvando por mês na nuvem...');
   try {
-    const serializedSize = JSON.stringify(db).length;
-    if (serializedSize > 980000) {
-      setSyncStatus('error', 'Limite de tamanho próximo (1 MB)');
-      alert('Atenção: o total de anexos acumulados está próximo do limite de 1 MB do banco gratuito. Use "Apagar anexos do mês" após imprimir as folhas para liberar espaço.');
-      return;
+    const monthsToSave = new Set(dirtyMonths);
+    if (Array.isArray(targetMonths)) targetMonths.forEach(mk => monthsToSave.add(mk));
+    else if (typeof targetMonths === 'string' && targetMonths) monthsToSave.add(targetMonths);
+    if (!monthsToSave.size) {
+      monthsToSave.add(document.getElementById('monthView')?.value || db.lastActiveMonth || monthNow());
     }
+
+    for (const mk of monthsToSave) {
+      if (!/^\d{4}-\d{2}$/.test(mk)) continue;
+      const monthPayload = buildMonthPayload(mk);
+      const hasAnyItem = monthPayload.transactions.length > 0 || monthPayload.currentDocs.length > 0;
+      const mDocRef = doc(firestore, 'contas_congregacao', currentUser.uid, 'anexos_por_mes', mk);
+      if (!hasAnyItem && deletedMonths.has(mk)) {
+        await deleteDoc(mDocRef);
+      } else {
+        const serializedMonthSize = JSON.stringify(monthPayload).length;
+        if (serializedMonthSize > 990000) {
+          setSyncStatus('error', `Limite de 1 MB próximo em ${mk}`);
+          alert(`Atenção: os dados e anexos do mês ${formatMonthLabel(mk)} estão próximos do limite de 1 MB do banco gratuito. Use "Apagar anexos do mês" após imprimir as folhas para liberar espaço neste mês.`);
+          return;
+        }
+        await setDoc(mDocRef, monthPayload);
+      }
+      dirtyMonths.delete(mk);
+      deletedMonths.delete(mk);
+    }
+
     const userDocRef = doc(firestore, 'contas_congregacao', currentUser.uid);
     await setDoc(userDocRef, {
       email: currentUser.email || '',
       displayName: currentUser.displayName || '',
       updatedAt: new Date().toISOString(),
-      payload: db
-    });
-    setSyncStatus('ok', 'Salvo na conta Google');
+      general: buildGeneralPayload()
+    }, { merge: true });
+
+    setSyncStatus('ok', 'Salvo na conta Google (por mês)');
   } catch (err) {
     console.error('Erro ao salvar no Firestore:', err);
     setSyncStatus('error', 'Falha ao salvar na nuvem');
-    alert('Erro ao salvar na sua conta do Google. Verifique sua conexão ou se os anexos estão muito pesados.');
+    alert('Erro ao salvar na sua conta do Google. Verifique sua conexão ou se os anexos deste mês estão muito pesados.');
   }
 }
 
@@ -1603,7 +1735,7 @@ document.querySelectorAll('.navbtn[data-view]').forEach(b => b.onclick = () => {
   menuDropdown.classList.remove('open');
   try {
     if (b.dataset.view === 'contas') renderAll();
-    if (b.dataset.view === 'imprimir') renderPrint();
+    if (b.dataset.view === 'imprimir') { const pmVal = document.getElementById('printMonth')?.value; if (pmVal) await ensureMonthLoaded(pmVal); renderPrint(); }
     if (b.dataset.view === 'permanente' || b.dataset.view === 'corrente') renderDocs();
     if (b.dataset.view === 'configuracoes') {
       renderResolutions();
@@ -1658,7 +1790,16 @@ monthViewInput.onchange = async () => {
   await setConsultedMonth(monthViewInput.value);
 };
 
-document.getElementById('refreshPrint').onclick = renderPrint;
+document.getElementById('refreshPrint').onclick = async () => {
+  const pmVal = document.getElementById('printMonth')?.value;
+  if (pmVal) await ensureMonthLoaded(pmVal);
+  renderPrint();
+};
+document.getElementById('printMonth').onchange = async () => {
+  const pmVal = document.getElementById('printMonth')?.value;
+  if (pmVal) await ensureMonthLoaded(pmVal);
+  renderPrint();
+};
 
 document.querySelectorAll('#typeTabsBar button').forEach(b => b.onclick = () => {
   currentType = b.dataset.type;
@@ -1985,7 +2126,8 @@ async function registerBetelFundMovement({ mode, date, amount, note, photo = '' 
     photo,
     photos: []
   });
-  await save();
+  markMonthDirty(txMonth);
+  await save(txMonth);
   return true;
 }
 
@@ -2073,9 +2215,11 @@ document.getElementById('transactionForm').onsubmit = async e => {
   if (currentType === 'recolhido') {
     const obra = Number(fd.get('amount_obra') || 0), cong = Number(fd.get('amount_congregacao') || 0), date = txDate, note = fd.get('note') || '';
     if (obra <= 0 && cong <= 0) { alert('Informe o valor de Obra Mundial ou de Congregação.'); return; }
+    const mk = (date || monthNow()).slice(0, 7);
+    markMonthDirty(mk);
     if (obra > 0) db.transactions.push({ id: Date.now() + Math.random(), type: 'recolhido', date, amount: obra, fund: 'Obra Mundial', description: '', note, photo: '' });
     if (cong > 0) db.transactions.push({ id: Date.now() + Math.random(), type: 'recolhido', date, amount: cong, fund: 'Congregação', description: '', note, photo: '' });
-    await save(); form.reset(); renderFields(); closeTxDrawer(); return;
+    await save(mk); form.reset(); renderFields(); closeTxDrawer(); return;
   }
 
   if (currentType === 'enviar_betel') {
@@ -2092,6 +2236,7 @@ document.getElementById('transactionForm').onsubmit = async e => {
     const obraAmount = getMonthObraDonations(mKey);
     const confirmedAmount = Number(fd.get('amount') || 0);
 
+    markMonthDirty(mKey);
     db.transactions.push({
       id: Date.now() + Math.random(),
       type: 'enviar_betel',
@@ -2106,7 +2251,7 @@ document.getElementById('transactionForm').onsubmit = async e => {
       ratio,
       photos: []
     });
-    await save();
+    await save(mKey);
     form.reset();
     renderFields();
     closeTxDrawer();
@@ -2170,8 +2315,10 @@ document.getElementById('transactionForm').onsubmit = async e => {
     t.linked = db.transactions.filter(x => x.type === 'recolhido' && !x.depositId && x.date.slice(0, 7) === t.date.slice(0, 7) && x.date <= t.date).map(x => x.id);
     t.linked.forEach(id => { let x = db.transactions.find(y => y.id === id); if (x) x.depositId = t.id; });
   }
+  const txMonthKey = (t.date || monthNow()).slice(0, 7);
+  markMonthDirty(txMonthKey);
   db.transactions.push(t);
-  await save(); form.reset(); renderFields(); closeTxDrawer();
+  await save(txMonthKey); form.reset(); renderFields(); closeTxDrawer();
 };
 
 document.getElementById('transactionForm').onreset = () => setTimeout(() => renderFields(), 0);
@@ -2402,8 +2549,10 @@ function renderPlannedGoalsSummaryOnContas() {
 window.removeTx = async function(id) {
   const t = db.transactions.find(x => String(x.id) === String(id));
   if (t?.type === 'depositado') (t.linked || []).forEach(i => { let x = db.transactions.find(y => y.id === i); if (x) delete x.depositId; });
+  const remMonth = t?.date ? t.date.slice(0, 7) : (document.getElementById('monthView')?.value || monthNow());
+  markMonthDirty(remMonth);
   db.transactions = db.transactions.filter(x => String(x.id) !== String(id));
-  await save();
+  await save(remMonth);
   if (currentType === 'depositado') updateDepositSuggestion(true);
 };
 
@@ -2422,7 +2571,8 @@ document.getElementById('clearMonthAttachmentsBtn').onclick = async () => {
     x.photo = '';
     x.photos = [];
   });
-  await save();
+  markMonthDirty(m);
+  await save(m);
   alert('Todos os anexos do mês selecionado foram apagados.');
 };
 
@@ -2445,7 +2595,9 @@ document.getElementById('clearMonthTransactionsBtn').onclick = async () => {
   db.transactions.forEach(x => {
     if (x.depositId && removedIds.has(x.depositId)) delete x.depositId;
   });
-  await save();
+  deletedMonths.add(m);
+  dirtyMonths.add(m);
+  await save(m);
   if (currentType === 'depositado') updateDepositSuggestion(true);
   alert(`Todas as transações de ${monthText} foram apagadas.`);
 };
@@ -2670,6 +2822,9 @@ async function handleDocSubmit(e, targetListKey) {
       }
       dataUrl = await readFileAsDataURL(f);
     }
+    const docMonth = targetListKey === 'currentDocs'
+      ? (document.getElementById('monthView')?.value || db.lastActiveMonth || createdAt.slice(0, 7))
+      : undefined;
     db[targetListKey].push({
       id: Date.now() + Math.random(),
       title,
@@ -2677,6 +2832,7 @@ async function handleDocSubmit(e, targetListKey) {
       fileName: f.name,
       mimeType: f.type || 'application/octet-stream',
       date: createdAt,
+      ...(docMonth ? { month: docMonth } : {}),
       dataUrl
     });
   }
@@ -2688,8 +2844,15 @@ document.getElementById('permDocForm').onsubmit = e => handleDocSubmit(e, 'perma
 document.getElementById('currDocForm').onsubmit = e => handleDocSubmit(e, 'currentDocs');
 
 window.removeDoc = async function(targetListKey, id) {
-  db[targetListKey] = db[targetListKey].filter(d => String(d.id) !== String(id));
-  await save();
+  const targetDoc = (db[targetListKey] || []).find(d => String(d.id) === String(id));
+  db[targetListKey] = (db[targetListKey] || []).filter(d => String(d.id) !== String(id));
+  if (targetListKey === 'currentDocs') {
+    const mk = getMonthKeyFromDoc(targetDoc);
+    markMonthDirty(mk);
+    await save(mk);
+  } else {
+    await save();
+  }
 };
 
 function renderDocList(containerId, list, targetListKey, emptyMsg) {
@@ -2724,8 +2887,15 @@ function renderDocList(containerId, list, targetListKey, emptyMsg) {
 }
 
 function renderDocs() {
+  const activeMonth = document.getElementById('monthView')?.value || db.lastActiveMonth || monthNow();
+  const monthCurrentDocs = (db.currentDocs || []).filter(d => getMonthKeyFromDoc(d) === activeMonth);
   renderDocList('permDocList', db.permanentDocs, 'permanentDocs', 'Nenhum documento anexado na Pasta Permanente até o momento.');
-  renderDocList('currDocList', db.currentDocs, 'currentDocs', 'Nenhum documento anexado na Pasta Corrente até o momento.');
+  renderDocList(
+    'currDocList',
+    monthCurrentDocs,
+    'currentDocs',
+    `Nenhum documento anexado na pasta do mês (${formatMonthLabel(activeMonth)}) até o momento.`
+  );
 }
 
 function fmtShort(s) { return String(Number(s.slice(8, 10))).padStart(2, '0'); }
