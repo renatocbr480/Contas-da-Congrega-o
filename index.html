@@ -979,7 +979,7 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
         </div>
       </form>
     </div>
-  </</aside>
+  </aside>
 
   <main>
     <section id="contas" class="view active">
@@ -1228,6 +1228,11 @@ const todayISO = () => new Date().toISOString().slice(0, 10);
 const money = n => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const dateBR = s => s ? new Date(s + 'T12:00:00').toLocaleDateString('pt-BR') : '';
 const sum = arr => arr.reduce((s, x) => s + Number(x.amount || 0), 0);
+const formatMonthLabel = m => {
+  if (!m || !m.includes('-')) return m || '';
+  const [yy, mm] = m.split('-');
+  return new Date(Number(yy), Number(mm) - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+};
 
 const DEFAULT_RESOLUTIONS = [
   { id: 'default-obra-mundial', title: 'Resolução mensal para Betel', amount: 200, active: true }
@@ -1446,11 +1451,13 @@ async function save() {
 }
 
 function refreshUI() {
-  renderAll();
-  renderDocs();
-  renderResolutions();
-  renderSettingsBudgetAndGoals();
-  if (document.getElementById('imprimir')?.classList.contains('active')) renderPrint();
+  try { renderAll(); } catch (e) { console.error('renderAll:', e); }
+  try { renderDocs(); } catch (e) { console.error('renderDocs:', e); }
+  try { renderResolutions(); } catch (e) { console.error('renderResolutions:', e); }
+  try { renderSettingsBudgetAndGoals(); } catch (e) { console.error('renderSettingsBudgetAndGoals:', e); }
+  if (document.getElementById('imprimir')?.classList.contains('active')) {
+    try { renderPrint(); } catch (e) { console.error('renderPrint:', e); }
+  }
 }
 
 /* Inicialização segura do Firebase Auth */
@@ -1572,13 +1579,19 @@ document.querySelectorAll('.navbtn[data-view]').forEach(b => b.onclick = () => {
   document.querySelectorAll('.navbtn[data-view]').forEach(x => x.classList.remove('active'));
   b.classList.add('active');
   document.querySelectorAll('.view').forEach(x => x.classList.remove('active'));
-  document.getElementById(b.dataset.view).classList.add('active');
+  const targetView = document.getElementById(b.dataset.view);
+  if (targetView) targetView.classList.add('active');
   menuDropdown.classList.remove('open');
-  if (b.dataset.view === 'imprimir') renderPrint();
-  if (b.dataset.view === 'permanente' || b.dataset.view === 'corrente') renderDocs();
-  if (b.dataset.view === 'configuracoes') {
-    renderResolutions();
-    renderSettingsBudgetAndGoals();
+  try {
+    if (b.dataset.view === 'contas') renderAll();
+    if (b.dataset.view === 'imprimir') renderPrint();
+    if (b.dataset.view === 'permanente' || b.dataset.view === 'corrente') renderDocs();
+    if (b.dataset.view === 'configuracoes') {
+      renderResolutions();
+      renderSettingsBudgetAndGoals();
+    }
+  } catch (err) {
+    console.error('Erro ao renderizar aba:', err);
   }
 });
 
@@ -1746,7 +1759,7 @@ function renderFields() {
     const obraVal = getMonthObraDonations(m);
     const totalCalc = resVal + obraVal;
     f = field('date', 'Data da confirmação do envio', 'date', `required value="${todayISO()}"`) +
-        field('amount', 'Valor total confirmed (R$)', 'number', `step="0.01" min="0" required value="${totalCalc.toFixed(2)}"`) +
+        field('amount', 'Valor total confirmado (R$)', 'number', `step="0.01" min="0" required value="${totalCalc.toFixed(2)}"`) +
         `<div><label>Foto do recibo de envio para Betel</label><input name="photo" type="file" accept="image/*" required></div>
          <div><label>Observação (opcional)</label><input name="note" placeholder="Ex: Remessa mensal confirmada"></div>
          <div class="suggest-box" style="background:#fefce8;border-color:#eab308;color:#713f12">
@@ -2106,12 +2119,6 @@ function getDepositNumberMap(monthTransactions) {
 function getTxPhotoCount(x) {
   if (Array.isArray(x.photos) && x.photos.length) return x.photos.length;
   return x.photo ? 1 : 0;
-}
-
-function formatMonthLabel(m) {
-  if (!m || !m.includes('-')) return m || '';
-  const [yy, mm] = m.split('-');
-  return new Date(Number(yy), Number(mm) - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
 }
 
 function renderAll() {
