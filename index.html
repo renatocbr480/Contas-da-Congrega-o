@@ -652,26 +652,20 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
 
 .betel-top-split{
   display:flex;
-  justify-content:space-between;
+  gap:6mm;
   align-items:flex-start;
-  gap:8mm;
   width:100%;
-  flex:1;
-  min-height:0;
-  padding-left:14mm;
-  padding-right:2mm;
-  padding-top:2mm;
-  box-sizing:border-box;
+  min-height:92mm;
+  max-height:125mm;
+  margin-bottom:4mm;
 }
 .betel-receipt-box{
-  flex:1;
+  flex:1.15;
   min-width:0;
-  max-width:118mm;
-  height:100%;
-  max-height:245mm;
+  max-height:100%;
   border:1px solid #cbd5e1;
   border-radius:8px;
-  padding:3.5mm;
+  padding:3mm;
   background:#f8fafc;
   display:flex;
   flex-direction:column;
@@ -681,7 +675,7 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
 }
 .betel-receipt-box img{
   max-width:100%;
-  max-height:calc(100% - 10mm);
+  max-height:70%;
   width:auto;
   height:auto;
   object-fit:contain;
@@ -690,46 +684,41 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
 }
 .betel-receipt-placeholder{
   width:100%;
-  min-height:85mm;
+  min-height:60mm;
   display:flex;
   align-items:center;
   justify-content:center;
   text-align:center;
   color:#64748b;
-  font-size:11.5px;
+  font-size:12px;
   padding:12px;
   border:1px dashed #cbd5e1;
   border-radius:6px;
 }
 .betel-summary-box{
-  width:56mm;
-  min-width:56mm;
-  max-width:56mm;
-  flex:0 0 56mm;
-  border:1.5px solid #eab308;
+  flex:0.95;
+  min-width:0;
+  border:2px solid #eab308;
   background:#fefce8;
-  border-radius:7px;
-  padding:2.8mm;
+  border-radius:8px;
+  padding:4mm;
   color:#1e293b;
-  align-self:flex-start;
 }
 .betel-summary-box h3{
-  margin:0 0 2mm;
-  font-size:9pt;
+  margin:0 0 3mm;
+  font-size:13pt;
   color:#713f12;
   border-bottom:1px solid #facc15;
-  padding-bottom:1.5mm;
-  line-height:1.2;
+  padding-bottom:2mm;
 }
 .betel-summary-table{
   width:100%;
   border-collapse:collapse;
-  font-size:7.8pt;
+  font-size:10.5pt;
 }
 .betel-summary-table td{
-  padding:1.4mm 0.5mm;
+  padding:2.2mm 1mm;
   border-bottom:1px solid #fde047;
-  line-height:1.2;
 }
 .betel-summary-table td:last-child{
   text-align:right;
@@ -738,17 +727,17 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
 }
 .betel-summary-table tr.total-row td{
   border-bottom:0;
-  border-top:1.5px solid #ca8a04;
-  padding-top:1.8mm;
-  font-size:8.4pt;
+  border-top:2px solid #ca8a04;
+  padding-top:3mm;
+  font-size:11.5pt;
   font-weight:900;
   color:#713f12;
 }
 .betel-meta-note{
-  margin-top:2mm;
-  font-size:7.2pt;
+  margin-top:2.5mm;
+  font-size:9.5pt;
   color:#475569;
-  line-height:1.3;
+  line-height:1.35;
 }
 
 .receipts-container{
@@ -3059,14 +3048,14 @@ function renderSentToBetelPage(monthKey, monthName, sentTx) {
           ${receiptHtml}
         </div>
         <div class="betel-summary-box">
-          <h3>Resumo — Enviado p/ Betel</h3>
+          <h3>Resumo do Enviado para Betel</h3>
           <table class="betel-summary-table">
             <tr>
               <td>Resolução mensal</td>
               <td>${money(resVal)}</td>
             </tr>
             <tr>
-              <td>Obra Mundial</td>
+              <td>Donativos para a Obra Mundial</td>
               <td>${money(obraVal)}</td>
             </tr>
             <tr class="total-row">
@@ -3075,12 +3064,13 @@ function renderSentToBetelPage(monthKey, monthName, sentTx) {
             </tr>
           </table>
           <div class="betel-meta-note">
-            Mês: <b>${monthName}</b><br>
-            ${sentTx?.date ? `Confirmação: <b>${dateBR(sentTx.date)}</b><br>` : ''}
-            ${sentTx?.note ? `Obs.: ${sentTx.note}` : ''}
+            Mês de referência: <b>${monthName}</b><br>
+            ${sentTx?.date ? `Data da confirmação: <b>${dateBR(sentTx.date)}</b><br>` : ''}
+            ${sentTx?.note ? `Observação: ${sentTx.note}` : ''}
           </div>
         </div>
       </div>
+      <div class="empty-page-space"></div>
     </div>`;
 }
 
