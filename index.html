@@ -652,24 +652,26 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
 
 .betel-top-split{
   display:flex;
-  gap:5mm;
-  align-items:flex-start;
   justify-content:space-between;
+  align-items:flex-start;
+  gap:8mm;
   width:100%;
-  height:192mm;
-  max-height:192mm;
-  margin-bottom:4mm;
-  flex-shrink:0;
+  flex:1;
+  min-height:0;
+  padding-left:14mm;
+  padding-right:2mm;
+  padding-top:2mm;
+  box-sizing:border-box;
 }
 .betel-receipt-box{
-  width:70%;
-  flex:0 0 70%;
-  max-width:70%;
+  flex:1;
+  min-width:0;
+  max-width:118mm;
   height:100%;
-  max-height:100%;
+  max-height:245mm;
   border:1px solid #cbd5e1;
   border-radius:8px;
-  padding:2.5mm;
+  padding:3.5mm;
   background:#f8fafc;
   display:flex;
   flex-direction:column;
@@ -679,52 +681,53 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
 }
 .betel-receipt-box img{
   max-width:100%;
-  max-height:calc(100% - 7mm);
+  max-height:calc(100% - 10mm);
   width:auto;
   height:auto;
   object-fit:contain;
   object-position:top center;
   border-radius:4px;
-  display:block;
 }
 .betel-receipt-placeholder{
   width:100%;
-  height:100%;
+  min-height:85mm;
   display:flex;
   align-items:center;
   justify-content:center;
   text-align:center;
   color:#64748b;
-  font-size:12px;
+  font-size:11.5px;
   padding:12px;
   border:1px dashed #cbd5e1;
   border-radius:6px;
 }
 .betel-summary-box{
-  width:calc(30% - 5mm);
-  flex:0 0 calc(30% - 5mm);
-  max-width:calc(30% - 5mm);
+  width:56mm;
+  min-width:56mm;
+  max-width:56mm;
+  flex:0 0 56mm;
   border:1.5px solid #eab308;
   background:#fefce8;
-  border-radius:8px;
-  padding:2.5mm 3mm;
+  border-radius:7px;
+  padding:2.8mm;
   color:#1e293b;
   align-self:flex-start;
 }
 .betel-summary-box h3{
   margin:0 0 2mm;
-  font-size:10pt;
+  font-size:9pt;
   color:#713f12;
   border-bottom:1px solid #facc15;
   padding-bottom:1.5mm;
+  line-height:1.2;
 }
 .betel-summary-table{
   width:100%;
   border-collapse:collapse;
-  font-size:8.5pt;
+  font-size:7.8pt;
 }
 .betel-summary-table td{
-  padding:1.2mm 0.5mm;
+  padding:1.4mm 0.5mm;
   border-bottom:1px solid #fde047;
   line-height:1.2;
 }
@@ -737,15 +740,15 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
   border-bottom:0;
   border-top:1.5px solid #ca8a04;
   padding-top:1.8mm;
-  font-size:9pt;
+  font-size:8.4pt;
   font-weight:900;
   color:#713f12;
 }
 .betel-meta-note{
   margin-top:2mm;
-  font-size:8pt;
+  font-size:7.2pt;
   color:#475569;
-  line-height:1.28;
+  line-height:1.3;
 }
 
 .receipts-container{
@@ -919,8 +922,7 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
   .tx-drawer{width:92vw}
   .month-center-btn{min-width:155px;padding:8px 12px;font-size:14.5px}
   .a4-page{width:100%;height:auto;min-height:900px;padding:18px}
-  .betel-top-split{flex-direction:column;height:auto;max-height:none}
-  .betel-receipt-box,.betel-summary-box{width:100%;flex:none;max-width:100%}
+  .betel-top-split{flex-direction:column;max-height:none}
 }
 @media print{
   body{background:white}
@@ -1486,6 +1488,7 @@ async function loadCloudData(user) {
     if (snap.exists()) {
       const rootData = snap.data() || {};
       if (rootData.payload) {
+        // Migra estrutura antiga (tudo em um único payload) para estrutura separada por mês
         const legacyDb = normalizeDb(rootData.payload);
         db = legacyDb;
         const allMonths = new Set([
@@ -1619,6 +1622,7 @@ function refreshUI() {
   }
 }
 
+/* Inicialização segura do Firebase Auth */
 if (!isFirebaseConfigured) {
   authStatus.textContent = 'Configuração do Firebase pendente no código.';
   showAuthError('Abra o arquivo HTML e cole o objeto firebaseConfig do seu projeto Firebase para ativar o login com Google.');
@@ -1690,6 +1694,7 @@ document.getElementById('logoutBtn').onclick = async () => {
   await signOut(auth);
 };
 
+/* Gaveta lateral de transações (Esquerda -> Direita, 70% da tela) */
 const txDrawer = document.getElementById('txDrawer');
 const drawerBackdrop = document.getElementById('drawerBackdrop');
 
@@ -1732,7 +1737,7 @@ document.addEventListener('keydown', e => {
   }
 });
 
-document.querySelectorAll('.navbtn[data-view]').forEach(b => b.onclick = async () => {
+document.querySelectorAll('.navbtn[data-view]').forEach(b => b.onclick = () => {
   document.querySelectorAll('.navbtn[data-view]').forEach(x => x.classList.remove('active'));
   b.classList.add('active');
   document.querySelectorAll('.view').forEach(x => x.classList.remove('active'));
@@ -2203,8 +2208,7 @@ document.getElementById('transactionForm').onsubmit = async e => {
       photo: '',
       photos: []
     });
-    markMonthDirty(txMonth);
-    await save(txMonth);
+    await save();
     form.reset();
     renderFields();
     closeTxDrawer();
@@ -2907,11 +2911,12 @@ function renderDocs() {
 
 function fmtShort(s) { return String(Number(s.slice(8, 10))).padStart(2, '0'); }
 
+/* Gera a faixa semanal de segunda a domingo com os símbolos da transação de forma discreta e bonita */
 function buildWeekStripHtml(tx) {
   if (!tx || !tx.date || !/^\d{4}-\d{2}-\d{2}$/.test(tx.date)) return '';
   const [y, m, d] = tx.date.split('-').map(Number);
   const baseDate = new Date(y, m - 1, d);
-  const monOffset = (baseDate.getDay() + 6) % 7;
+  const monOffset = (baseDate.getDay() + 6) % 7; // Segunda = 0, Domingo = 6
   const monday = new Date(y, m - 1, d - monOffset);
 
   const weekDays = [];
@@ -2924,7 +2929,7 @@ function buildWeekStripHtml(tx) {
       iso,
       dayName: dayNames[i],
       dayNum: String(cur.getDate()).padStart(2, '0'),
-      symbols: [],
+      symbols: [], // Array de crachás
       active: iso === tx.date
     });
   }
@@ -3041,7 +3046,7 @@ function renderSentToBetelPage(monthKey, monthName, sentTx) {
 
   const receiptHtml = sentTx && sentTx.photo
     ? `<img src="${sentTx.photo}" alt="Recibo Enviado para Betel">
-       <div style="font-size:8.5pt;line-height:1.2;margin-top:1.5mm;color:#475569;text-align:center;flex-shrink:0">Confirmado em ${dateBR(sentTx.date)}${sentTx.note ? ' · ' + sentTx.note : ''}</div>`
+       <div class="caption" style="font-size:10px;margin-top:2mm;color:#475569">Confirmado em ${dateBR(sentTx.date)}${sentTx.note ? ' · ' + sentTx.note : ''}</div>`
     : `<div class="betel-receipt-placeholder">
          Recibo ainda não anexado.<br>Use <b>+ Transação → Enviar para Betel</b> para confirmar o valor e anexar a foto do recibo.
        </div>`;
@@ -3054,14 +3059,14 @@ function renderSentToBetelPage(monthKey, monthName, sentTx) {
           ${receiptHtml}
         </div>
         <div class="betel-summary-box">
-          <h3>Resumo do Enviado para Betel</h3>
+          <h3>Resumo — Enviado p/ Betel</h3>
           <table class="betel-summary-table">
             <tr>
               <td>Resolução mensal</td>
               <td>${money(resVal)}</td>
             </tr>
             <tr>
-              <td>Donativos para a Obra Mundial</td>
+              <td>Obra Mundial</td>
               <td>${money(obraVal)}</td>
             </tr>
             <tr class="total-row">
@@ -3070,13 +3075,12 @@ function renderSentToBetelPage(monthKey, monthName, sentTx) {
             </tr>
           </table>
           <div class="betel-meta-note">
-            Mês de referência: <b>${monthName}</b><br>
-            ${sentTx?.date ? `Data da confirmação: <b>${dateBR(sentTx.date)}</b><br>` : ''}
-            ${sentTx?.note ? `Observação: ${sentTx.note}` : ''}
+            Mês: <b>${monthName}</b><br>
+            ${sentTx?.date ? `Confirmação: <b>${dateBR(sentTx.date)}</b><br>` : ''}
+            ${sentTx?.note ? `Obs.: ${sentTx.note}` : ''}
           </div>
         </div>
       </div>
-      <div class="empty-page-space"></div>
     </div>`;
 }
 
