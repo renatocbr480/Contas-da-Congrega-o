@@ -1410,7 +1410,7 @@ async function renameDriveFile(fileId, newName) {
   await driveApi(`files/${encodeURIComponent(fileId)}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: safeDriveFileNameWithExtension(newName) })
+    body: JSON.stringify({ name: safeDriveNamePartWithExtension(newName) })
   });
 }
 
@@ -3427,7 +3427,42 @@ function renderPrint() {
   document.getElementById('printArea').innerHTML = out;
 }
 
-document.getElementById('printBtn').onclick = async () => { try { if (driveRefsExist() && !driveAccessToken) await ensureDriveAccess(); await hydrateDriveAssets(); renderPrint(); window.print(); } catch (err) { alert(err.message || 'Conecte o Google Drive para carregar os comprovantes antes de imprimir.'); } };
+async function waitForPrintImages() {
+  const images = [...document.querySelectorAll('#printArea img')];
+  await Promise.all(images.map(async img => {
+    if (img.complete && img.naturalWidth > 0) return;
+    if (typeof img.decode === 'function') {
+      try { await img.decode(); return; } catch (_) {}
+    }
+    await new Promise(resolve => {
+      const done = () => resolve();
+      img.addEventListener('load', done, { once: true });
+      img.addEventListener('error', done, { once: true });
+      setTimeout(done, 8000);
+    });
+  }));
+  const failed = images.filter(img => !img.complete || img.naturalWidth === 0);
+  if (failed.length) throw new Error(`${failed.length} comprovante(s) não carregaram. Verifique a conexão com o Google Drive e tente novamente.`);
+}
+
+document.getElementById('printBtn').onclick = async () => {
+  const btn = document.getElementById('printBtn');
+  const originalText = btn.textContent;
+  try {
+    btn.disabled = true;
+    btn.textContent = 'Carregando comprovantes...';
+    if (driveRefsExist()) await ensureDriveAccess();
+    await hydrateDriveAssets();
+    renderPrint();
+    await waitForPrintImages();
+    window.print();
+  } catch (err) {
+    alert(err.message || 'Conecte o Google Drive para carregar os comprovantes antes de imprimir.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = originalText;
+  }
+};
 
 const connectDriveBtn = document.getElementById('connectDriveBtn');
 if (connectDriveBtn) connectDriveBtn.onclick = async () => {
