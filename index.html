@@ -657,7 +657,7 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
   justify-content:space-between;
   width:100%;
   height:auto;
-  max-height:135mm;
+  max-height:260mm;
   margin-bottom:4mm;
   flex-shrink:0;
 }
@@ -665,8 +665,8 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
   width:68%;
   flex:0 0 68%;
   max-width:68%;
-  height:125mm;
-  max-height:125mm;
+  height:258mm;
+  max-height:258mm;
   border:1px solid #cbd5e1;
   border-radius:8px;
   padding:3mm;
@@ -682,7 +682,7 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
   width:auto;
   height:auto;
   max-width:100%;
-  max-height:115mm;
+  max-height:252mm;
   object-fit:contain;
   object-position:center;
   border-radius:4px;
@@ -788,6 +788,20 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
   object-position:top center;
   display:block;
   flex-shrink:0;
+}
+/* Em folhas com até quatro comprovantes, a imagem usa apenas a altura necessária,
+   deixando a legenda logo abaixo em vez de reservar um espaço vazio enorme. */
+.receipts-container.single-row .receipt-item img{
+  width:auto;
+  height:auto;
+  max-width:100%;
+  max-height:58%;
+  object-fit:contain;
+  object-position:top center;
+}
+.receipts-container.single-row .receipt-item .caption{
+  flex:0 0 auto;
+  margin-top:1.5mm;
 }
 .receipt-item .caption{
   font-size:9.5px;
@@ -3228,16 +3242,27 @@ function buildWeekStripHtml(tx) {
 }
 
 function depositCaption(t, numStr = '') {
-  const linked = (t.linked || []).map(id => db.transactions.find(x => x.id === id)).filter(Boolean);
-  let lines = [];
-  if (numStr) lines.push(`Donativo depositado N.${numStr} · ${dateBR(t.date)}`);
-  else lines.push(dateBR(t.date));
-  for (const fund of ['Obra Mundial', 'Congregação']) {
-    const items = linked.filter(x => x.fund === fund);
-    if (items.length) lines.push(`${fund} — ` + items.map(x => `(${fmtShort(x.date)}) ${money(x.amount)}`).join(' | '));
-  }
-  lines.push(`Total — ${money(t.amount || sum(linked))}`);
-  if (t.note) lines.push(t.note);
+  const linked = (t.linked || []).map(id => db.transactions.find(x => String(x.id) === String(id))).filter(Boolean);
+  const amountPlain = value => Number(value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const dayGroups = new Map();
+  linked.forEach(item => {
+    const day = String(Number((item.date || '').slice(8, 10)) || '');
+    if (!day) return;
+    if (!dayGroups.has(day)) dayGroups.set(day, { O: 0, C: 0 });
+    const group = dayGroups.get(day);
+    if (item.fund === 'Obra Mundial') group.O += Number(item.amount || 0);
+    else if (item.fund === 'Congregação') group.C += Number(item.amount || 0);
+  });
+  const lines = [];
+  const depositDay = String(Number((t.date || '').slice(8, 10)) || '');
+  lines.push(`Donativo depositado N.${numStr || '—'} (dia ${depositDay})`);
+  [...dayGroups.entries()].sort((a, b) => Number(a[0]) - Number(b[0])).forEach(([day, values]) => {
+    const parts = [];
+    if (values.O) parts.push(`O > ${amountPlain(values.O)}`);
+    if (values.C) parts.push(`C > ${amountPlain(values.C)}`);
+    if (parts.length) lines.push(`Dia ${day} — (${parts.join(' | ')})`);
+  });
+  lines.push(`Total depositado — (${amountPlain(t.amount || sum(linked))})`);
   return `<div class="caption-meta">${escapeHtml(lines.join('\n'))}</div>${buildWeekStripHtml(t)}`;
 }
 
@@ -3271,7 +3296,7 @@ function renderReceiptsLayout(items, captionFn, tallestFirst = false) {
     return `<div class="receipt-row" style="max-height:${rowHeightPct}%;">${itemsHtml}</div>`;
   }).join('');
 
-  return `<div class="receipts-container">${rowsHtml}</div>`;
+  return `<div class="receipts-container${numRows === 1 ? ' single-row' : ''}">${rowsHtml}</div>`;
 }
 
 function renderSentToBetelPage(monthKey, monthName, sentTx) {
@@ -3393,7 +3418,7 @@ function renderPrint() {
           ...exp,
           photo: ph.src || (ph.driveFileId ? driveAssetCache.get(ph.driveFileId) : ''),
           ratio: ph.ratio || 1,
-          _caption: `<div class="caption-meta">${baseText}${suffix}</div>${buildWeekStripHtml(exp)}`
+          _caption: `<div class="caption-meta">${baseText}${suffix}</div>${idx === 0 ? buildWeekStripHtml(exp) : ''}`
         });
       });
     } else if (assetSrc(exp)) {
