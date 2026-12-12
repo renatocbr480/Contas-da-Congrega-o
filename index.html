@@ -453,20 +453,6 @@ button.betel-btn{background:#eab308;color:#1e293b}
   background:#f8fafc;
   font-size:13px;
 }
-.recolhido-day-sublist{
-  margin-top:6px;
-  display:flex;
-  flex-direction:column;
-  gap:4px;
-  font-size:12.5px;
-  color:#475569;
-}
-.recolhido-sub-row{
-  display:flex;
-  align-items:center;
-  gap:8px;
-  flex-wrap:wrap;
-}
 
 main{
   margin:0 auto;
@@ -561,8 +547,6 @@ main{
 
 .metric.highlight{background:#eff6ff;border-color:#bfdbfe}
 .metric.highlight strong{color:#1d4ed8}
-.metric.final-balance{background:#f8fafc;border-color:#94a3b8}
-.metric.final-balance strong{color:#0f172a}
 .metric.alert-over{background:#fef2f2;border-color:#fecaca}
 .metric.alert-over strong{color:#b91c1c}
 .metric.alert-warn{background:#fffbeb;border-color:#fde68a}
@@ -732,6 +716,7 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
 .doc-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .btn-link{display:inline-block;padding:6px 10px;border-radius:8px;background:#e2e8f0;color:#172033;font-size:13px;font-weight:650;text-decoration:none}
 
+/* Estilos S-26 (Resumo e Confronto) */
 .print-area{display:none}
 .a4-page{
   background:white;
@@ -746,6 +731,270 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
   page-break-after:always;
   overflow:hidden;
 }
+.s26-page{
+  padding:10mm 11mm;
+  font-family:"Liberation Sans",Arial,sans-serif;
+  color:#111827;
+}
+.s26-top-title{
+  font-size:12pt;
+  font-weight:800;
+  letter-spacing:0.2px;
+  color:#111827;
+  margin-bottom:3mm;
+}
+.s26-summary-layout{
+  display:grid;
+  grid-template-columns:18mm 1fr;
+  gap:2.5mm;
+  align-items:stretch;
+  flex:1;
+}
+.s26-side-banner{
+  background:#5c5856;
+  color:#ffffff;
+  border-radius:4px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  position:relative;
+  overflow:hidden;
+}
+.s26-side-banner span{
+  writing-mode:vertical-rl;
+  transform:rotate(180deg);
+  font-size:16pt;
+  font-weight:800;
+  letter-spacing:2.5px;
+  text-transform:uppercase;
+}
+.s26-summary-right{
+  display:flex;
+  flex-direction:column;
+  gap:2.5mm;
+}
+.s26-end-date-box{
+  border:1px solid #9ca3af;
+  padding:2mm 3mm;
+  font-size:9pt;
+  display:flex;
+  align-items:baseline;
+  gap:2.5mm;
+  background:#ffffff;
+}
+.s26-end-date-lbl{
+  font-weight:800;
+  font-size:8pt;
+  line-height:1.15;
+  text-transform:uppercase;
+}
+.s26-end-date-val{
+  font-weight:700;
+  font-size:9.5pt;
+  text-transform:uppercase;
+  color:#111827;
+}
+.s26-block{
+  border:1px solid #9ca3af;
+  background:#ffffff;
+}
+.s26-block-head{
+  display:grid;
+  grid-template-columns:1fr 34mm;
+  border-bottom:1px solid #9ca3af;
+  background:#f8fafc;
+}
+.s26-block-title{
+  padding:1.8mm 2.5mm;
+  font-weight:800;
+  font-size:9.5pt;
+  text-transform:uppercase;
+}
+.s26-block-subcols{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  border-left:1px solid #9ca3af;
+  text-align:center;
+  font-size:7.2pt;
+  font-weight:700;
+  color:#374151;
+  text-transform:uppercase;
+}
+.s26-block-subcols div{
+  padding:1.5mm 1mm;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.s26-block-subcols div:first-child{
+  border-right:1px solid #9ca3af;
+}
+.s26-line-row{
+  display:grid;
+  grid-template-columns:1fr 22mm 22mm;
+  border-bottom:1px solid #d1d5db;
+  min-height:7.5mm;
+  align-items:stretch;
+  font-size:8.6pt;
+}
+.s26-line-row:last-child{
+  border-bottom:0;
+}
+.s26-line-label{
+  padding:1.5mm 2.5mm;
+  display:flex;
+  align-items:center;
+  font-weight:500;
+}
+.s26-line-cell{
+  border-left:1px solid #9ca3af;
+  padding:1.5mm 2mm;
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  font-variant-numeric:tabular-nums;
+}
+.s26-line-cell.shaded{
+  background:#e5e7eb;
+}
+.s26-total-row{
+  display:grid;
+  grid-template-columns:1fr 22mm;
+  justify-content:end;
+  border-top:1px solid #9ca3af;
+  background:#f8fafc;
+  font-size:8.8pt;
+  font-weight:700;
+}
+.s26-total-row .s26-total-spacer{
+  border-right:1px solid #9ca3af;
+  padding:1.6mm 2.5mm;
+  text-align:right;
+  text-transform:uppercase;
+  font-size:8pt;
+}
+.s26-total-row .s26-total-val{
+  padding:1.6mm 2mm;
+  text-align:right;
+  font-variant-numeric:tabular-nums;
+}
+.s26-final-bar{
+  display:grid;
+  grid-template-columns:1fr 34mm;
+  border:1.5px solid #374151;
+  background:#f1f5f9;
+  font-weight:800;
+  font-size:9.2pt;
+  margin-top:auto;
+}
+.s26-final-bar .s26-final-lbl{
+  padding:2.4mm 3mm;
+  text-transform:uppercase;
+}
+.s26-final-bar .s26-final-val{
+  border-left:1.5px solid #374151;
+  padding:2.4mm 2.5mm;
+  text-align:right;
+  font-variant-numeric:tabular-nums;
+  background:#ffffff;
+}
+
+.s26-reconcile-layout{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:4mm;
+  flex:1;
+}
+.s26-rec-col{
+  border:1px solid #9ca3af;
+  padding:2.5mm;
+  display:flex;
+  flex-direction:column;
+  gap:1.6mm;
+  background:#ffffff;
+}
+.s26-rec-banner{
+  background:#5c5856;
+  color:#ffffff;
+  font-weight:800;
+  font-size:10pt;
+  text-align:center;
+  padding:1.6mm 2mm;
+  letter-spacing:0.8px;
+  text-transform:uppercase;
+}
+.s26-rec-acct-title{
+  font-weight:800;
+  font-size:8.8pt;
+  text-align:center;
+  text-transform:uppercase;
+  color:#111827;
+}
+.s26-rec-date{
+  font-size:8pt;
+  color:#374151;
+  padding-bottom:1mm;
+  border-bottom:1px solid #d1d5db;
+}
+.s26-rec-item{
+  display:grid;
+  grid-template-columns:1fr 24mm;
+  gap:1.5mm;
+  align-items:center;
+  font-size:7.6pt;
+  line-height:1.22;
+}
+.s26-rec-box{
+  border:1px solid #9ca3af;
+  padding:1.2mm 1.6mm;
+  text-align:right;
+  font-weight:700;
+  background:#ffffff;
+  min-height:6mm;
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  font-variant-numeric:tabular-nums;
+}
+.s26-rec-box.muted-box{
+  background:#f8fafc;
+  color:#4b5563;
+  font-weight:600;
+}
+.s26-rec-op{
+  text-align:center;
+  font-weight:800;
+  font-size:8.5pt;
+  color:#374151;
+  margin:-0.6mm 0;
+}
+.s26-subtable{
+  width:100%;
+  border-collapse:collapse;
+  font-size:7.2pt;
+  margin-top:0.5mm;
+}
+.s26-subtable th,
+.s26-subtable td{
+  border:1px solid #9ca3af;
+  padding:1mm 1.5mm;
+  text-transform:none;
+}
+.s26-subtable th{
+  background:#f1f5f9;
+  color:#1f2937;
+  font-size:6.8pt;
+  font-weight:700;
+}
+.s26-rec-note{
+  font-size:6.9pt;
+  line-height:1.25;
+  color:#374151;
+  border-top:1px dashed #cbd5e1;
+  padding-top:1.2mm;
+  margin-top:auto;
+}
+
 .print-head{
   background:#1e293b;
   color:white;
@@ -936,7 +1185,6 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
   line-height:1.2;
 }
 
-/* FAIXA SEMANAL DISCRETA E REALISTA (Estilo Agenda/Calendário Elegante) */
 .week-strip {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
@@ -987,7 +1235,6 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
   color: #1d4ed8;
 }
 
-/* Símbolos elegantes em crachás discretos e nítidos */
 .sym-container {
   display: flex;
   gap: 3px;
@@ -1045,6 +1292,9 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
   .tx-drawer{width:70vw}
   .month-center-btn{min-width:155px;padding:8px 12px;font-size:14.5px}
   .a4-page{width:100%;height:auto;min-height:900px;padding:18px}
+  .s26-summary-layout{grid-template-columns:1fr}
+  .s26-side-banner span{writing-mode:horizontal-tb;transform:none;padding:4px 0;font-size:13pt}
+  .s26-reconcile-layout{grid-template-columns:1fr}
   .betel-top-split{display:grid;grid-template-columns:minmax(0,1fr);row-gap:5mm;height:auto;max-height:none}
   .betel-receipt-box,.betel-summary-box{width:100%;max-width:100%}
   .betel-receipt-box{height:110mm;max-height:110mm}
@@ -1057,7 +1307,7 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
   .auth-screen,.sync-badge,.fab-tx,.menu-wrapper,.tx-drawer,.drawer-backdrop,.modal-backdrop,main{display:none!important}
   .print-area{display:block!important}
   .a4-page{margin:0;width:210mm;height:297mm;box-shadow:none}
-  .print-head,.betel-summary-box,.group-badge,.week-day-cell,.sym-badge{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .print-head,.betel-summary-box,.group-badge,.week-day-cell,.sym-badge,.s26-side-banner,.s26-rec-banner,.s26-line-cell.shaded,.s26-total-row,.s26-final-bar{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
 </head>
@@ -1351,7 +1601,7 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
 
     <section id="imprimir" class="view">
       <h1 class="page-title">Folha de impressão</h1>
-      <p class="sub">As folhas são preenchidas automaticamente com os comprovantes e envios registrados em Contas.</p>
+      <p class="sub">Modelo S-26 (Resumo e Confronto) e comprovantes preenchidos automaticamente com os dados do mês.</p>
       <div class="panel">
         <div class="month-switcher-wrap">
           <div>
@@ -1365,6 +1615,14 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
               <button type="button" class="month-arrow-btn" id="nextPrintMonthBtn" title="Próximo mês" aria-label="Próximo mês">›</button>
               <input type="month" id="printMonth" class="month-hidden-picker" aria-label="Selecionar mês da impressão">
             </div>
+          </div>
+          <div style="min-width:210px">
+            <label for="printModeSelect">O que incluir na impressão</label>
+            <select id="printModeSelect">
+              <option value="all">Tudo (S-26 + Comprovantes)</option>
+              <option value="s26">Apenas Folha S-26 (Resumo e Confronto)</option>
+              <option value="receipts">Apenas Comprovantes e Envios</option>
+            </select>
           </div>
           <div class="actions" style="margin-top:0">
             <button id="refreshPrint" class="secondary" type="button">Atualizar folhas</button>
@@ -1421,6 +1679,7 @@ const monthNow = () => localISODate().slice(0, 7);
 const todayISO = () => localISODate();
 const escapeHtml = value => String(value ?? '').replace(/[&<>\"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[ch]));
 const money = n => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const amountPlain = n => Number(n || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dateBR = s => s ? new Date(s + 'T12:00:00').toLocaleDateString('pt-BR') : '';
 const sum = arr => arr.reduce((s, x) => s + Number(x.amount || 0), 0);
 const formatMonthLabel = m => {
@@ -2205,6 +2464,7 @@ const printMonthInput = document.getElementById('printMonth');
 const printMonthPickerTrigger = document.getElementById('printMonthPickerTrigger');
 const prevPrintMonthBtn = document.getElementById('prevPrintMonthBtn');
 const nextPrintMonthBtn = document.getElementById('nextPrintMonthBtn');
+const printModeSelect = document.getElementById('printModeSelect');
 
 syncMonthUI(monthNow());
 
@@ -2279,6 +2539,10 @@ printMonthInput.onchange = async () => {
   }
   await setPrintSelectedMonth(printMonthInput.value);
 };
+
+if (printModeSelect) {
+  printModeSelect.onchange = () => renderPrint();
+}
 
 document.getElementById('refreshPrint').onclick = async () => {
   const pmVal = document.getElementById('printMonth')?.value;
@@ -2558,9 +2822,11 @@ function calculateCongregationBalances(monthStr, monthTransactions) {
   const eletronicoTotal = sum(monthTransactions.filter(x => x.type === 'eletronico'));
   const entradasMes = sum(monthTransactions.filter(x => x.type === 'entrada'));
   const retiradoBetelMes = sum(monthTransactions.filter(x => x.type === 'betel_fundo' && x.betelMode === 'retirar'));
+  const betelAdicionadoMes = sum(monthTransactions.filter(x => x.type === 'betel_fundo' && x.betelMode !== 'retirar'));
   const transfBetelParaCongMes = sum(monthTransactions.filter(x => x.type === 'transferencia_fundos' && x.transferDirection === 'betel_para_congregacao'));
   const transfCongParaBetelMes = sum(monthTransactions.filter(x => x.type === 'transferencia_fundos' && x.transferDirection === 'congregacao_para_betel'));
   const pagamentosMes = sum(monthTransactions.filter(x => x.type === 'pagamento'));
+  const enviadoBetelMes = sum(monthTransactions.filter(x => x.type === 'enviar_betel'));
 
   const pendingRecolhidos = monthTransactions
     .filter(x => x.type === 'recolhido' && !x.depositId)
@@ -2584,9 +2850,11 @@ function calculateCongregationBalances(monthStr, monthTransactions) {
     eletronicoTotal,
     entradasMes,
     retiradoBetelMes,
+    betelAdicionadoMes,
     transfBetelParaCongMes,
     transfCongParaBetelMes,
     pagamentosMes,
+    enviadoBetelMes,
     saldoCongregacao,
     saldoAtualBetel,
     reservadoGrandesDespesas,
@@ -3880,8 +4148,6 @@ function renderDocs() {
   );
 }
 
-function fmtShort(s) { return String(Number(s.slice(8, 10))).padStart(2, '0'); }
-
 function buildWeekStripHtml(tx) {
   if (!tx || !tx.date || !/^\d{4}-\d{2}-\d{2}$/.test(tx.date)) return '';
   const [y, m, d] = tx.date.split('-').map(Number);
@@ -3962,7 +4228,6 @@ function buildWeekStripHtml(tx) {
 
 function depositCaption(t, numStr = '') {
   const linked = (t.linked || []).map(id => db.transactions.find(x => String(x.id) === String(id))).filter(Boolean);
-  const amountPlain = value => Number(value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const dayGroups = new Map();
   linked.forEach(item => {
     const day = String(Number((item.date || '').slice(8, 10)) || '');
@@ -4066,9 +4331,274 @@ function renderSentToBetelPage(monthKey, monthName, sentTx) {
     </div>`;
 }
 
+function getMonthEndDateText(monthKey) {
+  const [yy, mm] = monthKey.split('-').map(Number);
+  const lastDay = new Date(yy, mm, 0).getDate();
+  const monthUpper = new Date(yy, mm - 1, 1).toLocaleDateString('pt-BR', { month: 'long' }).toUpperCase();
+  return `${String(lastDay).padStart(2, '0')} DE ${monthUpper} DE ${yy}`;
+}
+
+function getFillingDateText(monthKey) {
+  const [yy, mm] = monthKey.split('-').map(Number);
+  const nextMonthDate = new Date(yy, mm, 3);
+  return nextMonthDate.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
+}
+
+function renderS26Pages(monthKey, monthTransactions) {
+  const b = calculateCongregationBalances(monthKey, monthTransactions);
+  const endDateStr = getMonthEndDateText(monthKey);
+  const fillingDateStr = getFillingDateText(monthKey);
+
+  const entradasSaldoAnterior = 0;
+  const entradasEntrada = b.recolhidosTotalMes;
+  const entradasSaida = b.depositadosMes + b.enviadoBetelMes;
+  const entradasTotal = entradasSaldoAnterior + entradasEntrada - entradasSaida;
+
+  const contaSaldoAnterior = b.saldoInicialCongregacao;
+  const contaEntrada = b.depositadosMes + b.eletronicoTotal + b.entradasMes + b.retiradoBetelMes + b.transfBetelParaCongMes;
+  const contaSaida = b.pagamentosMes + b.transfCongParaBetelMes;
+  const contaTotal = contaSaldoAnterior + contaEntrada - contaSaida;
+
+  const outraSaldoAnterior = b.saldoInicialBetel;
+  const outraEntrada = b.betelAdicionadoMes + b.transfCongParaBetelMes;
+  const outraSaida = b.retiradoBetelMes + b.transfBetelParaCongMes;
+  const outraTotal = outraSaldoAnterior + outraEntrada - outraSaida;
+
+  const saldoDisponivelFinal = contaTotal + outraTotal;
+
+  const resumoPage = `
+    <div class="a4-page s26-page">
+      <div class="s26-top-title">FOLHA DE CONTAS (S-26)</div>
+      <div class="s26-summary-layout">
+        <div class="s26-side-banner"><span>RESUMO</span></div>
+        <div class="s26-summary-right">
+          <div class="s26-end-date-box">
+            <div class="s26-end-date-lbl">DO MÊS QUE<br>TERMINA EM:</div>
+            <div class="s26-end-date-val">${escapeHtml(endDateStr)}</div>
+          </div>
+
+          <div class="s26-block">
+            <div class="s26-block-head">
+              <div class="s26-block-title">ENTRADAS</div>
+              <div class="s26-block-subcols">
+                <div>POR CATEGORIA</div>
+                <div>TOTAL</div>
+              </div>
+            </div>
+            <div class="s26-line-row">
+              <div class="s26-line-label">Saldo do mês anterior</div>
+              <div class="s26-line-cell shaded"></div>
+              <div class="s26-line-cell">${amountPlain(entradasSaldoAnterior)}</div>
+            </div>
+            <div class="s26-line-row">
+              <div class="s26-line-label">ENTRADA</div>
+              <div class="s26-line-cell">${amountPlain(entradasEntrada)}</div>
+              <div class="s26-line-cell shaded"></div>
+            </div>
+            <div class="s26-line-row">
+              <div class="s26-line-label">SAÍDA</div>
+              <div class="s26-line-cell">${amountPlain(entradasSaida)}</div>
+              <div class="s26-line-cell shaded"></div>
+            </div>
+            <div class="s26-total-row">
+              <div class="s26-total-spacer">Total</div>
+              <div class="s26-total-val">${amountPlain(entradasTotal)}</div>
+            </div>
+          </div>
+
+          <div class="s26-block">
+            <div class="s26-block-head">
+              <div class="s26-block-title">CONTA</div>
+              <div class="s26-block-subcols">
+                <div>POR CATEGORIA</div>
+                <div>TOTAL</div>
+              </div>
+            </div>
+            <div class="s26-line-row">
+              <div class="s26-line-label">Saldo do mês anterior</div>
+              <div class="s26-line-cell shaded"></div>
+              <div class="s26-line-cell">${amountPlain(contaSaldoAnterior)}</div>
+            </div>
+            <div class="s26-line-row">
+              <div class="s26-line-label">ENTRADA</div>
+              <div class="s26-line-cell">${amountPlain(contaEntrada)}</div>
+              <div class="s26-line-cell shaded"></div>
+            </div>
+            <div class="s26-line-row">
+              <div class="s26-line-label">SAÍDA</div>
+              <div class="s26-line-cell">${amountPlain(contaSaida)}</div>
+              <div class="s26-line-cell shaded"></div>
+            </div>
+            <div class="s26-total-row">
+              <div class="s26-total-spacer">Total</div>
+              <div class="s26-total-val">${amountPlain(contaTotal)}</div>
+            </div>
+          </div>
+
+          <div class="s26-block">
+            <div class="s26-block-head">
+              <div class="s26-block-title">OUTRA CONTA</div>
+              <div class="s26-block-subcols">
+                <div>POR CATEGORIA</div>
+                <div>TOTAL</div>
+              </div>
+            </div>
+            <div class="s26-line-row">
+              <div class="s26-line-label">Saldo do mês anterior</div>
+              <div class="s26-line-cell shaded"></div>
+              <div class="s26-line-cell">${amountPlain(outraSaldoAnterior)}</div>
+            </div>
+            <div class="s26-line-row">
+              <div class="s26-line-label">ENTRADA</div>
+              <div class="s26-line-cell">${amountPlain(outraEntrada)}</div>
+              <div class="s26-line-cell shaded"></div>
+            </div>
+            <div class="s26-line-row">
+              <div class="s26-line-label">SAÍDA</div>
+              <div class="s26-line-cell">${amountPlain(outraSaida)}</div>
+              <div class="s26-line-cell shaded"></div>
+            </div>
+            <div class="s26-total-row">
+              <div class="s26-total-spacer">Total</div>
+              <div class="s26-total-val">${amountPlain(outraTotal)}</div>
+            </div>
+          </div>
+
+          <div class="s26-final-bar">
+            <div class="s26-final-lbl">SALDO DISPONÍVEL NO FINAL DO MÊS</div>
+            <div class="s26-final-val">${amountPlain(saldoDisponivelFinal)}</div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+
+  const confrontoPage = `
+    <div class="a4-page s26-page">
+      <div class="s26-top-title">FOLHA DE CONTAS (S-26)</div>
+      <div class="s26-reconcile-layout">
+        <div class="s26-rec-col">
+          <div class="s26-rec-banner">CONFRONTO</div>
+          <div class="s26-rec-acct-title">CONTA BANCÁRIA</div>
+          <div class="s26-rec-date">Data do preenchimento: <b>${escapeHtml(fillingDateStr)}</b></div>
+
+          <div class="s26-rec-item">
+            <div>1. Saldo final que aparece no extrato bancário:</div>
+            <div class="s26-rec-box">${money(contaTotal)}</div>
+          </div>
+          <div class="s26-rec-op">+</div>
+          <div class="s26-rec-item">
+            <div>2. Depósitos registrados na Folha de Contas, mas que não aparecem no extrato:</div>
+            <div class="s26-rec-box">${money(b.naoDepositadosMes)}</div>
+          </div>
+          <div class="s26-rec-op">+</div>
+          <div class="s26-rec-item">
+            <div>3. Taxas não registradas na Folha de Contas:</div>
+            <div class="s26-rec-box">${money(0)}</div>
+          </div>
+          <div class="s26-rec-item">
+            <div><b>4. Total dos itens 1 a 3:</b></div>
+            <div class="s26-rec-box">${money(contaTotal + b.naoDepositadosMes)}</div>
+          </div>
+
+          <div style="font-size:7.3pt;line-height:1.2">5. Transferências eletrônicas/cheques registrados na Folha de Contas, mas ainda não processados pelo banco:</div>
+          <table class="s26-subtable">
+            <thead>
+              <tr>
+                <th>N.º de confirmação/N.° do cheque</th>
+                <th style="width:22mm;text-align:right">Valor</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>&nbsp;</td><td style="text-align:right"></td></tr>
+              <tr><td>&nbsp;</td><td style="text-align:right"></td></tr>
+            </tbody>
+          </table>
+
+          <div class="s26-rec-item">
+            <div>6. Total das transferências eletrônicas/cheques ainda não processados pelo banco [Soma de todos os valores do item 5]:</div>
+            <div class="s26-rec-box muted-box">${money(0)}</div>
+          </div>
+          <div class="s26-rec-item">
+            <div>7. Juros bancários não registrados na Folha de Contas:</div>
+            <div class="s26-rec-box">${money(0)}</div>
+          </div>
+          <div class="s26-rec-item">
+            <div>8. Donativos feitos de forma eletrônica não registrados na Folha de Contas:</div>
+            <div class="s26-rec-box">${money(0)}</div>
+          </div>
+          <div class="s26-rec-item">
+            <div><b>9. Saldo após confronto [Subtraia os valores nos itens 6, 7 e 8 do valor no item 4.]:</b></div>
+            <div class="s26-rec-box">${money(contaTotal + b.naoDepositadosMes)}</div>
+          </div>
+          <div class="s26-rec-note">
+            Referência do Resumo — Total da categoria "Conta": <b>${money(contaTotal)}</b>.
+          </div>
+        </div>
+
+        <div class="s26-rec-col">
+          <div class="s26-rec-banner">CONFRONTO DE OUTRA CONTA</div>
+          <div class="s26-rec-acct-title">FUNDOS MANTIDOS EM BETEL</div>
+          <div class="s26-rec-date">Data do preenchimento: <b>${escapeHtml(fillingDateStr)}</b></div>
+
+          <div class="s26-rec-item">
+            <div>1. Saldo final que aparece no extrato bancário:</div>
+            <div class="s26-rec-box">${money(outraTotal)}</div>
+          </div>
+          <div class="s26-rec-op">+</div>
+          <div class="s26-rec-item">
+            <div>2. Depósitos registrados na Folha de Contas, mas que não aparecem no extrato:</div>
+            <div class="s26-rec-box">${money(0)}</div>
+          </div>
+          <div class="s26-rec-op">+</div>
+          <div class="s26-rec-item">
+            <div>3. Taxas bancárias não registradas na Folha de Contas:</div>
+            <div class="s26-rec-box">${money(0)}</div>
+          </div>
+          <div class="s26-rec-item">
+            <div><b>4. Total dos itens 1 a 3:</b></div>
+            <div class="s26-rec-box">${money(outraTotal)}</div>
+          </div>
+
+          <div style="font-size:7.3pt;line-height:1.2">5. Saques não registrados no extrato:</div>
+          <table class="s26-subtable">
+            <thead>
+              <tr>
+                <th>Descrição</th>
+                <th style="width:22mm;text-align:right">Valor</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>&nbsp;</td><td style="text-align:right"></td></tr>
+              <tr><td>&nbsp;</td><td style="text-align:right"></td></tr>
+            </tbody>
+          </table>
+
+          <div class="s26-rec-item">
+            <div>6. Total dos saques que não aparecem no extrato [Soma de todos os valores do item 5]:</div>
+            <div class="s26-rec-box muted-box">${money(0)}</div>
+          </div>
+          <div class="s26-rec-item">
+            <div>7. Juros não registrados na Folha de Contas:</div>
+            <div class="s26-rec-box">${money(0)}</div>
+          </div>
+          <div class="s26-rec-item">
+            <div><b>8. Saldo após confronto [Subtraia os valores nos itens 6 e 7 do valor no item 4.]:</b></div>
+            <div class="s26-rec-box">${money(outraTotal)}</div>
+          </div>
+          <div class="s26-rec-note">
+            (O valor no item 8 deve ser igual a <b>${money(outraTotal)}</b>, o valor do campo "Total" da categoria "Outra conta" no quadro "Resumo".)
+          </div>
+        </div>
+      </div>
+    </div>`;
+
+  return resumoPage + confrontoPage;
+}
+
 function renderPrint() {
   const m = document.getElementById('printMonth').value || document.getElementById('monthView').value || db.lastActiveMonth || monthNow();
   syncPrintMonthUI(m);
+  const mode = document.getElementById('printModeSelect')?.value || 'all';
   const tx = db.transactions.filter(x => x.date && x.date.startsWith(m));
   const deposits = tx.filter(x => x.type === 'depositado').sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)));
   const depNumMap = getDepositNumberMap(tx);
@@ -4087,89 +4617,104 @@ function renderPrint() {
     </div>`;
 
   let out = '';
-  if (sentBetelList.length) {
-    sentBetelList.forEach(sTx => {
-      out += renderSentToBetelPage(m, monthName, sTx);
-    });
-  } else {
-    out += renderSentToBetelPage(m, monthName, null);
+  if (mode === 'all' || mode === 's26') {
+    out += renderS26Pages(m, tx);
   }
 
-  const entryPhotoItems = [];
-  entriesList.forEach(ent => {
-    const label = escapeHtml(ent.description || 'Entradas');
-    const baseText = `${label} · ${dateBR(ent.date)} · ${money(ent.amount)}${ent.note ? '\n' + escapeHtml(ent.note) : ''}`;
-    if (Array.isArray(ent.photos) && ent.photos.length) {
-      ent.photos.forEach((ph, idx) => {
-        const suffix = ent.photos.length > 1 ? ` (${idx + 1}/${ent.photos.length})` : '';
+  if (mode === 'all' || mode === 'receipts') {
+    if (sentBetelList.length) {
+      sentBetelList.forEach(sTx => {
+        out += renderSentToBetelPage(m, monthName, sTx);
+      });
+    } else {
+      out += renderSentToBetelPage(m, monthName, null);
+    }
+
+    const entryPhotoItems = [];
+    entriesList.forEach(ent => {
+      const label = escapeHtml(ent.description || 'Entradas');
+      const baseText = `${label} · ${dateBR(ent.date)} · ${money(ent.amount)}${ent.note ? '\n' + escapeHtml(ent.note) : ''}`;
+      if (Array.isArray(ent.photos) && ent.photos.length) {
+        ent.photos.forEach((ph, idx) => {
+          const suffix = ent.photos.length > 1 ? ` (${idx + 1}/${ent.photos.length})` : '';
+          entryPhotoItems.push({
+            ...ent,
+            photo: ph.src || (ph.driveFileId ? driveAssetCache.get(ph.driveFileId) : ''),
+            ratio: ph.ratio || 1,
+            _caption: `<div class="caption-meta">${baseText}${suffix}</div>${buildWeekStripHtml(ent)}`
+          });
+        });
+      } else if (assetSrc(ent)) {
         entryPhotoItems.push({
           ...ent,
-          photo: ph.src || (ph.driveFileId ? driveAssetCache.get(ph.driveFileId) : ''),
-          ratio: ph.ratio || 1,
-          _caption: `<div class="caption-meta">${baseText}${suffix}</div>${buildWeekStripHtml(ent)}`
+          ratio: 1,
+          _caption: `<div class="caption-meta">${baseText}</div>${buildWeekStripHtml(ent)}`
         });
-      });
-    } else if (assetSrc(ent)) {
-      entryPhotoItems.push({
-        ...ent,
-        ratio: 1,
-        _caption: `<div class="caption-meta">${baseText}</div>${buildWeekStripHtml(ent)}`
-      });
-    }
-  });
+      }
+    });
 
-  out += page('Depósitos semanais', deposits, t => depositCaption(t, depNumMap[String(t.id)] || ''))
-       + page('Donativos Eletrônicos', electronic, t => `<div class="caption-meta">${dateBR(t.date)} · ${escapeHtml(t.fund || 'Congregação')} · ${money(t.amount)}${t.note ? '\n' + escapeHtml(t.note) : ''}</div>${buildWeekStripHtml(t)}`)
-       + (entryPhotoItems.length ? page('Entradas', entryPhotoItems, t => t._caption) : '');
+    out += page('Depósitos semanais', deposits, t => depositCaption(t, depNumMap[String(t.id)] || ''))
+         + page('Donativos Eletrônicos', electronic, t => `<div class="caption-meta">${dateBR(t.date)} · ${escapeHtml(t.fund || 'Congregação')} · ${money(t.amount)}${t.note ? '\n' + escapeHtml(t.note) : ''}</div>${buildWeekStripHtml(t)}`)
+         + (entryPhotoItems.length ? page('Entradas', entryPhotoItems, t => t._caption) : '');
 
-  const expenseGroups = [];
-  const groupIndex = new Map();
-  expenses.forEach(exp => {
-    const key = (exp.description || 'Despesa').trim() || 'Despesa';
-    if (!groupIndex.has(key)) {
-      groupIndex.set(key, expenseGroups.length);
-      expenseGroups.push({ title: key, items: [] });
-    }
-    const baseText = `${escapeHtml(exp.description || key)} · ${dateBR(exp.date)} · ${money(exp.amount)}${exp.note ? '\n' + escapeHtml(exp.note) : ''}`;
-    if (Array.isArray(exp.photos) && exp.photos.length) {
-      exp.photos.forEach((ph, idx) => {
-        const suffix = exp.photos.length > 1 ? ` (${idx + 1}/${exp.photos.length})` : '';
+    const expenseGroups = [];
+    const groupIndex = new Map();
+    expenses.forEach(exp => {
+      const key = (exp.description || 'Despesa').trim() || 'Despesa';
+      if (!groupIndex.has(key)) {
+        groupIndex.set(key, expenseGroups.length);
+        expenseGroups.push({ title: key, items: [] });
+      }
+      const baseText = `${escapeHtml(exp.description || key)} · ${dateBR(exp.date)} · ${money(exp.amount)}${exp.note ? '\n' + escapeHtml(exp.note) : ''}`;
+      if (Array.isArray(exp.photos) && exp.photos.length) {
+        exp.photos.forEach((ph, idx) => {
+          const suffix = exp.photos.length > 1 ? ` (${idx + 1}/${exp.photos.length})` : '';
+          expenseGroups[groupIndex.get(key)].items.push({
+            ...exp,
+            photo: ph.src || (ph.driveFileId ? driveAssetCache.get(ph.driveFileId) : ''),
+            ratio: ph.ratio || 1,
+            _caption: `<div class="caption-meta">${baseText}${suffix}</div>${idx === 0 ? buildWeekStripHtml(exp) : ''}`
+          });
+        });
+      } else if (assetSrc(exp)) {
         expenseGroups[groupIndex.get(key)].items.push({
           ...exp,
-          photo: ph.src || (ph.driveFileId ? driveAssetCache.get(ph.driveFileId) : ''),
-          ratio: ph.ratio || 1,
-          _caption: `<div class="caption-meta">${baseText}${suffix}</div>${idx === 0 ? buildWeekStripHtml(exp) : ''}`
+          ratio: 1,
+          _caption: `<div class="caption-meta">${baseText}</div>${buildWeekStripHtml(exp)}`
         });
-      });
-    } else if (assetSrc(exp)) {
-      expenseGroups[groupIndex.get(key)].items.push({
-        ...exp,
-        ratio: 1,
-        _caption: `<div class="caption-meta">${baseText}</div>${buildWeekStripHtml(exp)}`
-      });
-    }
-  });
+      }
+    });
 
-  expenseGroups.forEach(grp => {
-    out += page(
-      escapeHtml(grp.title.toUpperCase()),
-      grp.items,
-      t => t._caption || `<div class="caption-meta">${escapeHtml(t.description || grp.title)} · ${dateBR(t.date)} · ${money(t.amount)}</div>${buildWeekStripHtml(t)}`,
-      true
-    );
-  });
+    expenseGroups.forEach(grp => {
+      out += page(
+        escapeHtml(grp.title.toUpperCase()),
+        grp.items,
+        t => t._caption || `<div class="caption-meta">${escapeHtml(t.description || grp.title)} · ${dateBR(t.date)} · ${money(t.amount)}</div>${buildWeekStripHtml(t)}`,
+        true
+      );
+    });
+  }
 
   const depositPhotosCount = deposits.filter(x => assetSrc(x)).length;
   const electronicPhotosCount = electronic.filter(x => assetSrc(x)).length;
   const expensePhotosCount = expenses.reduce((acc, x) => acc + getTxPhotoCount(x), 0);
   const sentBetelPhotosCount = sentBetelList.filter(x => assetSrc(x)).length;
 
+  const s26Note = (mode === 'all' || mode === 's26')
+    ? 'Folhas <b>S-26 (Resumo e Confronto)</b> incluídas · '
+    : '';
+
   document.getElementById('printPreview').innerHTML =
-    `<p class="muted">Prévia de impressão (${monthName}): Folha <b>Enviado para Betel</b> (${sentBetelList.length} registro(s), ${sentBetelPhotosCount} recibo(s)), ` +
+    `<p class="muted">Prévia de impressão (${monthName}): ${s26Note}Folha <b>Enviado para Betel</b> (${sentBetelList.length} registro(s), ${sentBetelPhotosCount} recibo(s)), ` +
     `${deposits.length} depósito(s) (${depositPhotosCount} comprovante(s)), ` +
     `${electronic.length} donativo(s) eletrônico(s) (${electronicPhotosCount} comprovante(s)) e ` +
-    `${expenses.length} despesa(s) em ${expenseGroups.length} folha(s) (${expensePhotosCount} comprovante(s)).</p>`;
+    `${expenses.length} despesa(s) em ${expenseGroupsCount(expenses)} folha(s) (${expensePhotosCount} comprovante(s)).</p>`;
   document.getElementById('printArea').innerHTML = out;
+}
+
+function expenseGroupsCount(expenses) {
+  const keys = new Set(expenses.map(exp => (exp.description || 'Despesa').trim() || 'Despesa'));
+  return keys.size;
 }
 
 async function waitForPrintImages() {
@@ -4196,8 +4741,9 @@ document.getElementById('printBtn').onclick = async () => {
   try {
     btn.disabled = true;
     btn.textContent = 'Carregando comprovantes...';
-    if (driveRefsExist()) await ensureDriveAccess();
-    await hydrateDriveAssets();
+    const mode = document.getElementById('printModeSelect')?.value || 'all';
+    if (mode !== 's26' && driveRefsExist()) await ensureDriveAccess();
+    if (mode !== 's26') await hydrateDriveAssets();
     renderPrint();
     await waitForPrintImages();
     window.print();
