@@ -1732,7 +1732,7 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
         <div class="panel-collapsible-body">
           <div class="tx-view-toolbar">
             <div class="tx-filter-group">
-              <button type="button" class="tx-filter-btn" id="txSortOrderBtn" onclick="toggleTxSortOrder()">Data: Mais recente → antiga</button>
+              <button type="button" class="tx-filter-btn" id="txSortOrderBtn" onclick="toggleTxSortOrder()">Data: Maior → Menor</button>
               <button type="button" class="tx-filter-btn" id="txGroupByCatBtn" onclick="toggleTxGroupByCategory()">Separar por categorias: Desativado</button>
             </div>
             <span class="muted" style="font-size:11.5px">Clique em uma movimentação para editar ou excluir</span>
@@ -2193,7 +2193,16 @@ function createEmptyDb() {
     openingMonth: monthNow(),
     congregationOpeningBalance: 0,
     betelOpeningBalance: 0,
-    lastActiveMonth: monthNow()
+    lastActiveMonth: monthNow(),
+    uiPreferences: {
+      donationsExpanded: true,
+      congregationExpanded: true,
+      betelExpanded: true,
+      plannedGoalsExpanded: false,
+      transactionsExpanded: false,
+      txSortAsc: false,
+      txGroupByCategory: false
+    }
   };
 }
 
@@ -2201,25 +2210,69 @@ let db = createEmptyDb();
 let currentType = 'recolhido';
 let printSelectionState = {};
 
-// Estados de interface da página inicial (Contas)
+// Estados de interface da página inicial (Contas) sincronizados com a conta Google do usuário
+function getDefaultUiPreferences() {
+  return {
+    donationsExpanded: true,
+    congregationExpanded: true,
+    betelExpanded: true,
+    plannedGoalsExpanded: false,
+    transactionsExpanded: false,
+    txSortAsc: false, // false = maior -> menor; true = menor -> maior
+    txGroupByCategory: false
+  };
+}
+
+function getUiPrefs() {
+  if (!db.uiPreferences || typeof db.uiPreferences !== 'object') {
+    db.uiPreferences = getDefaultUiPreferences();
+  }
+  return db.uiPreferences;
+}
+
 const homeBlocksExpanded = {
-  donations: true,
-  congregation: true,
-  betel: true,
-  plannedGoals: false,
-  transactions: false
+  get donations() { return getUiPrefs().donationsExpanded !== false; },
+  set donations(v) { getUiPrefs().donationsExpanded = Boolean(v); },
+  get congregation() { return getUiPrefs().congregationExpanded !== false; },
+  set congregation(v) { getUiPrefs().congregationExpanded = Boolean(v); },
+  get betel() { return getUiPrefs().betelExpanded !== false; },
+  set betel(v) { getUiPrefs().betelExpanded = Boolean(v); },
+  get plannedGoals() { return Boolean(getUiPrefs().plannedGoalsExpanded); },
+  set plannedGoals(v) { getUiPrefs().plannedGoalsExpanded = Boolean(v); },
+  get transactions() { return Boolean(getUiPrefs().transactionsExpanded); },
+  set transactions(v) { getUiPrefs().transactionsExpanded = Boolean(v); }
 };
-let txSortAsc = false; // false = mais recente -> mais antiga; true = menor -> maior data
-let txGroupByCategory = false;
 
-window.toggleSummaryBlock = function(key) {
+async function saveUiPreferencesOnly() {
+  if (!currentUser) {
+    refreshUI();
+    return;
+  }
+  try { localStorage.setItem(getLocalBackupKey(currentUser.uid), JSON.stringify(db)); } catch (_) {}
+  refreshUI();
+  if (!firestore) return;
+  try {
+    const userDocRef = doc(firestore, 'contas_congregacao', currentUser.uid);
+    await setDoc(userDocRef, {
+      email: currentUser.email || '',
+      displayName: currentUser.displayName || '',
+      updatedAt: new Date().toISOString(),
+      general: buildGeneralPayload()
+    }, { merge: true });
+  } catch (err) {
+    console.warn('Não foi possível salvar preferências de visualização na nuvem:', err);
+  }
+}
+
+window.toggleSummaryBlock = async function(key) {
   homeBlocksExpanded[key] = !homeBlocksExpanded[key];
-  renderAll();
+  await saveUiPreferencesOnly();
 };
 
-window.toggleHomePanel = function(key) {
+window.toggleHomePanel = async function(key) {
   homeBlocksExpanded[key] = !homeBlocksExpanded[key];
   syncHomeCollapsiblePanels();
+  await saveUiPreferencesOnly();
 };
 
 function syncHomeCollapsiblePanels() {
@@ -2229,14 +2282,16 @@ function syncHomeCollapsiblePanels() {
   if (txPanel) txPanel.classList.toggle('is-open', Boolean(homeBlocksExpanded.transactions));
 }
 
-window.toggleTxSortOrder = function() {
-  txSortAsc = !txSortAsc;
-  renderAll();
+window.toggleTxSortOrder = async function() {
+  const prefs = getUiPrefs();
+  prefs.txSortAsc = !Boolean(prefs.txSortAsc);
+  await saveUiPreferencesOnly();
 };
 
-window.toggleTxGroupByCategory = function() {
-  txGroupByCategory = !txGroupByCategory;
-  renderAll();
+window.toggleTxGroupByCategory = async function() {
+  const prefs = getUiPrefs();
+  prefs.txGroupByCategory = !Boolean(prefs.txGroupByCategory);
+  await saveUiPreferencesOnly();
 };
 
 const firebaseConfig = {
@@ -2697,6 +2752,16 @@ function normalizeDb(raw) {
   clean.congregationOpeningBalance = Number(clean.congregationOpeningBalance || 0);
   clean.betelOpeningBalance = Number(clean.betelOpeningBalance || 0);
   clean.lastActiveMonth = clean.lastActiveMonth || monthNow();
+  const rawPrefs = (clean.uiPreferences && typeof clean.uiPreferences === 'object') ? clean.uiPreferences : {};
+  clean.uiPreferences = {
+    donationsExpanded: rawPrefs.donationsExpanded !== undefined ? Boolean(rawPrefs.donationsExpanded) : true,
+    congregationExpanded: rawPrefs.congregationExpanded !== undefined ? Boolean(rawPrefs.congregationExpanded) : true,
+    betelExpanded: rawPrefs.betelExpanded !== undefined ? Boolean(rawPrefs.betelExpanded) : true,
+    plannedGoalsExpanded: rawPrefs.plannedGoalsExpanded !== undefined ? Boolean(rawPrefs.plannedGoalsExpanded) : false,
+    transactionsExpanded: rawPrefs.transactionsExpanded !== undefined ? Boolean(rawPrefs.transactionsExpanded) : false,
+    txSortAsc: rawPrefs.txSortAsc !== undefined ? Boolean(rawPrefs.txSortAsc) : false,
+    txGroupByCategory: rawPrefs.txGroupByCategory !== undefined ? Boolean(rawPrefs.txGroupByCategory) : false
+  };
   if (!Array.isArray(clean.plannedExpenses)) clean.plannedExpenses = [];
   clean.plannedExpenses = clean.plannedExpenses.map(g => ({
     id: g.id || ('goal-' + Date.now() + Math.random()),
@@ -2843,7 +2908,8 @@ function buildGeneralPayload() {
     openingMonth: db.openingMonth || monthNow(),
     congregationOpeningBalance: Number(db.congregationOpeningBalance || 0),
     betelOpeningBalance: Number(db.betelOpeningBalance || 0),
-    lastActiveMonth: db.lastActiveMonth || monthNow()
+    lastActiveMonth: db.lastActiveMonth || monthNow(),
+    uiPreferences: getUiPrefs()
   };
 }
 
@@ -4329,20 +4395,24 @@ function renderAll() {
   renderPlannedGoalsSummaryOnContas();
 
   // Atualiza controles de ordenação e agrupamento das movimentações
+  const prefs = getUiPrefs();
+  const isSortAsc = Boolean(prefs.txSortAsc);
+  const isGroupByCat = Boolean(prefs.txGroupByCategory);
+
   const sortBtn = document.getElementById('txSortOrderBtn');
   if (sortBtn) {
-    sortBtn.textContent = txSortAsc ? 'Data: Menor → Maior' : 'Data: Maior → Menor';
-    sortBtn.classList.toggle('active', txSortAsc);
+    sortBtn.textContent = isSortAsc ? 'Data: Menor → Maior' : 'Data: Maior → Menor';
+    sortBtn.classList.toggle('active', isSortAsc);
   }
   const catBtn = document.getElementById('txGroupByCatBtn');
   if (catBtn) {
-    catBtn.textContent = txGroupByCategory ? 'Separar por categorias: Ativo' : 'Separar por categorias: Desativado';
-    catBtn.classList.toggle('active', txGroupByCategory);
+    catBtn.textContent = isGroupByCat ? 'Separar por categorias: Ativo' : 'Separar por categorias: Desativado';
+    catBtn.classList.toggle('active', isGroupByCat);
   }
 
   const depNumMap = getDepositNumberMap(a);
   const sortedAsc = a.slice().sort((x, y) => x.date.localeCompare(y.date) || String(x.id).localeCompare(String(y.id)));
-  const orderedList = txSortAsc ? sortedAsc : sortedAsc.slice().reverse();
+  const orderedList = isSortAsc ? sortedAsc : sortedAsc.slice().reverse();
 
   const recolhidoByDate = new Map();
   sortedAsc.forEach(item => {
@@ -4396,7 +4466,7 @@ function renderAll() {
     return;
   }
 
-  if (txGroupByCategory) {
+  if (isGroupByCat) {
     const categories = [
       { key: 'recolhido', title: '🎁 Donativos recolhidos' },
       { key: 'despesa', title: '🧾 Despesas' },
