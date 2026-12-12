@@ -178,24 +178,28 @@ button.betel-btn{background:#eab308;color:#1e293b}
   display:none;
 }
 
-/* Indicador de sincronização na nuvem */
+/* Indicador compacto no topo central (Google + sinal piscando) */
+@keyframes pulseSignal{
+  0%,100%{opacity:1;transform:scale(1)}
+  50%{opacity:0.35;transform:scale(0.84)}
+}
 .sync-badge{
   position:fixed;
-  top:20px;
+  top:18px;
   left:50%;
   transform:translateX(-50%);
   z-index:35;
   background:white;
   border:1px solid var(--line);
   border-radius:999px;
-  padding:6px 14px;
-  font-size:12.5px;
-  font-weight:600;
+  padding:5px 12px;
+  font-size:12px;
+  font-weight:700;
   color:#334155;
-  box-shadow:0 4px 14px rgba(15,23,42,0.08);
-  display:flex;
+  box-shadow:0 3px 12px rgba(15,23,42,0.08);
+  display:inline-flex;
   align-items:center;
-  gap:7px;
+  gap:6px;
   white-space:nowrap;
 }
 .sync-dot{
@@ -203,9 +207,17 @@ button.betel-btn{background:#eab308;color:#1e293b}
   height:8px;
   border-radius:50%;
   background:#22c55e;
+  box-shadow:0 0 0 2px rgba(34,197,94,0.2);
+  animation:pulseSignal 1.6s infinite ease-in-out;
 }
-.sync-dot.saving{background:#f59e0b}
-.sync-dot.error{background:#dc2626}
+.sync-dot.saving{
+  background:#f59e0b;
+  box-shadow:0 0 0 2px rgba(245,158,11,0.22);
+}
+.sync-dot.error{
+  background:#dc2626;
+  box-shadow:0 0 0 2px rgba(220,38,38,0.22);
+}
 
 /* Botões flutuantes superiores */
 .fab-tx{
@@ -215,13 +227,13 @@ button.betel-btn{background:#eab308;color:#1e293b}
   z-index:40;
   background:var(--blue);
   color:white;
-  padding:11px 18px;
+  padding:10px 16px;
   border-radius:999px;
   box-shadow:0 8px 24px rgba(37,99,235,0.35);
   display:flex;
   align-items:center;
   gap:6px;
-  font-size:14.5px;
+  font-size:14px;
 }
 
 .menu-wrapper{
@@ -233,17 +245,17 @@ button.betel-btn{background:#eab308;color:#1e293b}
 .fab-menu{
   background:var(--navy);
   color:white;
-  padding:11px 18px;
+  padding:10px 16px;
   border-radius:999px;
   box-shadow:0 8px 24px rgba(15,23,42,0.28);
   display:flex;
   align-items:center;
   gap:8px;
-  font-size:14.5px;
+  font-size:14px;
 }
 .menu-dropdown{
   position:absolute;
-  top:52px;
+  top:50px;
   right:0;
   width:255px;
   background:white;
@@ -307,7 +319,7 @@ button.betel-btn{background:#eab308;color:#1e293b}
 .navbtn.logout{color:#dc2626;margin-top:4px;border-top:1px solid var(--line);border-radius:0 0 9px 9px;padding-top:12px}
 .navbtn.logout:hover{background:#fef2f2}
 
-/* Gaveta lateral de transações (70% da tela, esquerda para direita) */
+/* Gaveta lateral de transações compacta (70% da tela, esquerda para direita) */
 .drawer-backdrop{
   position:fixed;
   inset:0;
@@ -327,7 +339,7 @@ button.betel-btn{background:#eab308;color:#1e293b}
   left:0;
   bottom:0;
   width:70vw;
-  max-width:1100px;
+  max-width:860px;
   background:white;
   z-index:60;
   box-shadow:8px 0 36px rgba(15,23,42,0.25);
@@ -342,15 +354,49 @@ button.betel-btn{background:#eab308;color:#1e293b}
   display:flex;
   justify-content:space-between;
   align-items:center;
-  padding:18px 22px;
+  padding:12px 16px;
   border-bottom:1px solid var(--line);
   background:#f8fafc;
 }
-.drawer-header h2{margin:0;font-size:20px;color:var(--navy)}
+.drawer-header h2{margin:0;font-size:17px;color:var(--navy)}
+.drawer-header button{padding:6px 10px;font-size:12.5px}
 .drawer-body{
-  padding:22px;
+  padding:14px 16px;
   overflow-y:auto;
   flex:1;
+}
+.tx-drawer .tabs{
+  grid-template-columns:repeat(auto-fit,minmax(122px,1fr));
+  gap:6px;
+}
+.tx-drawer .tabs button{
+  min-height:34px;
+  padding:6px 8px;
+  font-size:12px;
+  border-radius:7px;
+  line-height:1.2;
+}
+.tx-drawer .formgrid{
+  grid-template-columns:repeat(auto-fit,minmax(155px,1fr));
+  gap:9px;
+}
+.tx-drawer label{
+  font-size:12px;
+  margin-bottom:3px;
+}
+.tx-drawer input,
+.tx-drawer select,
+.tx-drawer textarea{
+  padding:7px 9px;
+  font-size:13px;
+}
+.tx-drawer .checkbox-box{
+  padding:7px 10px;
+  min-height:35px;
+}
+.tx-drawer .actions button{
+  padding:8px 13px;
+  font-size:13px;
 }
 
 /* Modal de edição de transação */
@@ -368,7 +414,7 @@ button.betel-btn{background:#eab308;color:#1e293b}
 .modal-card{
   background:white;
   width:100%;
-  max-width:680px;
+  max-width:660px;
   max-height:90vh;
   border-radius:16px;
   box-shadow:0 24px 60px rgba(0,0,0,0.32);
@@ -380,13 +426,13 @@ button.betel-btn{background:#eab308;color:#1e293b}
   display:flex;
   justify-content:space-between;
   align-items:center;
-  padding:16px 20px;
+  padding:14px 18px;
   border-bottom:1px solid var(--line);
   background:#f8fafc;
 }
-.modal-header h3{margin:0;font-size:18px;color:var(--navy)}
+.modal-header h3{margin:0;font-size:17px;color:var(--navy)}
 .modal-body{
-  padding:20px;
+  padding:18px;
   overflow-y:auto;
   flex:1;
 }
@@ -424,7 +470,7 @@ button.betel-btn{background:#eab308;color:#1e293b}
 
 main{
   margin:0 auto;
-  padding:78px 24px 36px;
+  padding:74px 24px 36px;
   max-width:1320px;
 }
 .view{display:none}
@@ -675,8 +721,8 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
 .pill.amber{background:#fef08a;color:#854d0e}
 .pill.red{background:#fee2e2;color:#991b1b}
 .pill.gray{background:#f1f5f9;color:#475569}
-.suggest-box{grid-column:1/-1;background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:13.5px;line-height:1.5}
-.chip-btn{padding:4px 10px;font-size:12.5px;border-radius:999px;background:#dbeafe;color:#1d4ed8;margin:2px 4px 2px 0;font-weight:600}
+.suggest-box{grid-column:1/-1;background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.45}
+.chip-btn{padding:4px 9px;font-size:12px;border-radius:999px;background:#dbeafe;color:#1d4ed8;margin:2px 4px 2px 0;font-weight:600}
 .chip-btn.active{background:#1d4ed8;color:white}
 
 .doc-item{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:12px 0;border-bottom:1px solid var(--line)}
@@ -994,9 +1040,9 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
 .empty-page-space{flex:1}
 
 @media(max-width:800px){
-  main{padding:86px 12px 24px}
-  .sync-badge{top:64px;font-size:11.5px;padding:4px 10px}
-  .tx-drawer{width:92vw}
+  main{padding:80px 12px 24px}
+  .sync-badge{top:18px;font-size:11.5px;padding:5px 10px}
+  .tx-drawer{width:70vw}
   .month-center-btn{min-width:155px;padding:8px 12px;font-size:14.5px}
   .a4-page{width:100%;height:auto;min-height:900px;padding:18px}
   .betel-top-split{display:grid;grid-template-columns:minmax(0,1fr);row-gap:5mm;height:auto;max-height:none}
@@ -1039,9 +1085,9 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
 
 <!-- CONTEÚDO DO SISTEMA (SÓ LIBERADO APÓS LOGIN) -->
 <div id="appShell" class="hidden">
-  <div class="sync-badge" id="syncBadge">
+  <div class="sync-badge" id="syncBadge" title="Status da sincronização com Google">
     <span class="sync-dot" id="syncDot"></span>
-    <span id="syncText">Sincronizado na nuvem</span>
+    <span id="syncText">Google</span>
   </div>
 
   <button id="openTxDrawerBtn" class="fab-tx" type="button">+ Transação</button>
@@ -1073,7 +1119,6 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
       <button type="button" class="secondary" id="closeTxDrawerBtn">✕ Fechar</button>
     </div>
     <div class="drawer-body">
-      <p class="muted" style="margin-top:0">Selecione o tipo de movimentação que deseja registrar:</p>
       <div class="tabs" id="typeTabsBar">
         <button type="button" class="active" data-type="recolhido">Donativos recolhidos</button>
         <button type="button" data-type="depositado">Donativos depositados</button>
@@ -1084,9 +1129,9 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
         <button type="button" data-type="transferencia_fundos">Transferência entre fundos</button>
         <button type="button" data-type="enviar_betel">Enviar para Betel</button>
       </div>
-      <form id="transactionForm" style="margin-top:18px">
+      <form id="transactionForm" style="margin-top:12px">
         <div id="dynamicFields" class="formgrid"></div>
-        <div class="actions" style="margin-top:18px">
+        <div class="actions" style="margin-top:12px">
           <button type="submit">Salvar transação</button>
           <button type="reset" class="secondary">Limpar</button>
         </div>
@@ -1308,11 +1353,24 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
       <h1 class="page-title">Folha de impressão</h1>
       <p class="sub">As folhas são preenchidas automaticamente com os comprovantes e envios registrados em Contas.</p>
       <div class="panel">
-        <div class="formgrid">
-          <div><label>Mês das folhas</label><input type="month" id="printMonth"></div>
-          <div><label>&nbsp;</label><button id="refreshPrint" class="secondary" type="button">Atualizar folhas</button></div>
+        <div class="month-switcher-wrap">
+          <div>
+            <label style="margin-bottom:6px">Mês das folhas</label>
+            <div class="month-switcher" id="printMonthSwitcher">
+              <button type="button" class="month-arrow-btn" id="prevPrintMonthBtn" title="Mês anterior" aria-label="Mês anterior">‹</button>
+              <button type="button" class="month-center-btn" id="printMonthPickerTrigger" title="Clique para escolher outro mês">
+                <span id="currentPrintMonthLabel">—</span>
+                <small>Escolher</small>
+              </button>
+              <button type="button" class="month-arrow-btn" id="nextPrintMonthBtn" title="Próximo mês" aria-label="Próximo mês">›</button>
+              <input type="month" id="printMonth" class="month-hidden-picker" aria-label="Selecionar mês da impressão">
+            </div>
+          </div>
+          <div class="actions" style="margin-top:0">
+            <button id="refreshPrint" class="secondary" type="button">Atualizar folhas</button>
+            <button id="printBtn" type="button">🖨️ Imprimir / Salvar PDF</button>
+          </div>
         </div>
-        <div class="actions"><button id="printBtn" type="button">🖨️ Imprimir / Salvar PDF</button></div>
       </div>
       <div id="printPreview"></div>
     </section>
@@ -1371,8 +1429,6 @@ const formatMonthLabel = m => {
   return new Date(Number(yy), Number(mm) - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
 };
 
-const PHOTO_PICKER_ACCEPT = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
-
 const DEFAULT_RESOLUTIONS = [
   { id: 'default-obra-mundial', title: 'Resolução mensal para Betel', amount: 200, active: true }
 ];
@@ -1414,7 +1470,6 @@ let provider = null;
 let currentUser = null;
 let driveAccessToken = '';
 let driveTokenExpiresAt = 0;
-let driveTokenClient = null;
 let driveFolderId = '';
 const driveAssetCache = new Map();
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
@@ -1607,7 +1662,7 @@ async function migrateLegacyAttachmentsToDrive() {
   if (migrated) {
     affectedMonths.forEach(markMonthDirty);
     await save([...affectedMonths]);
-    setSyncStatus('ok', `${migrated} anexo(s) transferido(s) para seu Google Drive`);
+    setSyncStatus('ok');
   }
   return migrated;
 }
@@ -1621,13 +1676,24 @@ function dataUrlToBlob(dataUrl, mimeType = 'image/jpeg') {
   return new Blob([bytes], { type: mime });
 }
 
-function setSyncStatus(state, text) {
+function setSyncStatus(state, titleText = '') {
   const dot = document.getElementById('syncDot');
   const label = document.getElementById('syncText');
+  const badge = document.getElementById('syncBadge');
   if (!dot || !label) return;
   dot.className = 'sync-dot' + (state === 'saving' ? ' saving' : state === 'error' ? ' error' : '');
-  label.textContent = text;
+  label.textContent = 'Google';
+  if (badge) {
+    badge.title = titleText || (state === 'saving' ? 'Google: carregando/salvando...' : state === 'error' ? 'Google: desconectado ou erro' : 'Google: conectado e sincronizado');
+  }
 }
+
+window.addEventListener('online', () => {
+  if (currentUser) setSyncStatus('ok', 'Google: online');
+});
+window.addEventListener('offline', () => {
+  setSyncStatus('error', 'Google: sem conexão');
+});
 
 function compressImageFile(file, maxSide = Infinity, quality = 1.0) {
   return new Promise((resolve, reject) => {
@@ -1660,13 +1726,23 @@ function compressImageFile(file, maxSide = Infinity, quality = 1.0) {
   });
 }
 
-function readFileAsDataURL(file) {
-  return new Promise((res, rej) => {
-    const r = new FileReader();
-    r.onload = () => res(r.result);
-    r.onerror = rej;
-    r.readAsDataURL(file);
-  });
+async function prepareAttachmentForUpload(file) {
+  const isImage = (file.type || '').startsWith('image/');
+  if (isImage) {
+    try {
+      const compressed = await compressImageFile(file);
+      const mime = compressed.src.match(/^data:([^;]+)/)?.[1] || file.type || 'image/jpeg';
+      return {
+        blob: dataUrlToBlob(compressed.src, mime),
+        width: compressed.width,
+        height: compressed.height,
+        ratio: compressed.ratio || 1
+      };
+    } catch (_) {
+      return { blob: file, width: 1, height: 1, ratio: 1 };
+    }
+  }
+  return { blob: file, width: 1, height: 1, ratio: 1 };
 }
 
 function normalizeDb(raw) {
@@ -1703,6 +1779,15 @@ function syncMonthUI(m) {
   const labelEl = document.getElementById('currentMonthLabel');
   if (monthInput) monthInput.value = validMonth;
   if (labelEl) labelEl.textContent = formatMonthLabel(validMonth);
+  syncPrintMonthUI(validMonth);
+}
+
+function syncPrintMonthUI(m) {
+  const validMonth = /^\d{4}-\d{2}$/.test(m || '') ? m : monthNow();
+  const printInput = document.getElementById('printMonth');
+  const printLabelEl = document.getElementById('currentPrintMonthLabel');
+  if (printInput) printInput.value = validMonth;
+  if (printLabelEl) printLabelEl.textContent = formatMonthLabel(validMonth);
 }
 
 function shiftMonth(monthStr, deltaMonths) {
@@ -1716,14 +1801,19 @@ async function setConsultedMonth(newMonth, { persistCloud = true } = {}) {
   await ensureMonthLoaded(newMonth);
   db.lastActiveMonth = newMonth;
   syncMonthUI(newMonth);
-  const pm = document.getElementById('printMonth');
-  if (pm) pm.value = newMonth;
   if (persistCloud) {
     await save(newMonth);
   } else {
     refreshUI();
   }
   if (currentType === 'depositado') renderDepositSchedule(true);
+}
+
+async function setPrintSelectedMonth(newMonth) {
+  if (!/^\d{4}-\d{2}$/.test(newMonth || '')) return;
+  await ensureMonthLoaded(newMonth);
+  syncPrintMonthUI(newMonth);
+  renderPrint();
 }
 
 let dirtyMonths = new Set();
@@ -1787,7 +1877,7 @@ async function ensureMonthLoaded(monthKey) {
 }
 
 async function loadCloudData(user) {
-  setSyncStatus('saving', 'Carregando dados da nuvem...');
+  setSyncStatus('saving', 'Google: carregando dados...');
   dirtyMonths = new Set();
   deletedMonths = new Set();
   if (!firestore || !user) {
@@ -1859,7 +1949,7 @@ async function loadCloudData(user) {
     }
     try { localStorage.setItem(getLocalBackupKey(user.uid), JSON.stringify(db)); } catch (e) {}
     syncMonthUI(db.lastActiveMonth || monthNow());
-    setSyncStatus('ok', 'Salvo na conta Google (por mês)');
+    setSyncStatus('ok', 'Google: conectado e sincronizado');
   } catch (err) {
     console.error('Erro ao carregar do Firestore:', err);
     const cached = localStorage.getItem(getLocalBackupKey(user.uid));
@@ -1867,7 +1957,7 @@ async function loadCloudData(user) {
       try { db = normalizeDb(JSON.parse(cached)); } catch (e) {}
     }
     syncMonthUI(db.lastActiveMonth || monthNow());
-    setSyncStatus('error', 'Erro ao ler nuvem (verifique regras do Firestore)');
+    setSyncStatus('error', 'Google: erro ao carregar dados');
     alert('Não foi possível carregar os dados do Firestore. Verifique se o Firestore Database foi criado e se as regras permitem acesso ao usuário autenticado.');
   }
   refreshUI();
@@ -1879,7 +1969,7 @@ async function save(targetMonths = null) {
 
   try { localStorage.setItem(getLocalBackupKey(currentUser.uid), JSON.stringify(db)); } catch (e) {}
 
-  setSyncStatus('saving', 'Salvando por mês na nuvem...');
+  setSyncStatus('saving', 'Google: salvando...');
   try {
     const monthsToSave = new Set(dirtyMonths);
     if (Array.isArray(targetMonths)) targetMonths.forEach(mk => monthsToSave.add(mk));
@@ -1898,7 +1988,7 @@ async function save(targetMonths = null) {
       } else {
         const serializedMonthSize = new TextEncoder().encode(JSON.stringify(monthPayload)).length;
         if (serializedMonthSize > 950000) {
-          setSyncStatus('error', `Limite de 1 MB próximo em ${mk}`);
+          setSyncStatus('error', `Google: limite de 1 MB próximo em ${mk}`);
           alert(`Atenção: os dados e anexos do mês ${formatMonthLabel(mk)} estão próximos do limite de 1 MB do banco gratuito. Use "Apagar anexos do mês" após imprimir as folhas para liberar espaço neste mês.`);
           return;
         }
@@ -1916,10 +2006,10 @@ async function save(targetMonths = null) {
       general: buildGeneralPayload()
     }, { merge: true });
 
-    setSyncStatus('ok', 'Salvo na conta Google (por mês)');
+    setSyncStatus('ok', 'Google: salvo e sincronizado');
   } catch (err) {
     console.error('Erro ao salvar no Firestore:', err);
-    setSyncStatus('error', 'Falha ao salvar na nuvem');
+    setSyncStatus('error', 'Google: falha ao salvar');
     alert('Erro ao salvar na sua conta do Google. Verifique sua conexão ou se os anexos deste mês estão muito pesados.');
   }
 }
@@ -1997,6 +2087,7 @@ if (!isFirebaseConfigured) {
         authScreen.classList.remove('hidden');
         googleLoginBtn.disabled = false;
         authStatus.textContent = 'Faça login para acessar as contas.';
+        setSyncStatus('error', 'Google: desconectado');
       }
     });
   } catch (initErr) {
@@ -2035,10 +2126,12 @@ drawerBackdrop.onclick = closeTxDrawer;
 
 const editTxModal = document.getElementById('editTxModal');
 let editingTxId = null;
+let editingRecolhidoGroupDate = null;
 let editingRemovedDriveIds = [];
 
 function closeEditTxModal() {
   editingTxId = null;
+  editingRecolhidoGroupDate = null;
   editingRemovedDriveIds = [];
   editTxModal.classList.remove('open');
   editTxModal.setAttribute('aria-hidden', 'true');
@@ -2087,7 +2180,12 @@ document.querySelectorAll('.navbtn[data-view]').forEach(b => b.onclick = async (
   menuDropdown.classList.remove('open');
   try {
     if (b.dataset.view === 'contas') renderAll();
-    if (b.dataset.view === 'imprimir') { const pmVal = document.getElementById('printMonth')?.value; if (pmVal) await ensureMonthLoaded(pmVal); renderPrint(); }
+    if (b.dataset.view === 'imprimir') {
+      const activeContasMonth = document.getElementById('monthView')?.value || db.lastActiveMonth || monthNow();
+      syncPrintMonthUI(activeContasMonth);
+      await ensureMonthLoaded(activeContasMonth);
+      renderPrint();
+    }
     if (b.dataset.view === 'permanente' || b.dataset.view === 'corrente') renderDocs();
     if (b.dataset.view === 'configuracoes') {
       renderResolutions();
@@ -2103,8 +2201,12 @@ const monthPickerTrigger = document.getElementById('monthPickerTrigger');
 const prevMonthBtn = document.getElementById('prevMonthBtn');
 const nextMonthBtn = document.getElementById('nextMonthBtn');
 
+const printMonthInput = document.getElementById('printMonth');
+const printMonthPickerTrigger = document.getElementById('printMonthPickerTrigger');
+const prevPrintMonthBtn = document.getElementById('prevPrintMonthBtn');
+const nextPrintMonthBtn = document.getElementById('nextPrintMonthBtn');
+
 syncMonthUI(monthNow());
-document.getElementById('printMonth').value = monthNow();
 
 prevMonthBtn.onclick = async () => {
   const current = monthViewInput.value || db.lastActiveMonth || monthNow();
@@ -2142,12 +2244,43 @@ monthViewInput.onchange = async () => {
   await setConsultedMonth(monthViewInput.value);
 };
 
-document.getElementById('refreshPrint').onclick = async () => {
-  const pmVal = document.getElementById('printMonth')?.value;
-  if (pmVal) await ensureMonthLoaded(pmVal);
-  renderPrint();
+prevPrintMonthBtn.onclick = async () => {
+  const current = printMonthInput.value || monthViewInput.value || db.lastActiveMonth || monthNow();
+  await setPrintSelectedMonth(shiftMonth(current, -1));
 };
-document.getElementById('printMonth').onchange = async () => {
+
+nextPrintMonthBtn.onclick = async () => {
+  const current = printMonthInput.value || monthViewInput.value || db.lastActiveMonth || monthNow();
+  await setPrintSelectedMonth(shiftMonth(current, 1));
+};
+
+printMonthPickerTrigger.onclick = () => {
+  if (typeof printMonthInput.showPicker === 'function') {
+    printMonthInput.showPicker();
+  } else {
+    printMonthInput.style.position = 'static';
+    printMonthInput.style.opacity = '1';
+    printMonthInput.style.pointerEvents = 'auto';
+    printMonthInput.style.width = '180px';
+    printMonthInput.style.height = '38px';
+    printMonthInput.style.marginLeft = '8px';
+    printMonthInput.focus();
+  }
+};
+
+printMonthInput.onchange = async () => {
+  if (printMonthInput.style.position === 'static') {
+    printMonthInput.style.position = 'absolute';
+    printMonthInput.style.opacity = '0';
+    printMonthInput.style.pointerEvents = 'none';
+    printMonthInput.style.width = '1px';
+    printMonthInput.style.height = '1px';
+    printMonthInput.style.marginLeft = '0';
+  }
+  await setPrintSelectedMonth(printMonthInput.value);
+};
+
+document.getElementById('refreshPrint').onclick = async () => {
   const pmVal = document.getElementById('printMonth')?.value;
   if (pmVal) await ensureMonthLoaded(pmVal);
   renderPrint();
@@ -2163,18 +2296,16 @@ function field(name, label, type = 'text', extra = '') {
   return `<div><label>${label}</label><input name="${name}" type="${type}" ${extra}></div>`;
 }
 
-function photoFileField(name, label, { multiple = false, required = false } = {}) {
+function anyFileField(name, label, { multiple = false, required = false } = {}) {
   const attrs = [
     `name="${name}"`,
     'type="file"',
-    `accept="${PHOTO_PICKER_ACCEPT}"`,
     multiple ? 'multiple' : '',
     required ? 'required' : ''
   ].filter(Boolean).join(' ');
   return `<div>
     <label>${label}</label>
     <input ${attrs}>
-    <small class="muted" style="display:block;margin-top:3px;font-size:11.5px">Toque para escolher na Galeria ou outro app de fotos/arquivos.</small>
   </div>`;
 }
 
@@ -2244,9 +2375,9 @@ function renderFields() {
   } else if (currentType === 'depositado') {
     f = field('date', 'Data do depósito', 'date', 'required') +
         field('amount', 'Valor total depositado (R$)', 'number', 'step="0.01" min="0" required') +
-        photoFileField('photo', 'Comprovante do depósito') +
+        anyFileField('photo', 'Comprovante do depósito') +
         `<div><label>Observação (opcional)</label><input name="note"></div>
-         <div class="suggest-box"><div id="depositSchedule"></div><div id="depositValueSuggestion" style="margin-top:6px"></div><div class="muted" style="margin-top:6px;font-size:12px">Os depósitos previstos são aos sábados. Se o mês terminar numa quinta ou sexta, o último depósito previsto passa para esse dia. Donativos de quinta-feira de outro mês não entram no cálculo.</div></div>`;
+         <div class="suggest-box"><div id="depositSchedule"></div><div id="depositValueSuggestion" style="margin-top:6px"></div><div class="muted" style="margin-top:6px;font-size:11.5px">Os depósitos previstos são aos sábados. Se o mês terminar numa quinta ou sexta, o último depósito previsto passa para esse dia. Donativos de quinta-feira de outro mês não entram no cálculo.</div></div>`;
   } else if (currentType === 'entrada') {
     f = field('date', 'Data da entrada', 'date', `required value="${todayISO()}"`) +
         `<div>
@@ -2261,18 +2392,18 @@ function renderFields() {
           <input name="customEntradaTitle" id="customEntradaTitleInput" type="text" placeholder="Ex: Reembolso, Estorno, Rendimento...">
         </div>` +
         field('amount', 'Valor (R$)', 'number', 'step="0.01" min="0.01" required') +
-        photoFileField('photos', 'Anexo(s) / Comprovante(s) — opcional', { multiple: true }) +
+        anyFileField('photos', 'Anexo(s) / Comprovante(s) — opcional', { multiple: true }) +
         `<div><label>Observação (opcional)</label><input name="note"></div>`;
   } else if (currentType === 'pagamento') {
     f = field('date', 'Data do pagamento', 'date', `required value="${todayISO()}"`) +
         field('description', 'Descrição / Título da despesa', 'text', 'required') +
         field('amount', 'Valor (R$)', 'number', 'step="0.01" min="0.01" required') +
-        photoFileField('photos', 'Comprovante(s) — pode anexar mais de uma foto', { multiple: true }) +
+        anyFileField('photos', 'Comprovante(s) — pode anexar mais de um arquivo', { multiple: true }) +
         `<div><label>Tipo de gasto</label><div class="checkbox-box"><input id="isProjectExpenseInput" name="isProjectExpense" type="checkbox" value="1"><label for="isProjectExpenseInput">Gastos com Projeto (GP)</label></div></div>`;
   } else if (currentType === 'eletronico') {
     f = field('date', 'Data do donativo eletrônico', 'date', `required value="${todayISO()}"`) +
         field('amount', 'Valor (R$)', 'number', 'step="0.01" min="0.01" required') +
-        photoFileField('photo', 'Comprovante', { required: true }) +
+        anyFileField('photo', 'Comprovante', { required: true }) +
         `<div><label>Observação (opcional)</label><input name="note"></div>`;
   } else if (currentType === 'betel_fundo') {
     f = `<div><label>Movimentação em Betel</label><select name="betelMode" required>
@@ -2281,7 +2412,7 @@ function renderFields() {
          </select></div>` +
         field('date', 'Data', 'date', `required value="${todayISO()}"`) +
         field('amount', 'Valor (R$)', 'number', 'step="0.01" min="0.01" required') +
-        photoFileField('photo', 'Comprovante (opcional)') +
+        anyFileField('photo', 'Comprovante (opcional)') +
         `<div><label>Observação (opcional)</label><input name="note" placeholder="Ex: Donativo pelo site / Retirada solicitada"></div>`;
   } else if (currentType === 'transferencia_fundos') {
     const curBetel = getBetelFundsBalance();
@@ -2303,12 +2434,11 @@ function renderFields() {
     const totalCalc = resVal + obraVal;
     f = field('date', 'Data da confirmação do envio', 'date', `required value="${todayISO()}"`) +
         field('amount', 'Valor total confirmado (R$)', 'number', `step="0.01" min="0" required value="${totalCalc.toFixed(2)}"`) +
-        photoFileField('photo', 'Foto do recibo de envio para Betel', { required: true }) +
+        anyFileField('photo', 'Recibo de envio para Betel', { required: true }) +
         `<div><label>Observação (opcional)</label><input name="note" placeholder="Ex: Remessa mensal confirmada"></div>
          <div class="suggest-box" style="background:#fefce8;border-color:#eab308;color:#713f12">
            <b>Composição calculada para ${formatMonthLabel(m)}:</b><br>
-           Resolução mensal: <b>${money(resVal)}</b> + Donativos para a Obra Mundial: <b>${money(obraVal)}</b> = <b>${money(totalCalc)}</b>.<br>
-           <span style="font-size:12px">Ao salvar, este registro gera a folha <b>Enviado para Betel</b> na aba Folha de impressão com a foto do recibo à esquerda e o quadro detalhado à direita.</span>
+           Resolução mensal: <b>${money(resVal)}</b> + Donativos para a Obra Mundial: <b>${money(obraVal)}</b> = <b>${money(totalCalc)}</b>.
          </div>`;
   }
   document.getElementById('dynamicFields').innerHTML = f;
@@ -2478,8 +2608,6 @@ async function registerBetelFundMovement({ mode, date, amount, note, photo = '',
   const txMonth = date.slice(0, 7);
   db.lastActiveMonth = txMonth;
   syncMonthUI(txMonth);
-  const pm = document.getElementById('printMonth');
-  if (pm) pm.value = txMonth;
 
   db.transactions.push({
     id: Date.now() + Math.random(),
@@ -2509,9 +2637,9 @@ document.getElementById('transactionForm').onsubmit = async e => {
     let photoDriveId = '';
     const file = fd.get('photo');
     if (file && file.size) {
-      const compressed = await compressImageFile(file);
+      const prepared = await prepareAttachmentForUpload(file);
       const modeLabel = fd.get('betelMode') === 'retirar' ? 'Retirada de fundos mantidos em Betel' : 'Donativo mantido em Betel';
-      const uploaded = await uploadDriveFile(dataUrlToBlob(compressed.src, compressed.src.match(/^data:([^;]+)/)?.[1] || file.type || 'image/jpeg'), movementDriveFileName(txDate, modeLabel, file.name || 'comprovante.jpg'));
+      const uploaded = await uploadDriveFile(prepared.blob, movementDriveFileName(txDate, modeLabel, file.name || 'comprovante'));
       photo = '';
       photoDriveId = uploaded.id;
     }
@@ -2553,8 +2681,6 @@ document.getElementById('transactionForm').onsubmit = async e => {
 
     db.lastActiveMonth = txMonth;
     syncMonthUI(txMonth);
-    const pm = document.getElementById('printMonth');
-    if (pm) pm.value = txMonth;
 
     db.transactions.push({
       id: Date.now() + Math.random(),
@@ -2582,8 +2708,6 @@ document.getElementById('transactionForm').onsubmit = async e => {
     const txMonth = txDate.slice(0, 7);
     db.lastActiveMonth = txMonth;
     syncMonthUI(txMonth);
-    const pm = document.getElementById('printMonth');
-    if (pm) pm.value = txMonth;
   }
 
   if (currentType === 'recolhido') {
@@ -2602,11 +2726,11 @@ document.getElementById('transactionForm').onsubmit = async e => {
     let ratio = 1;
     let photoDriveId = '';
     if (file && file.size) {
-      const compressed = await compressImageFile(file);
-      const uploaded = await uploadDriveFile(dataUrlToBlob(compressed.src, compressed.src.match(/^data:([^;]+)/)?.[1] || file.type || 'image/jpeg'), movementDriveFileName(txDate, 'Enviado para Betel', file.name || 'comprovante-betel.jpg'));
+      const prepared = await prepareAttachmentForUpload(file);
+      const uploaded = await uploadDriveFile(prepared.blob, movementDriveFileName(txDate, 'Enviado para Betel', file.name || 'comprovante-betel'));
       photoDriveId = uploaded.id;
       photo = '';
-      ratio = compressed.ratio || 1;
+      ratio = prepared.ratio || 1;
     }
     const mKey = (txDate || monthNow()).slice(0, 7);
     const resolutionAmount = getActiveResolutionsTotal();
@@ -2658,22 +2782,22 @@ document.getElementById('transactionForm').onsubmit = async e => {
     const fileInput = form.querySelector('input[name="photos"]');
     const files = fileInput?.files ? Array.from(fileInput.files).filter(f => f && f.size) : [];
     for (const f of files) {
-      const compressed = await compressImageFile(f);
-      const uploaded = await uploadDriveFile(dataUrlToBlob(compressed.src, compressed.src.match(/^data:([^;]+)/)?.[1] || f.type || 'image/jpeg'), movementDriveFileName(txDate, description || currentType, f.name || 'comprovante.jpg'));
+      const prepared = await prepareAttachmentForUpload(f);
+      const uploaded = await uploadDriveFile(prepared.blob, movementDriveFileName(txDate, description || currentType, f.name || 'comprovante'));
       photos.push({
         driveFileId: uploaded.id,
         name: f.name,
-        width: compressed.width,
-        height: compressed.height,
-        ratio: compressed.ratio
+        width: prepared.width,
+        height: prepared.height,
+        ratio: prepared.ratio
       });
     }
     if (photos.length) photo = '';
   } else {
     const file = fd.get('photo');
     if (file && file.size) {
-      const compressed = await compressImageFile(file);
-      const uploaded = await uploadDriveFile(dataUrlToBlob(compressed.src, compressed.src.match(/^data:([^;]+)/)?.[1] || file.type || 'image/jpeg'), movementDriveFileName(txDate, description || currentType, file.name || 'comprovante.jpg'));
+      const prepared = await prepareAttachmentForUpload(file);
+      const uploaded = await uploadDriveFile(prepared.blob, movementDriveFileName(txDate, description || currentType, file.name || 'comprovante'));
       photoDriveId = uploaded.id;
       photo = '';
     }
@@ -2790,28 +2914,28 @@ function renderGroupedRecolhidoDayRow(dateStr, dayRecolhidos) {
   ];
   if (outrosVal > 0) breakdownParts.push(`<b>Outros:</b> ${money(outrosVal)}`);
 
+  const allDeposited = dayRecolhidos.every(item => Boolean(item.depositId));
+  const noneDeposited = dayRecolhidos.every(item => !item.depositId);
+  const statusBadge = allDeposited
+    ? '<span class="pill blue">Depositado</span>'
+    : (noneDeposited ? '<span class="pill amber">Pendente</span>' : '<span class="pill amber">Parcialmente depositado</span>');
+
   const notes = [...new Set(dayRecolhidos.map(x => (x.note || '').trim()).filter(Boolean))];
-  const subRowsHtml = dayRecolhidos.map(item => {
-    const depTag = item.depositId ? '<span class="pill blue">Depositado</span>' : '<span class="pill amber">Pendente</span>';
-    const notePart = item.note ? ` · ${escapeHtml(item.note)}` : '';
-    return `<div class="recolhido-sub-row">
-      <span>• <b>${escapeHtml(item.fund || 'Geral')}</b>: ${money(item.amount)}${notePart}</span>
-      ${depTag}
-      <button type="button" class="secondary" style="padding:2px 7px;font-size:11.5px" onclick="openEditTx('${item.id}')">Editar</button>
-      <button type="button" class="danger" style="padding:2px 7px;font-size:11.5px" onclick="removeTx('${item.id}')">Excluir</button>
-    </div>`;
-  }).join('');
 
   return `<div class="transaction">
     <div>
       <b>Donativos recolhidos — ${dateBR(dateStr)}</b>
       <div class="muted" style="margin-top:3px">${breakdownParts.join(' · ')}</div>
-      ${notes.length ? `<div class="muted" style="font-size:12.5px">Obs.: ${escapeHtml(notes.join(' | '))}</div>` : ''}
-      <div class="recolhido-day-sublist">${subRowsHtml}</div>
+      <div style="margin-top:5px">${statusBadge}</div>
+      ${notes.length ? `<div class="muted" style="font-size:12.5px;margin-top:4px">Obs.: ${escapeHtml(notes.join(' | '))}</div>` : ''}
     </div>
     <div style="text-align:right">
       <b>${money(totalDay)}</b>
-      <div><span class="pill green">Recolhido (${dayRecolhidos.length})</span></div>
+      <div><span class="pill green">Recolhido</span></div>
+      <div style="display:flex;gap:6px;justify-content:flex-end;margin-top:6px">
+        <button type="button" class="secondary" style="padding:5px 9px" onclick="openEditRecolhidoGroup('${escapeHtml(dateStr)}')">Editar</button>
+        <button type="button" class="danger" style="padding:5px 8px" onclick="removeRecolhidoGroup('${escapeHtml(dateStr)}')">Excluir</button>
+      </div>
     </div>
   </div>`;
 }
@@ -2948,7 +3072,6 @@ function renderAll() {
   const depNumMap = getDepositNumberMap(a);
   const sortedAsc = a.slice().sort((x, y) => x.date.localeCompare(y.date) || String(x.id).localeCompare(String(y.id)));
 
-  // Agrupa donativos recolhidos da mesma data mantendo a posição cronológica do dia
   const recolhidoByDate = new Map();
   sortedAsc.forEach(item => {
     if (item.type === 'recolhido') {
@@ -2967,11 +3090,7 @@ function renderAll() {
       if (!emittedRecolhidoDates.has(dKey)) {
         emittedRecolhidoDates.add(dKey);
         const groupItems = recolhidoByDate.get(dKey) || [item];
-        if (groupItems.length > 1) {
-          displayEntries.push({ kind: 'recolhido_group', date: dKey, items: groupItems });
-        } else {
-          displayEntries.push({ kind: 'single', tx: groupItems[0] });
-        }
+        displayEntries.push({ kind: 'recolhido_group', date: dKey, items: groupItems });
       }
     } else {
       displayEntries.push({ kind: 'single', tx: item });
@@ -3052,33 +3171,68 @@ function renderEditAttachmentsUI(tx) {
     <label>Comprovantes / Anexos</label>
     ${itemsHtml}
     <div style="margin-top:10px">
-      <label>${supportsMulti ? 'Adicionar novo(s) comprovante(s)' : 'Substituir / adicionar comprovante'}</label>
-      <input name="newPhotos" type="file" accept="${PHOTO_PICKER_ACCEPT}" ${supportsMulti ? 'multiple' : ''}>
-      <small class="muted" style="display:block;margin-top:3px;font-size:11.5px">Escolha na Galeria ou em outro aplicativo de fotos/arquivos.</small>
+      <label>${supportsMulti ? 'Adicionar novo(s) arquivo(s)' : 'Substituir / adicionar arquivo'}</label>
+      <input name="newPhotos" type="file" ${supportsMulti ? 'multiple' : ''}>
     </div>
   `;
 }
 
+window.openEditRecolhidoGroup = function(dateStr) {
+  const groupItems = db.transactions.filter(x => x.type === 'recolhido' && x.date === dateStr);
+  if (!groupItems.length) return;
+  editingTxId = null;
+  editingRecolhidoGroupDate = dateStr;
+  editingRemovedDriveIds = [];
+
+  const obraVal = sum(groupItems.filter(x => x.fund === 'Obra Mundial'));
+  const congVal = sum(groupItems.filter(x => x.fund === 'Congregação'));
+  const noteVal = [...new Set(groupItems.map(x => (x.note || '').trim()).filter(Boolean))].join(' | ');
+
+  document.getElementById('editTxModalTitle').textContent = 'Editar donativos recolhidos do dia';
+  document.getElementById('editTxFields').innerHTML =
+    field('date', 'Data do recolhimento', 'date', `required value="${escapeHtml(dateStr)}"`) +
+    field('amount_obra', 'Obra Mundial (R$)', 'number', `step="0.01" min="0" value="${obraVal > 0 ? obraVal.toFixed(2) : ''}" placeholder="0,00"`) +
+    field('amount_congregacao', 'Congregação (R$)', 'number', `step="0.01" min="0" value="${congVal > 0 ? congVal.toFixed(2) : ''}" placeholder="0,00"`) +
+    `<div><label>Observação (opcional)</label><input name="note" value="${escapeHtml(noteVal)}"></div>`;
+  document.getElementById('editTxAttachmentsSection').innerHTML = '';
+
+  editTxModal.classList.add('open');
+  editTxModal.setAttribute('aria-hidden', 'false');
+};
+
+window.removeRecolhidoGroup = async function(dateStr) {
+  const groupItems = db.transactions.filter(x => x.type === 'recolhido' && x.date === dateStr);
+  if (!groupItems.length) return;
+  const idsToRemove = new Set(groupItems.map(x => String(x.id)));
+
+  db.transactions.forEach(t => {
+    if (t.type === 'depositado' && Array.isArray(t.linked)) {
+      t.linked = t.linked.filter(id => !idsToRemove.has(String(id)));
+    }
+  });
+
+  const remMonth = dateStr ? dateStr.slice(0, 7) : (document.getElementById('monthView')?.value || monthNow());
+  markMonthDirty(remMonth);
+  db.transactions = db.transactions.filter(x => !(x.type === 'recolhido' && x.date === dateStr));
+  await save(remMonth);
+  if (currentType === 'depositado') updateDepositSuggestion(true);
+};
+
 window.openEditTx = function(id) {
   const tx = db.transactions.find(x => String(x.id) === String(id));
   if (!tx) return;
+  if (tx.type === 'recolhido' && tx.date) {
+    window.openEditRecolhidoGroup(tx.date);
+    return;
+  }
   editingTxId = tx.id;
+  editingRecolhidoGroupDate = null;
   editingRemovedDriveIds = [];
+  document.getElementById('editTxModalTitle').textContent = 'Editar movimentação';
 
   let fieldsHtml = field('date', 'Data', 'date', `required value="${escapeHtml(tx.date || '')}"`);
 
-  if (tx.type === 'recolhido') {
-    fieldsHtml += `
-      <div>
-        <label>Objetivo / Fundo</label>
-        <select name="fund">
-          <option value="Obra Mundial" ${tx.fund === 'Obra Mundial' ? 'selected' : ''}>Obra Mundial</option>
-          <option value="Congregação" ${tx.fund === 'Congregação' ? 'selected' : ''}>Congregação</option>
-        </select>
-      </div>` +
-      field('amount', 'Valor (R$)', 'number', `step="0.01" min="0.01" required value="${Number(tx.amount || 0).toFixed(2)}"`) +
-      `<div><label>Observação (opcional)</label><input name="note" value="${escapeHtml(tx.note || '')}"></div>`;
-  } else if (tx.type === 'entrada') {
+  if (tx.type === 'entrada') {
     const isJ = Boolean(tx.isBankInterest || (tx.description || '').toLowerCase() === 'juros bancário');
     fieldsHtml += `
       <div>
@@ -3155,12 +3309,88 @@ window.openEditTx = function(id) {
 
 document.getElementById('editTxForm').onsubmit = async e => {
   e.preventDefault();
+  const form = e.target;
+  const fd = new FormData(form);
+
+  if (editingRecolhidoGroupDate) {
+    const oldDate = editingRecolhidoGroupDate;
+    const oldMonth = oldDate.slice(0, 7);
+    const newDate = fd.get('date') || oldDate;
+    const newMonth = (newDate || monthNow()).slice(0, 7);
+    const obra = Number(fd.get('amount_obra') || 0);
+    const cong = Number(fd.get('amount_congregacao') || 0);
+    const note = String(fd.get('note') || '').trim();
+
+    if (!newDate || (obra <= 0 && cong <= 0)) {
+      alert('Informe uma data válida e pelo menos um valor (Obra Mundial ou Congregação).');
+      return;
+    }
+
+    const existingGroup = db.transactions.filter(x => x.type === 'recolhido' && x.date === oldDate);
+    const preservedDepositId = existingGroup.find(x => x.depositId)?.depositId || '';
+    const existingObra = existingGroup.find(x => x.fund === 'Obra Mundial');
+    const existingCong = existingGroup.find(x => x.fund === 'Congregação');
+
+    const oldIds = new Set(existingGroup.map(x => String(x.id)));
+    db.transactions = db.transactions.filter(x => !(x.type === 'recolhido' && x.date === oldDate));
+
+    const newIds = [];
+    if (obra > 0) {
+      const idObra = existingObra ? existingObra.id : (Date.now() + Math.random());
+      newIds.push(idObra);
+      db.transactions.push({
+        id: idObra,
+        type: 'recolhido',
+        date: newDate,
+        amount: obra,
+        fund: 'Obra Mundial',
+        description: '',
+        note,
+        photo: '',
+        ...(preservedDepositId ? { depositId: preservedDepositId } : {})
+      });
+    }
+    if (cong > 0) {
+      const idCong = existingCong ? existingCong.id : (Date.now() + Math.random());
+      newIds.push(idCong);
+      db.transactions.push({
+        id: idCong,
+        type: 'recolhido',
+        date: newDate,
+        amount: cong,
+        fund: 'Congregação',
+        description: '',
+        note,
+        photo: '',
+        ...(preservedDepositId ? { depositId: preservedDepositId } : {})
+      });
+    }
+
+    if (preservedDepositId) {
+      const depTx = db.transactions.find(x => String(x.id) === String(preservedDepositId));
+      if (depTx && Array.isArray(depTx.linked)) {
+        depTx.linked = depTx.linked.filter(id => !oldIds.has(String(id))).concat(newIds);
+      }
+    }
+
+    const monthsToPersist = new Set([oldMonth, newMonth]);
+    monthsToPersist.forEach(mk => markMonthDirty(mk));
+
+    if (oldMonth !== newMonth) {
+      db.lastActiveMonth = newMonth;
+      syncMonthUI(newMonth);
+    }
+
+    closeEditTxModal();
+    await save([...monthsToPersist]);
+    if (currentType === 'depositado') updateDepositSuggestion(true);
+    return;
+  }
+
   if (!editingTxId) return;
   const tx = db.transactions.find(x => String(x.id) === String(editingTxId));
   if (!tx) return;
 
-  const form = e.target;
-  const fd = new FormData(form);
   const oldMonth = getMonthKeyFromTx(tx);
   const newDate = fd.get('date') || tx.date;
   const newMonth = (newDate || monthNow()).slice(0, 7);
@@ -3171,7 +3401,6 @@ document.getElementById('editTxForm').onsubmit = async e => {
     return;
   }
 
-  // Exclui do Google Drive os comprovantes removidos na edição
   for (const driveId of editingRemovedDriveIds) {
     try { await deleteDriveFile(driveId); } catch (err) { console.warn('Falha ao excluir anexo antigo do Drive:', driveId, err); }
   }
@@ -3180,9 +3409,7 @@ document.getElementById('editTxForm').onsubmit = async e => {
   tx.amount = newAmount;
   if (fd.has('note')) tx.note = String(fd.get('note') || '').trim();
 
-  if (tx.type === 'recolhido') {
-    if (fd.has('fund')) tx.fund = fd.get('fund');
-  } else if (tx.type === 'entrada') {
+  if (tx.type === 'entrada') {
     const isJ = Boolean(fd.get('isBankInterest'));
     tx.isBankInterest = isJ;
     if (isJ) {
@@ -3216,7 +3443,6 @@ document.getElementById('editTxForm').onsubmit = async e => {
       : 'Transferência: Conta da Congregação → Fundos Mantidos em Betel';
   }
 
-  // Adiciona novos comprovantes selecionados
   const fileInput = form.querySelector('input[name="newPhotos"]');
   const newFiles = fileInput?.files ? Array.from(fileInput.files).filter(f => f && f.size) : [];
   if (newFiles.length) {
@@ -3224,30 +3450,30 @@ document.getElementById('editTxForm').onsubmit = async e => {
     if (supportsMulti) {
       if (!Array.isArray(tx.photos)) tx.photos = [];
       for (const f of newFiles) {
-        const compressed = await compressImageFile(f);
+        const prepared = await prepareAttachmentForUpload(f);
         const uploaded = await uploadDriveFile(
-          dataUrlToBlob(compressed.src, compressed.src.match(/^data:([^;]+)/)?.[1] || f.type || 'image/jpeg'),
-          movementDriveFileName(newDate, tx.description || tx.type, f.name || 'comprovante.jpg')
+          prepared.blob,
+          movementDriveFileName(newDate, tx.description || tx.type, f.name || 'comprovante')
         );
         tx.photos.push({
           driveFileId: uploaded.id,
           name: f.name,
-          width: compressed.width,
-          height: compressed.height,
-          ratio: compressed.ratio
+          width: prepared.width,
+          height: prepared.height,
+          ratio: prepared.ratio
         });
       }
       tx.photo = '';
     } else {
       const f = newFiles[0];
-      const compressed = await compressImageFile(f);
+      const prepared = await prepareAttachmentForUpload(f);
       const uploaded = await uploadDriveFile(
-        dataUrlToBlob(compressed.src, compressed.src.match(/^data:([^;]+)/)?.[1] || f.type || 'image/jpeg'),
-        movementDriveFileName(newDate, tx.description || tx.type, f.name || 'comprovante.jpg')
+        prepared.blob,
+        movementDriveFileName(newDate, tx.description || tx.type, f.name || 'comprovante')
       );
       tx.photoDriveId = uploaded.id;
       tx.photo = '';
-      tx.ratio = compressed.ratio || 1;
+      tx.ratio = prepared.ratio || 1;
     }
   }
 
@@ -3257,8 +3483,6 @@ document.getElementById('editTxForm').onsubmit = async e => {
   if (oldMonth !== newMonth) {
     db.lastActiveMonth = newMonth;
     syncMonthUI(newMonth);
-    const pm = document.getElementById('printMonth');
-    if (pm) pm.value = newMonth;
   }
 
   closeEditTxModal();
@@ -3302,6 +3526,10 @@ function renderPlannedGoalsSummaryOnContas() {
 
 window.removeTx = async function(id) {
   const t = db.transactions.find(x => String(x.id) === String(id));
+  if (t?.type === 'recolhido' && t.date) {
+    await window.removeRecolhidoGroup(t.date);
+    return;
+  }
   if (t?.type === 'depositado') (t.linked || []).forEach(i => { let x = db.transactions.find(y => y.id === i); if (x) delete x.depositId; });
   if (t?.photoDriveId) { try { await deleteDriveFile(t.photoDriveId); } catch (err) { console.warn('Não foi possível excluir anexo do Drive:', err); } }
   for (const ph of t?.photos || []) if (ph.driveFileId) { try { await deleteDriveFile(ph.driveFileId); } catch (err) { console.warn('Não foi possível excluir anexo do Drive:', err); } }
@@ -3572,13 +3800,8 @@ async function handleDocSubmit(e, targetListKey) {
   }
   const createdAt = todayISO();
   for (const f of files) {
-    let fileToUpload = f;
-    let uploadName = f.name;
-    if ((f.type || '').startsWith('image/')) {
-      const comp = await compressImageFile(f);
-      fileToUpload = dataUrlToBlob(comp.src, comp.src.match(/^data:([^;]+)/)?.[1] || f.type || 'image/jpeg');
-    }
-    const uploaded = await uploadDriveFile(fileToUpload, movementDriveFileName(createdAt, title, uploadName));
+    const prepared = await prepareAttachmentForUpload(f);
+    const uploaded = await uploadDriveFile(prepared.blob, movementDriveFileName(createdAt, title, f.name));
     const docMonth = targetListKey === 'currentDocs'
       ? (document.getElementById('monthView')?.value || db.lastActiveMonth || createdAt.slice(0, 7))
       : undefined;
@@ -3587,7 +3810,7 @@ async function handleDocSubmit(e, targetListKey) {
       title,
       info,
       fileName: f.name,
-      mimeType: (f.type || fileToUpload.type || 'application/octet-stream'),
+      mimeType: (f.type || prepared.blob.type || 'application/octet-stream'),
       date: createdAt,
       ...(docMonth ? { month: docMonth } : {}),
       driveFileId: uploaded.id
@@ -3806,7 +4029,7 @@ function renderSentToBetelPage(monthKey, monthName, sentTx) {
     ? `<img src="${assetSrc(sentTx)}" alt="Recibo Enviado para Betel">
        <div style="font-size:8.5pt;line-height:1.2;margin-top:1.5mm;color:#475569;text-align:center;flex-shrink:0">Confirmado em ${dateBR(sentTx.date)}${sentTx.note ? ' · ' + escapeHtml(sentTx.note) : ''}</div>`
     : `<div class="betel-receipt-placeholder">
-         Recibo ainda não anexado.<br>Use <b>+ Transação → Enviar para Betel</b> para confirmar o valor e anexar a foto do recibo.
+         Recibo ainda não anexado.<br>Use <b>+ Transação → Enviar para Betel</b> para confirmar o valor e anexar o recibo.
        </div>`;
 
   return `
@@ -3844,7 +4067,8 @@ function renderSentToBetelPage(monthKey, monthName, sentTx) {
 }
 
 function renderPrint() {
-  const m = document.getElementById('printMonth').value || db.lastActiveMonth || monthNow();
+  const m = document.getElementById('printMonth').value || document.getElementById('monthView').value || db.lastActiveMonth || monthNow();
+  syncPrintMonthUI(m);
   const tx = db.transactions.filter(x => x.date && x.date.startsWith(m));
   const deposits = tx.filter(x => x.type === 'depositado').sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)));
   const depNumMap = getDepositNumberMap(tx);
@@ -3996,7 +4220,7 @@ if (connectDriveBtn) connectDriveBtn.onclick = async () => {
     await hydrateDriveAssets();
     refreshUI();
     connectDriveBtn.textContent = 'Google Drive conectado';
-    setSyncStatus('ok', migrated ? `${migrated} anexo(s) migrado(s) para o Drive` : 'Anexos no seu Google Drive');
+    setSyncStatus('ok', migrated ? `Google: ${migrated} anexo(s) migrado(s)` : 'Google: Drive conectado');
   } catch (err) {
     console.error(err);
     alert(err.message || 'Não foi possível conectar ao Google Drive.');
