@@ -1413,6 +1413,15 @@ function assetSrc(item) {
   return id ? (driveAssetCache.get(id) || '') : '';
 }
 
+// Verifica se existem anexos já armazenados no Google Drive para esta conta.
+function driveRefsExist() {
+  const docs = [...(db.permanentDocs || []), ...(db.currentDocs || [])];
+  const transactions = db.transactions || [];
+  return docs.some(item => !!item?.driveFileId) || transactions.some(item =>
+    !!item?.photoDriveId || (item?.photos || []).some(photo => !!photo?.driveFileId)
+  );
+}
+
 async function hydrateDriveAssets() {
   if (!driveAccessToken || !driveRefsExist()) return;
   const ids = new Set();
