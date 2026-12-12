@@ -651,20 +651,19 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
 }
 
 .betel-top-split{
-  display:flex;
-  gap:5mm;
-  align-items:flex-start;
-  justify-content:space-between;
+  display:grid;
+  grid-template-columns:minmax(0, 2.05fr) minmax(0, 1fr);
+  column-gap:5mm;
+  align-items:start;
   width:100%;
-  height:auto;
+  height:260mm;
   max-height:260mm;
   margin-bottom:4mm;
   flex-shrink:0;
 }
 .betel-receipt-box{
-  width:68%;
-  flex:0 0 68%;
-  max-width:68%;
+  width:100%;
+  min-width:0;
   height:258mm;
   max-height:258mm;
   border:1px solid #cbd5e1;
@@ -701,9 +700,9 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
   border-radius:6px;
 }
 .betel-summary-box{
-  width:calc(32% - 5mm);
-  flex:0 0 calc(32% - 5mm);
-  max-width:calc(32% - 5mm);
+  width:100%;
+  min-width:0;
+  max-width:100%;
   border:1.5px solid #eab308;
   background:#fefce8;
   border-radius:8px;
@@ -933,11 +932,14 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
   .tx-drawer{width:92vw}
   .month-center-btn{min-width:155px;padding:8px 12px;font-size:14.5px}
   .a4-page{width:100%;height:auto;min-height:900px;padding:18px}
-  .betel-top-split{flex-direction:column;height:auto;max-height:none}
-  .betel-receipt-box,.betel-summary-box{width:100%;flex:none;max-width:100%}
+  .betel-top-split{display:grid;grid-template-columns:minmax(0,1fr);row-gap:5mm;height:auto;max-height:none}
+  .betel-receipt-box,.betel-summary-box{width:100%;max-width:100%}
   .betel-receipt-box{height:110mm;max-height:110mm}
 }
 @media print{
+  .betel-top-split{display:grid!important;grid-template-columns:minmax(0,2.05fr) minmax(0,1fr)!important;column-gap:5mm!important;row-gap:0!important;align-items:start!important;width:100%!important;height:260mm!important;max-height:260mm!important}
+  .betel-receipt-box{width:100%!important;min-width:0!important;height:258mm!important;max-height:258mm!important}
+  .betel-summary-box{width:100%!important;min-width:0!important;max-width:100%!important}
   body{background:white}
   .auth-screen,.sync-badge,.fab-tx,.menu-wrapper,.tx-drawer,.drawer-backdrop,main{display:none!important}
   .print-area{display:block!important}
