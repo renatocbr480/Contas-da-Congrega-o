@@ -788,8 +788,6 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
   display:block;
   flex-shrink:0;
 }
-/* Em folhas com até quatro comprovantes, a imagem usa apenas a altura necessária,
-   deixando a legenda logo abaixo em vez de reservar um espaço vazio enorme. */
 .receipts-container.single-row .receipt-item img{
   width:auto;
   height:auto;
@@ -1455,7 +1453,6 @@ function assetSrc(item) {
   return id ? (driveAssetCache.get(id) || '') : '';
 }
 
-// Verifica se existem anexos já armazenados no Google Drive para esta conta.
 function driveRefsExist() {
   const docs = [...(db.permanentDocs || []), ...(db.currentDocs || [])];
   const transactions = db.transactions || [];
@@ -1543,7 +1540,7 @@ function setSyncStatus(state, text) {
   label.textContent = text;
 }
 
-function compressImageFile(file, maxSide = 960, quality = 0.58) {
+function compressImageFile(file, maxSide = Infinity, quality = 1.0) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = reject;
@@ -1551,24 +1548,22 @@ function compressImageFile(file, maxSide = 960, quality = 0.58) {
       const img = new Image();
       img.onerror = () => reject(new Error('Não foi possível processar esta imagem. Tente outro arquivo ou formato.'));
       img.onload = () => {
-        let w = img.naturalWidth || 1;
-        let h = img.naturalHeight || 1;
+        const w = img.naturalWidth || 1;
+        const h = img.naturalHeight || 1;
         const origRatio = h / w;
-        if (w > maxSide || h > maxSide) {
-          if (w >= h) {
-            h = Math.round(h * (maxSide / w));
-            w = maxSide;
-          } else {
-            w = Math.round(w * (maxSide / h));
-            h = maxSide;
-          }
-        }
         const canvas = document.createElement('canvas');
         canvas.width = w;
         canvas.height = h;
         const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
         ctx.drawImage(img, 0, 0, w, h);
-        resolve({ src: canvas.toDataURL('image/jpeg', quality), width: w, height: h, ratio: origRatio });
+        const outputMime = /^image\/(jpeg|png|webp)$/i.test(file.type || '') ? file.type : 'image/jpeg';
+        resolve({
+          src: canvas.toDataURL(outputMime, quality),
+          width: w,
+          height: h,
+          ratio: origRatio
+        });
       };
       img.src = reader.result;
     };
@@ -3080,11 +3075,12 @@ async function handleDocSubmit(e, targetListKey) {
   const createdAt = todayISO();
   for (const f of files) {
     let fileToUpload = f;
+    let uploadName = f.name;
     if ((f.type || '').startsWith('image/')) {
       const comp = await compressImageFile(f);
-      fileToUpload = dataUrlToBlob(comp.src, 'image/jpeg');
+      fileToUpload = dataUrlToBlob(comp.src, comp.src.match(/^data:([^;]+)/)?.[1] || f.type || 'image/jpeg');
     }
-    const uploaded = await uploadDriveFile(fileToUpload, movementDriveFileName(createdAt, title, f.name));
+    const uploaded = await uploadDriveFile(fileToUpload, movementDriveFileName(createdAt, title, uploadName));
     const docMonth = targetListKey === 'currentDocs'
       ? (document.getElementById('monthView')?.value || db.lastActiveMonth || createdAt.slice(0, 7))
       : undefined;
