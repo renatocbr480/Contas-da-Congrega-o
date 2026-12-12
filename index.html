@@ -1368,10 +1368,27 @@ async function getDriveFolderId() {
   return driveFolderId;
 }
 
+function safeDriveNamePart(value) {
+  return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
+    .replace(/\s+/g, ' ').trim().replace(/[. ]+$/g, '').slice(0, 90) || 'Anexo';
+}
+function safeDriveNamePartWithExtension(value) {
+  return String(value || 'Anexo').replace(/[\\/:*?\"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180) || 'Anexo';
+}
+function movementDriveFileName(date, description, originalName = 'anexo') {
+  const original = String(originalName || 'anexo');
+  const dot = original.lastIndexOf('.');
+  const ext = dot > 0 && dot < original.length - 1 ? original.slice(dot).replace(/[^.a-zA-Z0-9]/g, '').slice(0, 12) : '';
+  const base = dot > 0 ? original.slice(0, dot) : original;
+  const datePart = /^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) ? date : localISODate();
+  return `${datePart} - ${safeDriveNamePart(description)} - ${safeDriveNamePart(base)}${ext}`;
+}
+
 async function uploadDriveFile(file, fileName) {
   let folderId;
   try { folderId = await getDriveFolderId(); } catch (err) { alert(err.message || 'Não foi possível acessar o Google Drive.'); throw err; }
-  const metadata = { name: fileName || file.name || 'Anexo', parents: [folderId] };
+  const metadata = { name: safeDriveNamePartWithExtension(fileName || file.name || 'Anexo'), parents: [folderId] };
   const boundary = '-------contasCongregacaoUploadBoundary';
   const body = new Blob([
     `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n`,
@@ -1386,6 +1403,15 @@ async function uploadDriveFile(file, fileName) {
   });
   if (!response.ok) { const err = new Error(`Falha ao enviar anexo para o Drive (${response.status}). Verifique a autorização e o espaço disponível.`); alert(err.message); throw err; }
   return response.json();
+}
+
+async function renameDriveFile(fileId, newName) {
+  if (!fileId || !newName) return;
+  await driveApi(`files/${encodeURIComponent(fileId)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: safeDriveFileNameWithExtension(newName) })
+  });
 }
 
 async function downloadDriveFile(fileId) {
@@ -1424,17 +1450,21 @@ function driveRefsExist() {
 
 async function hydrateDriveAssets() {
   if (!driveAccessToken || !driveRefsExist()) return;
-  const ids = new Set();
-  [...(db.permanentDocs || []), ...(db.currentDocs || [])].forEach(x => { if (x.driveFileId) ids.add(x.driveFileId); });
-  (db.transactions || []).forEach(x => {
-    if (x.photoDriveId) ids.add(x.photoDriveId);
-    (x.photos || []).forEach(ph => { if (ph.driveFileId) ids.add(ph.driveFileId); });
+  const namesById = new Map();
+  [...(db.permanentDocs || []), ...(db.currentDocs || [])].forEach(x => {
+    if (x.driveFileId) namesById.set(x.driveFileId, movementDriveFileName(x.date, x.title || 'Documento', x.fileName || 'anexo'));
   });
-  for (const id of ids) {
-    if (!driveAssetCache.has(id)) {
-      try { driveAssetCache.set(id, await downloadDriveFile(id)); }
-      catch (err) { console.warn('Não foi possível carregar anexo do Drive:', id, err); }
-    }
+  (db.transactions || []).forEach(x => {
+    if (x.photoDriveId) namesById.set(x.photoDriveId, movementDriveFileName(x.date, x.description || x.type || 'Movimentação', 'comprovante.jpg'));
+    (x.photos || []).forEach(ph => {
+      if (ph.driveFileId) namesById.set(ph.driveFileId, movementDriveFileName(x.date, x.description || x.type || 'Movimentação', ph.name || 'comprovante.jpg'));
+    });
+  });
+  for (const [id, desiredName] of namesById) {
+    try {
+      await renameDriveFile(id, desiredName);
+      if (!driveAssetCache.has(id)) driveAssetCache.set(id, await downloadDriveFile(id));
+    } catch (err) { console.warn('Não foi possível atualizar/carregar anexo do Drive:', id, err); }
   }
 }
 
@@ -1452,19 +1482,19 @@ async function migrateLegacyAttachmentsToDrive() {
   };
   for (const d of [...(db.permanentDocs || []), ...(db.currentDocs || [])]) {
     if (d.dataUrl) {
-      await migrateItem(d, 'dataUrl', d.fileName);
+      await migrateItem(d, 'dataUrl', movementDriveFileName(d.date, d.title || 'Documento', d.fileName));
       if (d.month || d.date) affectedMonths.add(getMonthKeyFromDoc(d));
     }
   }
   for (const tx of db.transactions || []) {
     if (tx.photo) {
-      await migrateItem(tx, 'photo', 'comprovante-' + (tx.date || 'transacao') + '.jpg');
+      await migrateItem(tx, 'photo', movementDriveFileName(tx.date, tx.description || tx.type || 'Movimentação', 'comprovante.jpg'));
       if (tx.date) affectedMonths.add(tx.date.slice(0, 7));
     }
     for (const ph of tx.photos || []) {
       if (ph.src) {
         const mime = String(ph.src).match(/^data:([^;,]+)/)?.[1] || 'image/jpeg';
-        const uploaded = await uploadDriveFile(dataUrlToBlob(ph.src, mime), ph.name || 'comprovante.jpg');
+        const uploaded = await uploadDriveFile(dataUrlToBlob(ph.src, mime), movementDriveFileName(tx.date, tx.description || tx.type || 'Movimentação', ph.name || 'comprovante.jpg'));
         ph.driveFileId = uploaded.id;
         delete ph.src;
         migrated++;
@@ -2342,7 +2372,8 @@ document.getElementById('transactionForm').onsubmit = async e => {
     const file = fd.get('photo');
     if (file && file.size) {
       const compressed = await compressImageFile(file);
-      const uploaded = await uploadDriveFile(dataUrlToBlob(compressed.src), file.name || 'comprovante.jpg');
+      const modeLabel = fd.get('betelMode') === 'retirar' ? 'Retirada de fundos mantidos em Betel' : 'Donativo mantido em Betel';
+      const uploaded = await uploadDriveFile(dataUrlToBlob(compressed.src), movementDriveFileName(txDate, modeLabel, file.name || 'comprovante.jpg'));
       photo = '';
       photoDriveId = uploaded.id;
     }
@@ -2434,7 +2465,7 @@ document.getElementById('transactionForm').onsubmit = async e => {
     let photoDriveId = '';
     if (file && file.size) {
       const compressed = await compressImageFile(file);
-      const uploaded = await uploadDriveFile(dataUrlToBlob(compressed.src), file.name || 'comprovante-betel.jpg');
+      const uploaded = await uploadDriveFile(dataUrlToBlob(compressed.src), movementDriveFileName(txDate, 'Enviado para Betel', file.name || 'comprovante-betel.jpg'));
       photoDriveId = uploaded.id;
       photo = '';
       ratio = compressed.ratio || 1;
@@ -2467,34 +2498,6 @@ document.getElementById('transactionForm').onsubmit = async e => {
     return;
   }
 
-  let photo = '';
-  let photoDriveId = '';
-  let photos = [];
-  if (currentType === 'pagamento' || currentType === 'entrada') {
-    const fileInput = form.querySelector('input[name="photos"]');
-    const files = fileInput?.files ? Array.from(fileInput.files).filter(f => f && f.size) : [];
-    for (const f of files) {
-      const compressed = await compressImageFile(f);
-      const uploaded = await uploadDriveFile(dataUrlToBlob(compressed.src), f.name || 'comprovante.jpg');
-      photos.push({
-        driveFileId: uploaded.id,
-        name: f.name,
-        width: compressed.width,
-        height: compressed.height,
-        ratio: compressed.ratio
-      });
-    }
-    if (photos.length) photo = '';
-  } else {
-    const file = fd.get('photo');
-    if (file && file.size) {
-      const compressed = await compressImageFile(file);
-      const uploaded = await uploadDriveFile(dataUrlToBlob(compressed.src), file.name || 'comprovante.jpg');
-      photoDriveId = uploaded.id;
-      photo = '';
-    }
-  }
-
   const isProjectExpense = currentType === 'pagamento' ? Boolean(fd.get('isProjectExpense')) : false;
   const isBankInterest = currentType === 'entrada' ? Boolean(fd.get('isBankInterest')) : false;
   let description = (fd.get('description') || '').trim();
@@ -2510,6 +2513,34 @@ document.getElementById('transactionForm').onsubmit = async e => {
       description = customTitle;
     }
   }
+  let photo = '';
+  let photoDriveId = '';
+  let photos = [];
+  if (currentType === 'pagamento' || currentType === 'entrada') {
+    const fileInput = form.querySelector('input[name="photos"]');
+    const files = fileInput?.files ? Array.from(fileInput.files).filter(f => f && f.size) : [];
+    for (const f of files) {
+      const compressed = await compressImageFile(f);
+      const uploaded = await uploadDriveFile(dataUrlToBlob(compressed.src), movementDriveFileName(txDate, description || currentType, f.name || 'comprovante.jpg'));
+      photos.push({
+        driveFileId: uploaded.id,
+        name: f.name,
+        width: compressed.width,
+        height: compressed.height,
+        ratio: compressed.ratio
+      });
+    }
+    if (photos.length) photo = '';
+  } else {
+    const file = fd.get('photo');
+    if (file && file.size) {
+      const compressed = await compressImageFile(file);
+      const uploaded = await uploadDriveFile(dataUrlToBlob(compressed.src), movementDriveFileName(txDate, description || currentType, file.name || 'comprovante.jpg'));
+      photoDriveId = uploaded.id;
+      photo = '';
+    }
+  }
+
   const fund = (currentType === 'eletronico' || currentType === 'entrada') ? 'Congregação' : (fd.get('fund') || '');
   const t = {
     id: Date.now() + Math.random(),
@@ -3037,7 +3068,7 @@ async function handleDocSubmit(e, targetListKey) {
       const comp = await compressImageFile(f);
       fileToUpload = dataUrlToBlob(comp.src, 'image/jpeg');
     }
-    const uploaded = await uploadDriveFile(fileToUpload, f.name);
+    const uploaded = await uploadDriveFile(fileToUpload, movementDriveFileName(createdAt, title, f.name));
     const docMonth = targetListKey === 'currentDocs'
       ? (document.getElementById('monthView')?.value || db.lastActiveMonth || createdAt.slice(0, 7))
       : undefined;
