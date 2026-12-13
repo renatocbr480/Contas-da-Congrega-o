@@ -445,6 +445,11 @@ button.betel-btn{background:#eab308;color:#1e293b}
   margin-bottom:8px;
   border-bottom:1px solid var(--line);
 }
+.pendencias-divider{
+  border:0;
+  border-top:1px dashed #cbd5e1;
+  margin:8px 0;
+}
 .pendencias-section-title{
   font-size:12.5px;
   font-weight:750;
@@ -6260,6 +6265,49 @@ window.toggleImpressoSubgroup = async function(subKey) {
   await saveUiPreferencesOnly();
 };
 
+function getUnprintedItemsFromImpressos(monthStr) {
+  const printedMap = (db.monthlyPrintedItems && db.monthlyPrintedItems[monthStr]) || {};
+  const isDone = (itemKey) => Object.prototype.hasOwnProperty.call(printedMap, itemKey) && Boolean(printedMap[itemKey]);
+
+  const unprinted = [];
+  const betelPrintItems = [
+    { key: 'betel_s26', label: 'Folha de contas (S-26)' },
+    { key: 'betel_s30', label: 'Relatório mensal de contas da congregação (S-30)' },
+    { key: 'betel_to62', label: 'Registro de transferência de fundos (TO-62)' }
+  ];
+  betelPrintItems.forEach(it => {
+    if (!isDone(it.key)) unprinted.push(it.label);
+  });
+
+  const contasPrintItems = [
+    { key: 'contas_extrato', label: 'Extrato bancário' },
+    { key: 'contas_solicitado', label: 'Solicitado para Betel' },
+    { key: 'contas_extrato_betel', label: 'Extrato enviado por Betel' },
+    { key: 'contas_agradecimento', label: 'Carta de Agradecimento' }
+  ];
+  contasPrintItems.forEach(it => {
+    if (!isDone(it.key)) unprinted.push(it.label);
+  });
+
+  getMovementAttachmentsForPrep(monthStr, 'recolhidos').forEach(entry => {
+    if (!isDone(`mov_recolhido_${entry.date}`)) unprinted.push(entry.title);
+  });
+  getMovementAttachmentsForPrep(monthStr, 'depositos').forEach(entry => {
+    if (!isDone(`mov_deposito_${entry.id}`)) unprinted.push(entry.title);
+  });
+  getMovementAttachmentsForPrep(monthStr, 'eletronicos').forEach(entry => {
+    if (!isDone(`mov_eletronico_${entry.id}`)) unprinted.push(entry.title);
+  });
+  getMovementAttachmentsForPrep(monthStr, 'pagamentos').forEach(entry => {
+    if (!isDone(`mov_pagamento_${entry.id}`)) unprinted.push(entry.title);
+  });
+  getMovementAttachmentsForPrep(monthStr, 'betel').forEach(entry => {
+    if (!isDone(`mov_betel_${entry.id}`)) unprinted.push(entry.title);
+  });
+
+  return unprinted;
+}
+
 function getPrepMonthStatus(monthStr) {
   const monthTxs = db.transactions.filter(x => x.date && x.date.startsWith(monthStr));
   const prepDocs = (db.monthlyPrepDocs || []).filter(d => d.month === monthStr);
@@ -6269,18 +6317,22 @@ function getPrepMonthStatus(monthStr) {
   const hasSentBetel = monthTxs.some(x => x.type === 'enviar_betel');
   const needsBetelSend = hasObra || getActiveResolutionsTotal() > 0;
 
-  const missingItems = [];
+  const missingPrintItems = getUnprintedItemsFromImpressos(monthStr);
+  const missingAttachItems = [];
+
   if (pendingRecolhidos.length > 0) {
-    missingItems.push(`${pendingRecolhidos.length} donativo(s) recolhido(s) ainda não depositado(s)`);
+    missingAttachItems.push(`${pendingRecolhidos.length} donativo(s) recolhido(s) ainda não depositado(s)`);
   }
   if (needsBetelSend && !hasSentBetel) {
-    missingItems.push('Confirmação / recibo de envio para Betel');
+    missingAttachItems.push('Confirmação / recibo de envio para Betel');
   }
   PREP_CATEGORIES.forEach(cat => {
     if (cat.optional) return;
     const found = prepDocs.some(d => d.category === cat.key);
-    if (!found) missingItems.push(`Anexar: ${cat.label}`);
+    if (!found) missingAttachItems.push(`Anexar: ${cat.label}`);
   });
+
+  const missingItems = [...missingPrintItems, ...missingAttachItems];
 
   return {
     monthStr,
@@ -6289,6 +6341,8 @@ function getPrepMonthStatus(monthStr) {
     pendingRecolhidos,
     hasSentBetel,
     needsBetelSend,
+    missingPrintItems,
+    missingAttachItems,
     missingItems,
     isComplete: missingItems.length === 0
   };
@@ -6354,7 +6408,7 @@ window.goToMonthPrepFromPendencias = async function(monthStr) {
 function renderPendenciasModal() {
   const body = document.getElementById('pendenciasModalBody');
   if (!body) return;
-  const allMonths = getAllTrackedMonths().reverse();
+  const allMonths = getAllTrackedMonths().slice().sort((a, b) => a.localeCompare(b));
 
   const cardsHtml = allMonths.map(m => {
     const st = getPrepMonthStatus(m);
@@ -6362,9 +6416,19 @@ function renderPendenciasModal() {
       ? '<span class="pill green">Tudo concluído</span>'
       : `<span class="pill red">${st.missingItems.length} pendência(s)</span>`;
 
-    const listHtml = st.isComplete
-      ? '<p class="muted" style="margin:6px 0 0;font-size:13px">Nenhuma pendência neste mês.</p>'
-      : `<ul class="pendencias-list">${st.missingItems.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`;
+    let listHtml = '<p class="muted" style="margin:6px 0 0;font-size:13px">Nenhuma pendência neste mês.</p>';
+    if (!st.isComplete) {
+      const printList = st.missingPrintItems.length
+        ? `<div class="pendencias-section-title">Falta imprimir</div><ul class="pendencias-list">${st.missingPrintItems.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`
+        : '';
+      const divider = (st.missingPrintItems.length && st.missingAttachItems.length)
+        ? '<hr class="pendencias-divider">'
+        : '';
+      const attachList = st.missingAttachItems.length
+        ? `<div class="pendencias-section-title">Falta anexar</div><ul class="pendencias-list">${st.missingAttachItems.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`
+        : '';
+      listHtml = `${printList}${divider}${attachList}`;
+    }
 
     return `
       <div class="pendencias-month-card">
