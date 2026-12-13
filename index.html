@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Contas da Congregação</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <style>
 :root{
@@ -1308,6 +1309,33 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
 .prep-block-card.is-collapsed .prep-sublist{
   display:none;
 }
+.print-group-toggle-btn{
+  padding:4px 8px;
+  font-size:11.5px;
+  border-radius:6px;
+  background:rgba(255,255,255,0.18);
+  color:#ffffff;
+  font-weight:800;
+  line-height:1.2;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  transition:transform .2s ease, background .15s ease;
+}
+.print-group-toggle-btn:hover{
+  background:rgba(255,255,255,0.3);
+  filter:none;
+}
+.prep-block-head.betel-block-head .print-group-toggle-btn{
+  background:rgba(113,63,18,0.14);
+  color:#713f12;
+}
+.prep-block-head.betel-block-head .print-group-toggle-btn:hover{
+  background:rgba(113,63,18,0.24);
+}
+.prep-block-card.is-collapsed .print-group-toggle-btn{
+  transform:rotate(-90deg);
+}
 .impresso-subgroup{
   border:1px solid var(--line);
   border-radius:11px;
@@ -2069,7 +2097,18 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
 
         <div id="printSelectionBlocks" class="prep-blocks-grid" style="margin-top:16px"></div>
       </div>
-      <div id="printPreview"></div>
+      <div class="panel panel-collapsible is-open" id="printPreviewPanel">
+        <div class="panel-collapsible-head" onclick="togglePrintPreviewPanel()">
+          <h2>🖨️ Pré-visualização das impressões</h2>
+          <div class="summary-header-right">
+            <span class="pill blue" id="printPreviewPagesPill">0 folhas</span>
+            <span class="block-chevron">▼</span>
+          </div>
+        </div>
+        <div class="panel-collapsible-body">
+          <div id="printPreview"></div>
+        </div>
+      </div>
     </section>
 
     <!-- ABA CONFIGURAÇÕES (COMPACTA E EXPANSÍVEL) -->
@@ -2399,7 +2438,9 @@ function createEmptyDb() {
       prepContasExpanded: true,
       prepMovExpanded: true,
       prepImpressoExpanded: true,
-      impressoSubgroupsExpanded: {}
+      impressoSubgroupsExpanded: {},
+      printGroupsExpanded: {},
+      printPreviewExpanded: true
     }
   };
 }
@@ -2421,7 +2462,10 @@ function getDefaultUiPreferences() {
     prepBetelExpanded: true,
     prepContasExpanded: true,
     prepMovExpanded: true,
-    prepImpressoExpanded: true
+    prepImpressoExpanded: true,
+    impressoSubgroupsExpanded: {},
+    printGroupsExpanded: {},
+    printPreviewExpanded: true
   };
 }
 
@@ -2516,10 +2560,166 @@ let currentUser = null;
 let driveAccessToken = '';
 let driveTokenExpiresAt = 0;
 let driveFolderId = '';
+let driveAuthPromise = null;
+let driveHydratePromise = null;
+let driveTokenClient = null;
+let driveAutoRefreshTimer = null;
 const driveMonthFolderCache = new Map();
 const driveAssetCache = new Map();
 const pdfRenderedPagesCache = new Map();
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+// Opcional: cole seu OAuth Client ID Web do Google Cloud abaixo para renovação silenciosa 100% invisível mesmo após 1 hora:
+const GOOGLE_OAUTH_CLIENT_ID = '';
+
+/* Cache persistente em IndexedDB para anexos já baixados do Drive (abertura instantânea, offline e sem re-downloads) */
+const idbAssetCache = (() => {
+  let dbPromise = null;
+  function openDB() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve) => {
+      if (!window.indexedDB) { resolve(null); return; }
+      const req = indexedDB.open('contasCongregacao_driveCache_v1', 1);
+      req.onupgradeneeded = () => {
+        const d = req.result;
+        if (!d.objectStoreNames.contains('assets')) d.createObjectStore('assets');
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    });
+    return dbPromise;
+  }
+  return {
+    async get(id) {
+      if (!id) return null;
+      const d = await openDB();
+      if (!d) return null;
+      return new Promise((resolve) => {
+        try {
+          const tx = d.transaction('assets', 'readonly');
+          const req = tx.objectStore('assets').get(id);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        } catch (_) { resolve(null); }
+      });
+    },
+    async set(id, dataUrl) {
+      if (!id || !dataUrl) return;
+      const d = await openDB();
+      if (!d) return;
+      return new Promise((resolve) => {
+        try {
+          const tx = d.transaction('assets', 'readwrite');
+          tx.objectStore('assets').put(dataUrl, id);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch (_) { resolve(); }
+      });
+    },
+    async del(id) {
+      if (!id) return;
+      const d = await openDB();
+      if (!d) return;
+      return new Promise((resolve) => {
+        try {
+          const tx = d.transaction('assets', 'readwrite');
+          tx.objectStore('assets').delete(id);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch (_) { resolve(); }
+      });
+    }
+  };
+})();
+
+function saveDriveTokenSession(uid, token, expiresInSec = 3500) {
+  if (!uid || !token) return;
+  driveAccessToken = token;
+  driveTokenExpiresAt = Date.now() + Math.max(300, Number(expiresInSec || 3500)) * 1000;
+  try {
+    sessionStorage.setItem(`cc_drive_token_${uid}`, JSON.stringify({
+      token: driveAccessToken,
+      expiresAt: driveTokenExpiresAt
+    }));
+  } catch (_) {}
+  scheduleSilentTokenRefresh();
+}
+
+function restoreDriveTokenSession(uid) {
+  if (!uid) return false;
+  try {
+    const raw = sessionStorage.getItem(`cc_drive_token_${uid}`);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw);
+    if (parsed?.token && parsed?.expiresAt && Date.now() < parsed.expiresAt - 60000) {
+      driveAccessToken = parsed.token;
+      driveTokenExpiresAt = parsed.expiresAt;
+      scheduleSilentTokenRefresh();
+      return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
+function clearDriveTokenSession(uid = null) {
+  driveAccessToken = '';
+  driveTokenExpiresAt = 0;
+  if (driveAutoRefreshTimer) {
+    clearTimeout(driveAutoRefreshTimer);
+    driveAutoRefreshTimer = null;
+  }
+  try {
+    if (uid) sessionStorage.removeItem(`cc_drive_token_${uid}`);
+  } catch (_) {}
+}
+
+function initSilentGisClient() {
+  if (driveTokenClient || !GOOGLE_OAUTH_CLIENT_ID || !window.google?.accounts?.oauth2) return;
+  try {
+    driveTokenClient = window.google.accounts.oauth2.initTokenClient({
+      client_id: GOOGLE_OAUTH_CLIENT_ID,
+      scope: DRIVE_SCOPE,
+      callback: () => {}
+    });
+  } catch (_) {}
+}
+
+function requestSilentGisToken(loginHint = '') {
+  return new Promise((resolve) => {
+    initSilentGisClient();
+    if (!driveTokenClient) { resolve(null); return; }
+    const timer = setTimeout(() => resolve(null), 6000);
+    driveTokenClient.callback = (resp) => {
+      clearTimeout(timer);
+      if (resp && resp.access_token && !resp.error) {
+        if (currentUser) saveDriveTokenSession(currentUser.uid, resp.access_token, resp.expires_in || 3500);
+        resolve(resp.access_token);
+      } else {
+        resolve(null);
+      }
+    };
+    try {
+      driveTokenClient.requestAccessToken({ prompt: 'none', login_hint: loginHint || currentUser?.email || '' });
+    } catch (_) {
+      clearTimeout(timer);
+      resolve(null);
+    }
+  });
+}
+
+function scheduleSilentTokenRefresh() {
+  if (driveAutoRefreshTimer) clearTimeout(driveAutoRefreshTimer);
+  if (!driveTokenExpiresAt || !GOOGLE_OAUTH_CLIENT_ID) return;
+  const delay = Math.max(15000, driveTokenExpiresAt - Date.now() - 180000);
+  driveAutoRefreshTimer = setTimeout(async () => {
+    if (!currentUser) return;
+    const renewed = await requestSilentGisToken(currentUser.email || '');
+    if (renewed) {
+      updateDriveRingStatus('green');
+    } else if (!isDriveTokenValid()) {
+      updateDriveRingStatus('yellow', 'Google Drive: sessão expirada — clique para reconectar');
+    }
+  }, delay);
+}
 
 function updateDriveRingStatus(state, titleText = '') {
   const btn = document.getElementById('driveStatusBtn');
@@ -2527,13 +2727,13 @@ function updateDriveRingStatus(state, titleText = '') {
   btn.classList.remove('status-green', 'status-yellow', 'status-red');
   if (state === 'green') {
     btn.classList.add('status-green');
-    btn.title = titleText || 'Google Drive: conectado e sincronizado (clique para sincronizar)';
+    btn.title = titleText || 'Google Drive: conectado e sincronizado automaticamente';
   } else if (state === 'yellow') {
     btn.classList.add('status-yellow');
-    btn.title = titleText || 'Google Drive: conectado, aguardando sincronização (clique para sincronizar)';
+    btn.title = titleText || 'Google Drive: sincronizando ou aguardando autorização (clique para reconectar)';
   } else {
     btn.classList.add('status-red');
-    btn.title = titleText || 'Google Drive: desconectado (clique para conectar e sincronizar)';
+    btn.title = titleText || 'Google Drive: desconectado (clique para conectar)';
   }
 }
 
@@ -2541,38 +2741,83 @@ function isDriveTokenValid() {
   return Boolean(driveAccessToken && Date.now() < driveTokenExpiresAt - 60000);
 }
 
-window.addEventListener('online', () => {
+window.addEventListener('online', async () => {
   if (currentUser) {
-    updateDriveRingStatus(isDriveTokenValid() ? 'green' : 'yellow');
+    if (isDriveTokenValid() || restoreDriveTokenSession(currentUser.uid)) {
+      updateDriveRingStatus('green');
+      syncDriveInBackground({ forceReorganize: false });
+    } else {
+      const silentToken = await requestSilentGisToken(currentUser.email || '');
+      if (silentToken) {
+        updateDriveRingStatus('green');
+        syncDriveInBackground({ forceReorganize: false });
+      } else {
+        updateDriveRingStatus('yellow', 'Google Drive: clique no ícone para renovar autorização');
+      }
+    }
   }
 });
 window.addEventListener('offline', () => {
   updateDriveRingStatus('red', 'Sem conexão com a internet');
 });
 
-async function ensureDriveAccess() {
+async function ensureDriveAccess({ interactive = true } = {}) {
   if (isDriveTokenValid()) return driveAccessToken;
+  if (currentUser && restoreDriveTokenSession(currentUser.uid)) {
+    updateDriveRingStatus('green');
+    return driveAccessToken;
+  }
   if (!auth || !currentUser || !provider) {
     updateDriveRingStatus('red');
     throw new Error('Entre novamente com sua conta Google para autorizar o Drive.');
   }
-  updateDriveRingStatus('yellow', 'Google Drive: solicitando autorização...');
-  try {
-    const result = await reauthenticateWithPopup(currentUser, provider);
-    const credential = GoogleAuthProvider.credentialFromResult(result);
-    if (!credential?.accessToken) {
+  if (driveAuthPromise) return driveAuthPromise;
+
+  driveAuthPromise = (async () => {
+    try {
+      const silentToken = await requestSilentGisToken(currentUser.email || '');
+      if (silentToken) {
+        updateDriveRingStatus('green');
+        return silentToken;
+      }
+      if (!interactive) {
+        updateDriveRingStatus('yellow', 'Google Drive: autorização pendente (clique para conectar)');
+        return '';
+      }
+      updateDriveRingStatus('yellow', 'Google Drive: solicitando autorização...');
+      provider.setCustomParameters({
+        login_hint: currentUser.email || '',
+        prompt: 'none'
+      });
+      let result;
+      try {
+        result = await reauthenticateWithPopup(currentUser, provider);
+      } catch (silentPopupErr) {
+        provider.setCustomParameters({ login_hint: currentUser.email || '' });
+        result = await reauthenticateWithPopup(currentUser, provider);
+      } finally {
+        provider.setCustomParameters({ login_hint: currentUser.email || '' });
+      }
+      const credential = GoogleAuthProvider.credentialFromResult(result);
+      if (!credential?.accessToken) {
+        updateDriveRingStatus('red');
+        throw new Error('O Google não retornou autorização para acessar o Drive.');
+      }
+      saveDriveTokenSession(currentUser.uid, credential.accessToken, 3500);
+      updateDriveRingStatus('green');
+      return driveAccessToken;
+    } catch (err) {
       updateDriveRingStatus('red');
-      throw new Error('O Google não retornou autorização para acessar o Drive.');
+      if (err.code === 'auth/popup-blocked') {
+        throw new Error('O navegador bloqueou a janela do Google. Permita pop-ups para este site e tente novamente.');
+      }
+      throw err;
+    } finally {
+      driveAuthPromise = null;
     }
-    driveAccessToken = credential.accessToken;
-    driveTokenExpiresAt = Date.now() + 3500 * 1000;
-    updateDriveRingStatus('green');
-    return driveAccessToken;
-  } catch (err) {
-    updateDriveRingStatus('red');
-    if (err.code === 'auth/popup-blocked') throw new Error('O navegador bloqueou a janela do Google. Permita pop-ups para este site e tente novamente.');
-    throw err;
-  }
+  })();
+
+  return driveAuthPromise;
 }
 
 async function driveApi(path, options = {}) {
@@ -2703,8 +2948,21 @@ async function uploadDriveFile(file, fileName, monthKey = null) {
     alert(err.message);
     throw err;
   }
+  const uploadedJson = await response.json();
+  if (uploadedJson?.id && file instanceof Blob) {
+    try {
+      const reader = new FileReader();
+      reader.onload = async () => {
+        if (reader.result) {
+          driveAssetCache.set(uploadedJson.id, reader.result);
+          await idbAssetCache.set(uploadedJson.id, reader.result);
+        }
+      };
+      reader.readAsDataURL(file);
+    } catch (_) {}
+  }
   updateDriveRingStatus('green');
-  return response.json();
+  return uploadedJson;
 }
 
 async function renameDriveFile(fileId, newName) {
@@ -2728,14 +2986,24 @@ async function moveDriveFileToFolder(fileId, targetFolderId) {
 }
 
 async function downloadDriveFile(fileId) {
+  if (!fileId) return '';
+  if (driveAssetCache.has(fileId)) return driveAssetCache.get(fileId);
+  const cachedLocal = await idbAssetCache.get(fileId);
+  if (cachedLocal) {
+    driveAssetCache.set(fileId, cachedLocal);
+    return cachedLocal;
+  }
   const response = await driveApi(`files/${encodeURIComponent(fileId)}?alt=media`);
   const blob = await response.blob();
-  return new Promise((resolve, reject) => {
+  const dataUrl = await new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result);
     reader.onerror = reject;
     reader.readAsDataURL(blob);
   });
+  driveAssetCache.set(fileId, dataUrl);
+  await idbAssetCache.set(fileId, dataUrl);
+  return dataUrl;
 }
 
 async function deleteDriveFile(fileId) {
@@ -2743,6 +3011,7 @@ async function deleteDriveFile(fileId) {
   await driveApi(`files/${encodeURIComponent(fileId)}`, { method: 'DELETE' });
   driveAssetCache.delete(fileId);
   pdfRenderedPagesCache.delete(fileId);
+  await idbAssetCache.del(fileId);
 }
 
 function assetSrc(item) {
@@ -2806,7 +3075,15 @@ async function resolveAttachmentVisualPages(item) {
   let src = assetSrc(item);
   const driveId = item.driveFileId || item.photoDriveId || '';
   if (!src && driveId) {
-    if (isDriveTokenValid()) {
+    const localCached = await idbAssetCache.get(driveId);
+    if (localCached) {
+      src = localCached;
+      driveAssetCache.set(driveId, src);
+    }
+  }
+  if (!src && driveId) {
+    const token = await ensureDriveAccess({ interactive: false }).catch(() => '');
+    if (token || isDriveTokenValid()) {
       try {
         src = await downloadDriveFile(driveId);
         driveAssetCache.set(driveId, src);
@@ -2854,74 +3131,128 @@ function driveRefsExist() {
   );
 }
 
-async function hydrateDriveAssets() {
-  if (!driveAccessToken || !driveRefsExist()) return;
-  updateDriveRingStatus('yellow', 'Google Drive: organizando e carregando anexos...');
-  const tasks = [];
+async function hydrateDriveAssets({ forceReorganize = false } = {}) {
+  if (!isDriveTokenValid()) return;
+  if (!driveRefsExist()) {
+    updateDriveRingStatus('green');
+    return;
+  }
+  if (driveHydratePromise) return driveHydratePromise;
 
-  (db.permanentDocs || []).forEach(x => {
-    if (x.driveFileId) {
-      tasks.push({
-        id: x.driveFileId,
-        desiredName: movementDriveFileName(x.date, x.title || 'Documento', x.fileName || 'anexo'),
-        monthKey: null
-      });
-    }
-  });
-  (db.currentDocs || []).forEach(x => {
-    if (x.driveFileId) {
-      tasks.push({
-        id: x.driveFileId,
-        desiredName: movementDriveFileName(x.date, x.title || 'Documento', x.fileName || 'anexo'),
-        monthKey: x.startMonth || getMonthKeyFromDoc(x)
-      });
-    }
-  });
-  (db.monthlyPrepDocs || []).forEach(x => {
-    if (x.driveFileId) {
-      tasks.push({
-        id: x.driveFileId,
-        desiredName: movementDriveFileName(x.date, x.title || 'Documento', x.fileName || 'anexo'),
-        monthKey: x.month || getMonthKeyFromDoc(x)
-      });
-    }
-  });
-  (db.transactions || []).forEach(x => {
-    const mk = x.date ? x.date.slice(0, 7) : null;
-    const desc = x.description || (x.type === 'recolhido' ? 'Recibo S-24 Donativos Recolhidos' : x.type) || 'Movimentacao';
-    if (x.photoDriveId) {
-      tasks.push({
-        id: x.photoDriveId,
-        desiredName: movementDriveFileName(x.date, desc, x.photoName || 'comprovante.jpg'),
-        monthKey: mk
-      });
-    }
-    (x.photos || []).forEach((ph, idx) => {
-      if (ph.driveFileId) {
+  driveHydratePromise = (async () => {
+    updateDriveRingStatus('yellow', 'Google Drive: sincronizando anexos em segundo plano...');
+    const activeMonth = document.getElementById('monthView')?.value || db.lastActiveMonth || monthNow();
+    const tasks = [];
+
+    (db.permanentDocs || []).forEach(x => {
+      if (x.driveFileId) {
         tasks.push({
-          id: ph.driveFileId,
-          desiredName: movementDriveFileName(x.date, desc, ph.name || 'comprovante.jpg', idx + 1),
-          monthKey: mk
+          id: x.driveFileId,
+          desiredName: movementDriveFileName(x.date, x.title || 'Documento', x.fileName || 'anexo'),
+          monthKey: null,
+          priority: 1
         });
       }
     });
+    (db.currentDocs || []).forEach(x => {
+      if (x.driveFileId) {
+        const mk = x.startMonth || getMonthKeyFromDoc(x);
+        tasks.push({
+          id: x.driveFileId,
+          desiredName: movementDriveFileName(x.date, x.title || 'Documento', x.fileName || 'anexo'),
+          monthKey: mk,
+          priority: mk === activeMonth ? 0 : 2
+        });
+      }
+    });
+    (db.monthlyPrepDocs || []).forEach(x => {
+      if (x.driveFileId) {
+        const mk = x.month || getMonthKeyFromDoc(x);
+        tasks.push({
+          id: x.driveFileId,
+          desiredName: movementDriveFileName(x.date, x.title || 'Documento', x.fileName || 'anexo'),
+          monthKey: mk,
+          priority: mk === activeMonth ? 0 : 2
+        });
+      }
+    });
+    (db.transactions || []).forEach(x => {
+      const mk = x.date ? x.date.slice(0, 7) : null;
+      const desc = x.description || (x.type === 'recolhido' ? 'Recibo S-24 Donativos Recolhidos' : x.type) || 'Movimentacao';
+      const prio = mk === activeMonth ? 0 : 2;
+      if (x.photoDriveId) {
+        tasks.push({
+          id: x.photoDriveId,
+          desiredName: movementDriveFileName(x.date, desc, x.photoName || 'comprovante.jpg'),
+          monthKey: mk,
+          priority: prio
+        });
+      }
+      (x.photos || []).forEach((ph, idx) => {
+        if (ph.driveFileId) {
+          tasks.push({
+            id: ph.driveFileId,
+            desiredName: movementDriveFileName(x.date, desc, ph.name || 'comprovante.jpg', idx + 1),
+            monthKey: mk,
+            priority: prio
+          });
+        }
+      });
+    });
+
+    tasks.sort((a, b) => a.priority - b.priority);
+
+    const processTask = async (t) => {
+      try {
+        if (!driveAssetCache.has(t.id)) {
+          const cached = await idbAssetCache.get(t.id);
+          if (cached) driveAssetCache.set(t.id, cached);
+        }
+        if (forceReorganize) {
+          await renameDriveFile(t.id, t.desiredName);
+          if (t.monthKey) {
+            const targetFolderId = await getDriveTargetFolderId(t.monthKey);
+            await moveDriveFileToFolder(t.id, targetFolderId);
+          }
+        }
+        if (!driveAssetCache.has(t.id)) {
+          await downloadDriveFile(t.id);
+        }
+      } catch (err) {
+        console.warn('Não foi possível sincronizar anexo do Drive:', t.id, err);
+      }
+    };
+
+    const concurrency = 4;
+    for (let i = 0; i < tasks.length; i += concurrency) {
+      await Promise.all(tasks.slice(i, i + concurrency).map(processTask));
+      if (i === 0) refreshUI();
+    }
+
+    updateDriveRingStatus('green');
+    refreshUI();
+  })().finally(() => {
+    driveHydratePromise = null;
   });
 
-  for (const t of tasks) {
-    try {
-      await renameDriveFile(t.id, t.desiredName);
-      if (t.monthKey) {
-        const targetFolderId = await getDriveTargetFolderId(t.monthKey);
-        await moveDriveFileToFolder(t.id, targetFolderId);
-      }
-      if (!driveAssetCache.has(t.id)) {
-        driveAssetCache.set(t.id, await downloadDriveFile(t.id));
-      }
-    } catch (err) {
-      console.warn('Não foi possível atualizar/carregar anexo do Drive:', t.id, err);
+  return driveHydratePromise;
+}
+
+async function syncDriveInBackground({ forceReorganize = false } = {}) {
+  if (!currentUser) return;
+  try {
+    const token = await ensureDriveAccess({ interactive: false });
+    if (!token && !isDriveTokenValid()) {
+      updateDriveRingStatus('yellow', 'Google Drive: clique no ícone para conectar');
+      return;
     }
+    await getDriveFolderId();
+    await migrateLegacyAttachmentsToDrive();
+    await hydrateDriveAssets({ forceReorganize });
+    updateDriveRingStatus('green');
+  } catch (err) {
+    console.warn('Sincronização automática em segundo plano:', err);
   }
-  updateDriveRingStatus('green');
 }
 
 async function migrateLegacyAttachmentsToDrive() {
@@ -3060,7 +3391,9 @@ function normalizeDb(raw) {
     prepContasExpanded: rawPrefs.prepContasExpanded !== undefined ? Boolean(rawPrefs.prepContasExpanded) : true,
     prepMovExpanded: rawPrefs.prepMovExpanded !== undefined ? Boolean(rawPrefs.prepMovExpanded) : true,
     prepImpressoExpanded: rawPrefs.prepImpressoExpanded !== undefined ? Boolean(rawPrefs.prepImpressoExpanded) : true,
-    impressoSubgroupsExpanded: (rawPrefs.impressoSubgroupsExpanded && typeof rawPrefs.impressoSubgroupsExpanded === 'object') ? { ...rawPrefs.impressoSubgroupsExpanded } : {}
+    impressoSubgroupsExpanded: (rawPrefs.impressoSubgroupsExpanded && typeof rawPrefs.impressoSubgroupsExpanded === 'object') ? { ...rawPrefs.impressoSubgroupsExpanded } : {},
+    printGroupsExpanded: (rawPrefs.printGroupsExpanded && typeof rawPrefs.printGroupsExpanded === 'object') ? { ...rawPrefs.printGroupsExpanded } : {},
+    printPreviewExpanded: rawPrefs.printPreviewExpanded !== undefined ? Boolean(rawPrefs.printPreviewExpanded) : true
   };
   if (!Array.isArray(clean.plannedExpenses)) clean.plannedExpenses = [];
   clean.plannedExpenses = clean.plannedExpenses.map(g => ({
@@ -3432,9 +3765,8 @@ if (!isFirebaseConfigured) {
       try {
         const result = await signInWithPopup(auth, provider);
         const driveCredential = GoogleAuthProvider.credentialFromResult(result);
-        if (driveCredential?.accessToken) {
-          driveAccessToken = driveCredential.accessToken;
-          driveTokenExpiresAt = Date.now() + 3500 * 1000;
+        if (driveCredential?.accessToken && result.user) {
+          saveDriveTokenSession(result.user.uid, driveCredential.accessToken, 3500);
           updateDriveRingStatus('green');
         }
       } catch (err) {
@@ -3456,7 +3788,12 @@ if (!isFirebaseConfigured) {
     onAuthStateChanged(auth, async (user) => {
       if (user) {
         currentUser = user;
-        updateDriveRingStatus(isDriveTokenValid() ? 'green' : 'red');
+        provider.setCustomParameters({ login_hint: user.email || '' });
+        restoreDriveTokenSession(user.uid);
+        updateDriveRingStatus(
+          isDriveTokenValid() ? 'green' : 'yellow',
+          isDriveTokenValid() ? 'Google Drive: conectado e sincronizado automaticamente' : 'Google Drive: verificando conexão...'
+        );
         document.getElementById('userName').textContent = user.displayName || 'Conta Google';
         document.getElementById('userEmail').textContent = user.email || '';
         const avatar = document.getElementById('userAvatar');
@@ -3469,9 +3806,12 @@ if (!isFirebaseConfigured) {
         authScreen.classList.add('hidden');
         appShell.classList.remove('hidden');
         await loadCloudData(user);
+        syncDriveInBackground({ forceReorganize: false });
       } else {
+        const prevUid = currentUser?.uid || null;
         currentUser = null;
-        driveAccessToken = ''; driveTokenExpiresAt = 0; driveFolderId = '';
+        clearDriveTokenSession(prevUid);
+        driveFolderId = '';
         driveMonthFolderCache.clear();
         driveAssetCache.clear();
         pdfRenderedPagesCache.clear();
@@ -3495,12 +3835,12 @@ document.getElementById('driveStatusBtn').onclick = async () => {
   const btn = document.getElementById('driveStatusBtn');
   if (!btn) return;
   btn.disabled = true;
-  updateDriveRingStatus('yellow', 'Google Drive: conectando, organizando pastas e sincronizando...');
+  updateDriveRingStatus('yellow', 'Google Drive: conectando e sincronizando...');
   try {
-    await ensureDriveAccess();
+    await ensureDriveAccess({ interactive: true });
     await getDriveFolderId();
     const migrated = await migrateLegacyAttachmentsToDrive();
-    await hydrateDriveAssets();
+    await hydrateDriveAssets({ forceReorganize: true });
     refreshUI();
     updateDriveRingStatus('green', migrated ? `Google Drive: sincronizado (${migrated} anexo(s) migrado(s))` : 'Google Drive: conectado e sincronizado');
   } catch (err) {
@@ -5884,6 +6224,30 @@ window.toggleImpressoSubgroup = async function(subKey) {
   await saveUiPreferencesOnly();
 };
 
+window.togglePrintGroupCollapse = async function(groupId) {
+  const prefs = getUiPrefs();
+  if (!prefs.printGroupsExpanded || typeof prefs.printGroupsExpanded !== 'object') {
+    prefs.printGroupsExpanded = {};
+  }
+  const currentOpen = prefs.printGroupsExpanded[groupId] !== false;
+  prefs.printGroupsExpanded[groupId] = !currentOpen;
+  await saveUiPreferencesOnly();
+};
+
+function syncPrintPreviewPanelState() {
+  const panel = document.getElementById('printPreviewPanel');
+  if (!panel) return;
+  const isOpen = getUiPrefs().printPreviewExpanded !== false;
+  panel.classList.toggle('is-open', isOpen);
+}
+
+window.togglePrintPreviewPanel = async function() {
+  const prefs = getUiPrefs();
+  prefs.printPreviewExpanded = !(prefs.printPreviewExpanded !== false);
+  syncPrintPreviewPanelState();
+  await saveUiPreferencesOnly();
+};
+
 function computeAllMonthsPendencias() {
   const candidateMonths = new Set();
   (db.transactions || []).forEach(tx => {
@@ -6106,6 +6470,13 @@ window.openPrepDocDetail = async function(docId) {
   if (!item) return;
   const cat = PREP_CATEGORIES.find(c => c.key === item.category);
   let src = assetSrc(item);
+  if (!src && item.driveFileId) {
+    const cached = await idbAssetCache.get(item.driveFileId);
+    if (cached) { src = cached; driveAssetCache.set(item.driveFileId, src); }
+  }
+  if (!src && item.driveFileId) {
+    await ensureDriveAccess({ interactive: false }).catch(() => '');
+  }
   if (!src && item.driveFileId && isDriveTokenValid()) {
     try {
       src = await downloadDriveFile(item.driveFileId);
@@ -6466,6 +6837,13 @@ window.openDocDetailModal = async function(scope, docId) {
   if (!item) return;
 
   let src = assetSrc(item);
+  if (!src && item.driveFileId) {
+    const cached = await idbAssetCache.get(item.driveFileId);
+    if (cached) { src = cached; driveAssetCache.set(item.driveFileId, src); }
+  }
+  if (!src && item.driveFileId) {
+    await ensureDriveAccess({ interactive: false }).catch(() => '');
+  }
   if (!src && item.driveFileId && isDriveTokenValid()) {
     try {
       src = await downloadDriveFile(item.driveFileId);
@@ -6865,12 +7243,18 @@ async function renderPrint() {
     });
   });
 
+  syncPrintPreviewPanelState();
+  const prefs = getUiPrefs();
+
   if (selContainer) {
     selContainer.innerHTML = groups.map(g => {
       const keys = g.items.map(i => i.key);
       const checkedCount = keys.filter(k => isPrintItemSelected(k)).length;
       const allChecked = keys.length > 0 && checkedCount === keys.length;
       const keysJson = JSON.stringify(keys).replace(/"/g, '&quot;');
+      const isExpanded = (prefs.printGroupsExpanded && prefs.printGroupsExpanded[g.id] !== undefined)
+        ? Boolean(prefs.printGroupsExpanded[g.id])
+        : true;
 
       const rowsHtml = g.items.length
         ? g.items.map(it => {
@@ -6887,13 +7271,16 @@ async function renderPrint() {
           }).join('')
         : '<div class="muted" style="font-size:12.5px;padding:6px">Nenhum item disponível neste bloco para o mês selecionado.</div>';
 
-      return `<div class="prep-block-card">
-        <div class="prep-block-head ${g.headClass}" style="cursor:pointer" onclick="togglePrintBlockGroup(${keysJson})">
-          <div style="display:flex;align-items:center;gap:10px">
+      return `<div class="prep-block-card ${isExpanded ? '' : 'is-collapsed'}">
+        <div class="prep-block-head ${g.headClass}" style="cursor:pointer" onclick="togglePrintBlockGroup(${keysJson})" title="Clique para marcar ou desmarcar todos deste bloco">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">
             <button type="button" class="check-box-btn on-dark ${allChecked ? 'checked' : ''}" aria-label="Selecionar bloco">${allChecked ? '✔️' : ''}</button>
             <span>${g.title}</span>
           </div>
-          <span class="pill ${checkedCount ? 'green' : 'gray'}">${checkedCount}/${keys.length}</span>
+          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+            <span class="pill ${checkedCount ? 'green' : 'gray'}">${checkedCount}/${keys.length}</span>
+            <button type="button" class="print-group-toggle-btn" onclick="event.stopPropagation();togglePrintGroupCollapse('${g.id}')" title="${isExpanded ? 'Minimizar agrupamento' : 'Maximizar agrupamento'}" aria-label="Minimizar ou maximizar agrupamento">▼</button>
+          </div>
         </div>
         <div class="prep-sublist">${rowsHtml}</div>
       </div>`;
@@ -7122,12 +7509,32 @@ async function renderPrint() {
     html += buildDocPagesHtml(it.doc.title || it.label, pages, it.doc.date, it.doc.info || '', true);
   }
 
+  const previewEl = document.getElementById('printPreview');
+  const printAreaEl = document.getElementById('printArea');
+  const pagesPill = document.getElementById('printPreviewPagesPill');
   if (!html) {
-    html = '<div class="panel">Nenhum item selecionado ou nenhum comprovante/documento disponível para este mês.</div>';
+    const emptyMsg = '<p class="muted" style="margin:0">Nenhum item selecionado ou nenhum comprovante/documento disponível para este mês.</p>';
+    if (previewEl) previewEl.innerHTML = emptyMsg;
+    if (printAreaEl) printAreaEl.innerHTML = '';
+    if (pagesPill) pagesPill.textContent = '0 folhas';
+  } else {
+    if (previewEl) previewEl.innerHTML = html;
+    if (printAreaEl) printAreaEl.innerHTML = html;
+    if (pagesPill) {
+      const count = previewEl ? previewEl.querySelectorAll('.a4-page').length : 0;
+      pagesPill.textContent = `${count} ${count === 1 ? 'folha' : 'folhas'}`;
+    }
   }
-  document.getElementById('printPreview').innerHTML = html;
-  document.getElementById('printArea').innerHTML = html;
 }
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && currentUser) {
+    if (isDriveTokenValid() || restoreDriveTokenSession(currentUser.uid)) {
+      updateDriveRingStatus('green');
+      syncDriveInBackground({ forceReorganize: false });
+    }
+  }
+});
 
 document.getElementById('printBtn').onclick = async () => {
   await renderPrint();
