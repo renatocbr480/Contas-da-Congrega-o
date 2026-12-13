@@ -362,6 +362,86 @@ button.betel-btn{background:#eab308;color:#1e293b}
 .navbtn.logout{color:#dc2626;margin-top:4px;border-top:1px solid var(--line);border-radius:0 0 9px 9px;padding-top:12px}
 .navbtn.logout:hover{background:#fef2f2}
 
+
+/* Botão flutuante de Pendências abaixo do Menu */
+.pendencias-wrapper{
+  position:fixed;
+  top:64px;
+  right:16px;
+  z-index:40;
+}
+.fab-pendencias{
+  background:linear-gradient(135deg,#f59e0b 0%,#d97706 100%);
+  color:#1e293b;
+  padding:8px 14px;
+  border-radius:999px;
+  box-shadow:0 6px 20px rgba(217,119,6,0.32);
+  display:flex;
+  align-items:center;
+  gap:6px;
+  font-size:13px;
+  font-weight:750;
+}
+.pendencias-badge{
+  background:#1e293b;
+  color:#ffffff;
+  font-size:11px;
+  font-weight:800;
+  padding:1px 6px;
+  border-radius:999px;
+}
+.pendencias-modal-card{
+  background:white;
+  width:100%;
+  max-width:760px;
+  max-height:88vh;
+  border-radius:18px;
+  border:1px solid var(--line);
+  box-shadow:0 20px 50px rgba(15,23,42,0.28);
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+}
+.pendencias-month-card{
+  border:1px solid var(--line);
+  border-radius:13px;
+  padding:13px 15px;
+  margin-bottom:12px;
+  background:#fafcff;
+}
+.pendencias-month-card:last-child{margin-bottom:0}
+.pendencias-month-head{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+  padding-bottom:8px;
+  margin-bottom:8px;
+  border-bottom:1px solid var(--line);
+}
+.pendencias-section-title{
+  font-size:12.5px;
+  font-weight:750;
+  color:#334155;
+  margin:8px 0 4px;
+}
+.pendencias-list{
+  margin:0;
+  padding-left:18px;
+  font-size:13px;
+  color:#1e293b;
+  line-height:1.5;
+}
+.impresso-row-done{
+  background:#f0fdf4 !important;
+  border-color:#86efac !important;
+}
+.impresso-row-done .prep-sub-title{
+  text-decoration:line-through;
+  color:#166534;
+}
+
 /* Gaveta lateral de transações compacta */
 .drawer-backdrop{
   position:fixed;
@@ -1615,6 +1695,10 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
     </div>
   </div>
 
+  <div class="pendencias-wrapper" id="pendenciasWrapper">
+    <button id="pendenciasToggleBtn" class="fab-pendencias" type="button">⏳ Pendências <span id="pendenciasTotalBadge" class="pendencias-badge">0</span></button>
+  </div>
+
   <div class="drawer-backdrop" id="drawerBackdrop"></div>
   <aside class="tx-drawer" id="txDrawer" aria-hidden="true">
     <div class="drawer-header">
@@ -1682,6 +1766,17 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
         <button type="button" class="secondary" id="closePrepDetailModalBtn">✕ Fechar</button>
       </div>
       <div id="prepDetailBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- MODAL DE PENDÊNCIAS -->
+  <div id="pendenciasModal" class="modal-backdrop" aria-hidden="true">
+    <div class="pendencias-modal-card" role="dialog" aria-modal="true" aria-labelledby="pendenciasModalTitle">
+      <div class="modal-header">
+        <h3 id="pendenciasModalTitle">⏳ Resumo de Pendências por Mês</h3>
+        <button type="button" class="secondary" id="closePendenciasModalBtn">✕ Fechar</button>
+      </div>
+      <div id="pendenciasModalBody" class="modal-body"></div>
     </div>
   </div>
 
@@ -2196,6 +2291,7 @@ function createEmptyDb() {
     permanentDocs: [],
     currentDocs: [],
     monthlyPrepDocs: [],
+    monthlyPrintedItems: {},
     resolutions: JSON.parse(JSON.stringify(DEFAULT_RESOLUTIONS)),
     monthlyExpenseLimit: 0,
     plannedExpenses: [],
@@ -2846,6 +2942,7 @@ function normalizeDb(raw) {
   if (!Array.isArray(clean.permanentDocs)) clean.permanentDocs = [];
   if (!Array.isArray(clean.currentDocs)) clean.currentDocs = [];
   if (!Array.isArray(clean.monthlyPrepDocs)) clean.monthlyPrepDocs = [];
+  if (!clean.monthlyPrintedItems || typeof clean.monthlyPrintedItems !== 'object') clean.monthlyPrintedItems = {};
   if (!Array.isArray(clean.resolutions) || !clean.resolutions.length) {
     clean.resolutions = JSON.parse(JSON.stringify(DEFAULT_RESOLUTIONS));
   }
@@ -2996,6 +3093,7 @@ function buildMonthPayload(monthKey) {
     transactions: (db.transactions || []).filter(x => getMonthKeyFromTx(x) === monthKey),
     currentDocs: (db.currentDocs || []).filter(d => getMonthKeyFromDoc(d) === monthKey),
     monthlyPrepDocs: (db.monthlyPrepDocs || []).filter(d => d.month === monthKey),
+    monthlyPrintedItems: (db.monthlyPrintedItems && db.monthlyPrintedItems[monthKey]) || {},
     updatedAt: new Date().toISOString()
   };
 }
@@ -3037,6 +3135,7 @@ async function ensureMonthLoaded(monthKey) {
         month: d.month || monthKey
       })) : [];
       const mPrep = Array.isArray(data.monthlyPrepDocs) ? data.monthlyPrepDocs.map(d => ({ ...d, month: d.month || monthKey })) : [];
+      if (data.monthlyPrintedItems && typeof data.monthlyPrintedItems === 'object') { db.monthlyPrintedItems[monthKey] = data.monthlyPrintedItems; }
       db.transactions = (db.transactions || []).filter(x => getMonthKeyFromTx(x) !== monthKey).concat(mTxs);
       db.currentDocs = (db.currentDocs || []).filter(d => getMonthKeyFromDoc(d) !== monthKey).concat(mDocs);
       db.monthlyPrepDocs = (db.monthlyPrepDocs || []).filter(d => d.month !== monthKey).concat(mPrep);
@@ -3107,6 +3206,9 @@ async function loadCloudData(user) {
           if (Array.isArray(mData.monthlyPrepDocs)) {
             loadedPrepDocs.push(...mData.monthlyPrepDocs.map(d => ({ ...d, month: d.month || mk })));
           }
+          if (mData.monthlyPrintedItems && typeof mData.monthlyPrintedItems === 'object') {
+            db.monthlyPrintedItems[mk] = mData.monthlyPrintedItems;
+          }
         });
         db.transactions = loadedTxs;
         db.currentDocs = loadedCurrentDocs;
@@ -3164,7 +3266,7 @@ async function save(targetMonths = null) {
     for (const mk of monthsToSave) {
       if (!/^\d{4}-\d{2}$/.test(mk)) continue;
       const monthPayload = buildMonthPayload(mk);
-      const hasAnyItem = monthPayload.transactions.length > 0 || monthPayload.currentDocs.length > 0 || monthPayload.monthlyPrepDocs.length > 0;
+      const hasAnyItem = monthPayload.transactions.length > 0 || monthPayload.currentDocs.length > 0 || monthPayload.monthlyPrepDocs.length > 0 || Object.keys(monthPayload.monthlyPrintedItems || {}).length > 0;
       const mDocRef = doc(firestore, 'contas_congregacao', currentUser.uid, 'anexos_por_mes', mk);
       if (!hasAnyItem && deletedMonths.has(mk)) {
         await deleteDoc(mDocRef);
@@ -3204,6 +3306,7 @@ function refreshUI() {
   try { renderResolutions(); } catch (e) { console.error('renderResolutions:', e); }
   try { renderSettingsBudgetAndGoals(); } catch (e) { console.error('renderSettingsBudgetAndGoals:', e); }
   try { renderExpenseTemplates(); } catch (e) { console.error('renderExpenseTemplates:', e); }
+  try { updatePendenciasBadge(); } catch (e) { console.error('updatePendenciasBadge:', e); }
   if (document.getElementById('imprimir')?.classList.contains('active')) {
     try { renderPrint(); } catch (e) { console.error('renderPrint:', e); }
   }
@@ -3414,6 +3517,7 @@ document.addEventListener('keydown', e => {
     if (editTxModal.classList.contains('open')) { closeEditTxModal(); return; }
     if (docDetailModal.classList.contains('open')) { closeDocDetailModal(); return; }
     if (prepDetailModal.classList.contains('open')) { closePrepDetailModal(); return; }
+    if (pendenciasModal && pendenciasModal.classList.contains('open')) { closePendenciasModal(); return; }
     closeTxDrawer();
     menuDropdown.classList.remove('open');
   }
@@ -5420,6 +5524,304 @@ function renderSettingsBudgetAndGoals() {
   }).join('');
 }
 
+
+function getCollectionDates(m) {
+  if (!m || !/^\d{4}-\d{2}$/.test(m)) return [];
+  const [ys, ms] = m.split('-');
+  const y = Number(ys), mo = Number(ms) - 1;
+  const lastDay = new Date(y, mo + 1, 0).getDate();
+  const days = [];
+  for (let d = 1; d <= lastDay; d++) {
+    const wd = new Date(y, mo, d).getDay();
+    if (wd === 4 || wd === 6) days.push(d); // Quinta (4) e Sábado (6)
+  }
+  return days.map(d => `${ys}-${String(ms).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
+}
+
+function getMonthMovementStats(m) {
+  const txMonth = db.transactions.filter(x => x.date && x.date.startsWith(m));
+  const expectedCollectionDates = getCollectionDates(m);
+  const collectedUniqueDates = new Set(txMonth.filter(x => x.type === 'recolhido' && x.date).map(x => x.date));
+  const collectedDone = collectedUniqueDates.size;
+  const collectedTotal = expectedCollectionDates.length;
+  const collectedMissing = Math.max(0, collectedTotal - collectedDone);
+
+  const expectedDepositDates = getDepositDates(m);
+  const depositTxs = txMonth.filter(x => x.type === 'depositado');
+  const depositDone = depositTxs.length;
+  const depositTotal = expectedDepositDates.length;
+  const depositMissing = Math.max(0, depositTotal - depositDone);
+
+  const expenseTxs = txMonth.filter(x => x.type === 'pagamento');
+  const expenseCount = expenseTxs.length;
+
+  return {
+    collectedDone,
+    collectedTotal,
+    collectedMissing,
+    depositDone,
+    depositTotal,
+    depositMissing,
+    expenseCount
+  };
+}
+
+function getMonthPrintableChecklist(m) {
+  const txMonth = db.transactions.filter(x => x.date && x.date.startsWith(m));
+  const prepMonth = (db.monthlyPrepDocs || []).filter(d => d.month === m);
+  const currDocsMonth = (db.currentDocs || []).filter(d => isCurrentDocActiveInMonth(d, m));
+  const permDocsAddedInMonth = (db.permanentDocs || []).filter(d => d.date && d.date.startsWith(m));
+
+  const items = [];
+
+  // 1. Itens da Preparação Mensal (S-26, S-30, TO-62, Extrato, etc.)
+  PREP_CATEGORIES.forEach(cat => {
+    const docs = prepMonth.filter(d => d.category === cat.key);
+    if (docs.length) {
+      docs.forEach(d => {
+        items.push({
+          key: `prep:${d.id}`,
+          label: d.title || cat.label,
+          groupLabel: cat.block === 'betel' ? 'Enviado para Betel' : 'Contas da Congregação',
+          meta: `${cat.label} · ${dateBR(d.date)}`
+        });
+      });
+    } else {
+      items.push({
+        key: `prep_cat:${cat.key}`,
+        label: cat.label,
+        groupLabel: cat.block === 'betel' ? 'Enviado para Betel' : 'Contas da Congregação',
+        meta: 'Documento mensal padrão'
+      });
+    }
+  });
+
+  // 2. Remessa enviada para Betel
+  const betelRemessas = txMonth.filter(x => x.type === 'enviar_betel').sort((a, b) => a.date.localeCompare(b.date));
+  betelRemessas.forEach(tx => {
+    items.push({
+      key: `tx:${tx.id}`,
+      label: `Remessa enviada para Betel (${money(tx.amount)})`,
+      groupLabel: 'Enviado para Betel',
+      meta: `Data: ${dateBR(tx.date)}`
+    });
+  });
+
+  // 3. Documentos permanentes ou correntes adicionados/ativos no mês vigente
+  permDocsAddedInMonth.forEach(d => {
+    items.push({
+      key: `permdoc:${d.id}`,
+      label: d.title,
+      groupLabel: 'Documentos (Permanente no mês)',
+      meta: `Adicionado em ${dateBR(d.date)}`
+    });
+  });
+  currDocsMonth.forEach(d => {
+    items.push({
+      key: `currdoc:${d.id}`,
+      label: d.title,
+      groupLabel: 'Documentos (Corrente)',
+      meta: `Período: ${formatMonthLabel(d.startMonth || d.month)}`
+    });
+  });
+
+  // 4. Demais movimentações (igual na Folha de impressão)
+  const recibosS24 = txMonth
+    .filter(x => x.type === 'recolhido' && (x.photo || x.photoDriveId))
+    .sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)));
+  const seenS24Dates = new Set();
+  recibosS24.forEach(tx => {
+    if (seenS24Dates.has(tx.date)) return;
+    seenS24Dates.add(tx.date);
+    const sameDay = txMonth.filter(r => r.type === 'recolhido' && r.date === tx.date);
+    const totalDay = sum(sameDay);
+    items.push({
+      key: `s24_date:${tx.date}`,
+      label: `Recibo S-24 (${dateBR(tx.date)})`,
+      groupLabel: 'Recibos S-24',
+      meta: totalDay > 0 ? `Total: ${money(totalDay)}` : 'Caixa vazia (R$ 0,00)'
+    });
+  });
+
+  const depNumMap = getDepositNumberMap(txMonth);
+  txMonth
+    .filter(x => x.type === 'depositado')
+    .sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)))
+    .forEach(tx => {
+      items.push({
+        key: `tx:${tx.id}`,
+        label: `Donativo depositado N.${depNumMap[String(tx.id)] || '01'}`,
+        groupLabel: 'Depósitos',
+        meta: `${dateBR(tx.date)} · ${money(tx.amount)}`
+      });
+    });
+
+  txMonth
+    .filter(x => x.type === 'pagamento')
+    .sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)))
+    .forEach(tx => {
+      items.push({
+        key: `tx:${tx.id}`,
+        label: tx.description || 'Despesa paga',
+        groupLabel: 'Despesas Pagas',
+        meta: `${dateBR(tx.date)} · ${money(tx.amount)}`
+      });
+    });
+
+  txMonth
+    .filter(x => x.type === 'eletronico')
+    .sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)))
+    .forEach(tx => {
+      items.push({
+        key: `tx:${tx.id}`,
+        label: tx.description || 'Donativo eletrônico',
+        groupLabel: 'Donativos Eletrônicos',
+        meta: `${dateBR(tx.date)} · ${money(tx.amount)}`
+      });
+    });
+
+  txMonth
+    .filter(x => x.type === 'entrada')
+    .sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)))
+    .forEach(tx => {
+      items.push({
+        key: `tx:${tx.id}`,
+        label: tx.description || (isBankInterestTx(tx) ? 'Juros Bancário' : 'Entrada'),
+        groupLabel: 'Entradas e Juros Bancário',
+        meta: `${dateBR(tx.date)} · ${money(tx.amount)}`
+      });
+    });
+
+  return items;
+}
+
+function isItemMarkedPrinted(m, key) {
+  return Boolean(db.monthlyPrintedItems && db.monthlyPrintedItems[m] && db.monthlyPrintedItems[m][key]);
+}
+
+window.togglePrintedItem = async function(m, key) {
+  if (!db.monthlyPrintedItems) db.monthlyPrintedItems = {};
+  if (!db.monthlyPrintedItems[m]) db.monthlyPrintedItems[m] = {};
+  db.monthlyPrintedItems[m][key] = !db.monthlyPrintedItems[m][key];
+  if (!db.monthlyPrintedItems[m][key]) {
+    delete db.monthlyPrintedItems[m][key];
+  }
+  markMonthDirty(m);
+  await save(m);
+};
+
+function computeAllMonthsPendencias() {
+  const candidateMonths = new Set();
+  (db.transactions || []).forEach(tx => {
+    if (tx.date && /^\d{4}-\d{2}/.test(tx.date)) candidateMonths.add(tx.date.slice(0, 7));
+  });
+  (db.monthlyPrepDocs || []).forEach(d => {
+    if (d.month && /^\d{4}-\d{2}$/.test(d.month)) candidateMonths.add(d.month);
+  });
+  (db.currentDocs || []).forEach(d => {
+    const mk = d.startMonth || d.month;
+    if (mk && /^\d{4}-\d{2}$/.test(mk)) candidateMonths.add(mk);
+  });
+
+  const sortedMonths = Array.from(candidateMonths).sort().reverse();
+  const results = [];
+
+  for (const m of sortedMonths) {
+    const stats = getMonthMovementStats(m);
+    const missingMovements = [];
+    if (stats.collectedMissing > 0) {
+      missingMovements.push(`Donativos recolhidos: ${stats.collectedDone}/${stats.collectedTotal} (faltam ${stats.collectedMissing})`);
+    }
+    if (stats.depositMissing > 0) {
+      missingMovements.push(`Depósitos: ${stats.depositDone}/${stats.depositTotal} (faltam ${stats.depositMissing})`);
+    }
+
+    const printableItems = getMonthPrintableChecklist(m);
+    const unprintedItems = printableItems.filter(it => !isItemMarkedPrinted(m, it.key));
+
+    if (missingMovements.length > 0 || unprintedItems.length > 0) {
+      results.push({
+        month: m,
+        missingMovements,
+        unprintedItems
+      });
+    }
+  }
+  return results;
+}
+
+function updatePendenciasBadge() {
+  const badge = document.getElementById('pendenciasTotalBadge');
+  if (!badge) return;
+  const list = computeAllMonthsPendencias();
+  const totalCount = list.reduce((acc, item) => acc + item.missingMovements.length + item.unprintedItems.length, 0);
+  badge.textContent = String(totalCount);
+}
+
+const pendenciasModal = document.getElementById('pendenciasModal');
+function closePendenciasModal() {
+  if (!pendenciasModal) return;
+  pendenciasModal.classList.remove('open');
+  pendenciasModal.setAttribute('aria-hidden', 'true');
+}
+document.getElementById('closePendenciasModalBtn').onclick = closePendenciasModal;
+pendenciasModal.onclick = e => { if (e.target === pendenciasModal) closePendenciasModal(); };
+
+window.openPendenciasModal = function() {
+  const body = document.getElementById('pendenciasModalBody');
+  const pendList = computeAllMonthsPendencias();
+
+  if (!pendList.length) {
+    body.innerHTML = `<div class="budget-banner ok" style="margin:0">
+      <b>Tudo em dia!</b> Não há movimentações padrões pendentes nem documentos aguardando impressão nos meses registrados.
+    </div>`;
+  } else {
+    body.innerHTML = pendList.map(entry => {
+      const movHtml = entry.missingMovements.length
+        ? `<div class="pendencias-section-title">📊 Movimentações padrões pendentes:</div>
+           <ul class="pendencias-list">
+             ${entry.missingMovements.map(txt => `<li>${escapeHtml(txt)}</li>`).join('')}
+           </ul>`
+        : '';
+
+      const printHtml = entry.unprintedItems.length
+        ? `<div class="pendencias-section-title">🖨️ Falta imprimir / arquivar (${entry.unprintedItems.length}):</div>
+           <ul class="pendencias-list">
+             ${entry.unprintedItems.map(it => `<li><b>${escapeHtml(it.label)}</b> <span class="muted">(${escapeHtml(it.groupLabel)}${it.meta ? ' · ' + escapeHtml(it.meta) : ''})</span></li>`).join('')}
+           </ul>`
+        : '';
+
+      return `<div class="pendencias-month-card">
+        <div class="pendencias-month-head">
+          <strong style="font-size:15.5px;color:var(--navy);text-transform:capitalize">📅 ${escapeHtml(formatMonthLabel(entry.month))}</strong>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            ${entry.missingMovements.length ? `<span class="pill amber">${entry.missingMovements.length} mov. pendente(s)</span>` : ''}
+            ${entry.unprintedItems.length ? `<span class="pill red">${entry.unprintedItems.length} p/ imprimir</span>` : ''}
+            <button type="button" class="attach-mini-btn" onclick="goToMonthPrepFromPendencias('${entry.month}')">Abrir mês</button>
+          </div>
+        </div>
+        ${movHtml}
+        ${printHtml}
+      </div>`;
+    }).join('');
+  }
+
+  pendenciasModal.classList.add('open');
+  pendenciasModal.setAttribute('aria-hidden', 'false');
+};
+
+window.goToMonthPrepFromPendencias = async function(targetMonth) {
+  closePendenciasModal();
+  await setConsultedMonth(targetMonth);
+  document.querySelectorAll('.navbtn[data-view]').forEach(x => x.classList.toggle('active', x.dataset.view === 'preparacao'));
+  document.querySelectorAll('.view').forEach(x => x.classList.toggle('active', x.id === 'preparacao'));
+  renderPrepMonthly();
+};
+
+document.getElementById('pendenciasToggleBtn').onclick = () => {
+  window.openPendenciasModal();
+};
+
 /* =========================================================
    PREPARAÇÃO MENSAL
    ========================================================= */
@@ -5570,6 +5972,10 @@ function renderPrepMonthly() {
   const b = calculateCongregationBalances(m, txMonth);
   const hasSentBetel = txMonth.some(x => x.type === 'enviar_betel');
   const remessaVal = getActiveResolutionsTotal() + b.obraTotal;
+  const movStats = getMonthMovementStats(m);
+
+  const printableItems = getMonthPrintableChecklist(m);
+  const printedCount = printableItems.filter(it => isItemMarkedPrinted(m, it.key)).length;
 
   const renderCategoryRows = blockKey => PREP_CATEGORIES.filter(c => c.block === blockKey).map(cat => {
     const items = prepMonth.filter(d => d.category === cat.key);
@@ -5592,6 +5998,24 @@ function renderPrepMonthly() {
       </div>
     </div>`;
   }).join('');
+
+  const impressoRowsHtml = printableItems.length
+    ? printableItems.map(it => {
+        const isDone = isItemMarkedPrinted(m, it.key);
+        return `<div class="prep-sub-row clickable ${isDone ? 'impresso-row-done' : ''}" onclick="togglePrintedItem('${m}', '${escapeHtml(it.key)}')">
+          <div class="prep-sub-left">
+            <button type="button" class="check-box-btn ${isDone ? 'checked' : ''}" aria-label="Marcar como impresso">${isDone ? '✔️' : ''}</button>
+            <div>
+              <div class="prep-sub-title">${escapeHtml(it.label)}</div>
+              <div class="prep-sub-meta">${escapeHtml(it.groupLabel)}${it.meta ? ' · ' + escapeHtml(it.meta) : ''}</div>
+            </div>
+          </div>
+          <div class="prep-sub-right">
+            <span class="pill ${isDone ? 'green' : 'gray'}">${isDone ? 'Impresso' : 'Pendente'}</span>
+          </div>
+        </div>`;
+      }).join('')
+    : '<div class="muted" style="font-size:13px;padding:6px">Nenhum documento ou movimentação registrado para impressão neste mês.</div>';
 
   container.innerHTML = `
     <div class="prep-block-card">
@@ -5623,6 +6047,54 @@ function renderPrepMonthly() {
       </div>
       <div class="prep-sublist">
         ${renderCategoryRows('contas')}
+      </div>
+    </div>
+
+    <div class="prep-block-card">
+      <div class="prep-block-head" style="background:#0f172a">
+        <span>📊 Movimentações</span>
+        <span class="pill blue">${formatMonthLabel(m)}</span>
+      </div>
+      <div class="prep-sublist">
+        <div class="prep-sub-row">
+          <div class="prep-sub-left">
+            <span class="pill ${movStats.collectedMissing === 0 && movStats.collectedTotal > 0 ? 'green' : 'amber'}">${movStats.collectedDone}/${movStats.collectedTotal}</span>
+            <div>
+              <div class="prep-sub-title">Donativos recolhidos</div>
+              <div class="prep-sub-meta">${movStats.collectedDone} dia(s) recolhido(s) · ${movStats.collectedMissing === 0 ? 'Todos os dias concluídos' : `Faltam ${movStats.collectedMissing} dia(s)`}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="prep-sub-row">
+          <div class="prep-sub-left">
+            <span class="pill ${movStats.depositMissing === 0 && movStats.depositTotal > 0 ? 'green' : 'blue'}">${movStats.depositDone}/${movStats.depositTotal}</span>
+            <div>
+              <div class="prep-sub-title">Depósitos</div>
+              <div class="prep-sub-meta">${movStats.depositDone} depósito(s) feito(s) · ${movStats.depositMissing === 0 ? 'Todos os depósitos concluídos' : `Faltam ${movStats.depositMissing} depósito(s)`}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="prep-sub-row">
+          <div class="prep-sub-left">
+            <span class="pill red">${movStats.expenseCount}</span>
+            <div>
+              <div class="prep-sub-title">Despesas</div>
+              <div class="prep-sub-meta">${movStats.expenseCount === 1 ? '1 despesa registrada neste mês' : `${movStats.expenseCount} despesas registradas neste mês`}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="prep-block-card" style="grid-column:1/-1">
+      <div class="prep-block-head" style="background:#166534">
+        <span>🖨️ Impresso</span>
+        <span class="pill ${printedCount === printableItems.length && printableItems.length > 0 ? 'green' : 'amber'}">${printedCount}/${printableItems.length} arquivado(s)</span>
+      </div>
+      <div class="prep-sublist">
+        ${impressoRowsHtml}
       </div>
     </div>
   `;
