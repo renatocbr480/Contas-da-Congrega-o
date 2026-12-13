@@ -1278,10 +1278,68 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
   justify-content:space-between;
   gap:10px;
 }
+.prep-block-head{
+  cursor:pointer;
+  user-select:none;
+}
 .prep-block-head.betel-block-head{
   background:#fef08a;
   color:#713f12;
   border-bottom:1px solid #eab308;
+}
+.prep-block-chevron{
+  font-size:12px;
+  font-weight:800;
+  transition:transform .2s ease;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:22px;
+  height:22px;
+  border-radius:6px;
+  background:rgba(255,255,255,0.16);
+}
+.prep-block-head.betel-block-head .prep-block-chevron{
+  background:rgba(113,63,18,0.12);
+}
+.prep-block-card.is-collapsed .prep-block-chevron{
+  transform:rotate(-90deg);
+}
+.prep-block-card.is-collapsed .prep-sublist{
+  display:none;
+}
+.impresso-subgroup{
+  border:1px solid var(--line);
+  border-radius:11px;
+  background:#f8fafc;
+  overflow:hidden;
+  margin-bottom:8px;
+}
+.impresso-subgroup:last-child{
+  margin-bottom:0;
+}
+.impresso-subgroup-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:9px 12px;
+  background:#e2e8f0;
+  color:#1e293b;
+  font-weight:750;
+  font-size:13.5px;
+  cursor:pointer;
+  user-select:none;
+}
+.impresso-subgroup-head:hover{
+  background:#cbd5e1;
+}
+.impresso-subgroup-body{
+  padding:8px;
+  display:flex;
+  flex-direction:column;
+  gap:7px;
+  background:#ffffff;
 }
 .prep-sublist{
   padding:8px 12px;
@@ -2307,7 +2365,11 @@ function createEmptyDb() {
       plannedGoalsExpanded: false,
       transactionsExpanded: false,
       txSortAsc: false,
-      txGroupByCategory: false
+      txGroupByCategory: false,
+      prepBetelExpanded: true,
+      prepContasExpanded: true,
+      prepMovExpanded: true,
+      prepImpressoExpanded: true
     }
   };
 }
@@ -2325,7 +2387,11 @@ function getDefaultUiPreferences() {
     plannedGoalsExpanded: false,
     transactionsExpanded: false,
     txSortAsc: false,
-    txGroupByCategory: false
+    txGroupByCategory: false,
+    prepBetelExpanded: true,
+    prepContasExpanded: true,
+    prepMovExpanded: true,
+    prepImpressoExpanded: true
   };
 }
 
@@ -2959,7 +3025,11 @@ function normalizeDb(raw) {
     plannedGoalsExpanded: rawPrefs.plannedGoalsExpanded !== undefined ? Boolean(rawPrefs.plannedGoalsExpanded) : false,
     transactionsExpanded: rawPrefs.transactionsExpanded !== undefined ? Boolean(rawPrefs.transactionsExpanded) : false,
     txSortAsc: rawPrefs.txSortAsc !== undefined ? Boolean(rawPrefs.txSortAsc) : false,
-    txGroupByCategory: rawPrefs.txGroupByCategory !== undefined ? Boolean(rawPrefs.txGroupByCategory) : false
+    txGroupByCategory: rawPrefs.txGroupByCategory !== undefined ? Boolean(rawPrefs.txGroupByCategory) : false,
+    prepBetelExpanded: rawPrefs.prepBetelExpanded !== undefined ? Boolean(rawPrefs.prepBetelExpanded) : true,
+    prepContasExpanded: rawPrefs.prepContasExpanded !== undefined ? Boolean(rawPrefs.prepContasExpanded) : true,
+    prepMovExpanded: rawPrefs.prepMovExpanded !== undefined ? Boolean(rawPrefs.prepMovExpanded) : true,
+    prepImpressoExpanded: rawPrefs.prepImpressoExpanded !== undefined ? Boolean(rawPrefs.prepImpressoExpanded) : true
   };
   if (!Array.isArray(clean.plannedExpenses)) clean.plannedExpenses = [];
   clean.plannedExpenses = clean.plannedExpenses.map(g => ({
@@ -5566,6 +5636,8 @@ function getMonthMovementStats(m) {
   };
 }
 
+const FINAL_IMPRESSO_CATS = new Set(['contas_extrato_betel', 'contas_agradecimento']);
+
 function getMonthPrintableChecklist(m) {
   const txMonth = db.transactions.filter(x => x.date && x.date.startsWith(m));
   const prepMonth = (db.monthlyPrepDocs || []).filter(d => d.month === m);
@@ -5574,13 +5646,15 @@ function getMonthPrintableChecklist(m) {
 
   const items = [];
 
-  // 1. Itens da Preparação Mensal (S-26, S-30, TO-62, Extrato, etc.)
-  PREP_CATEGORIES.forEach(cat => {
+  // 1. Itens da Preparação Mensal (exceto os 2 últimos de fechamento, que ficam no grupo final)
+  PREP_CATEGORIES.filter(cat => !FINAL_IMPRESSO_CATS.has(cat.key)).forEach(cat => {
     const docs = prepMonth.filter(d => d.category === cat.key);
+    const subCat = cat.block === 'betel' ? 'imp_betel' : 'imp_contas';
     if (docs.length) {
       docs.forEach(d => {
         items.push({
           key: `prep:${d.id}`,
+          subCat,
           label: d.title || cat.label,
           groupLabel: cat.block === 'betel' ? 'Enviado para Betel' : 'Contas da Congregação',
           meta: `${cat.label} · ${dateBR(d.date)}`
@@ -5589,6 +5663,7 @@ function getMonthPrintableChecklist(m) {
     } else if (!cat.optional) {
       items.push({
         key: `prep_cat:${cat.key}`,
+        subCat,
         label: cat.label,
         groupLabel: cat.block === 'betel' ? 'Enviado para Betel' : 'Contas da Congregação',
         meta: 'Documento mensal padrão'
@@ -5601,6 +5676,7 @@ function getMonthPrintableChecklist(m) {
   betelRemessas.forEach(tx => {
     items.push({
       key: `tx:${tx.id}`,
+      subCat: 'imp_betel',
       label: `Remessa enviada para Betel (${money(tx.amount)})`,
       groupLabel: 'Enviado para Betel',
       meta: `Data: ${dateBR(tx.date)}`
@@ -5611,6 +5687,7 @@ function getMonthPrintableChecklist(m) {
   permDocsAddedInMonth.forEach(d => {
     items.push({
       key: `permdoc:${d.id}`,
+      subCat: 'imp_contas',
       label: d.title,
       groupLabel: 'Documentos (Permanente no mês)',
       meta: `Adicionado em ${dateBR(d.date)}`
@@ -5619,13 +5696,14 @@ function getMonthPrintableChecklist(m) {
   currDocsMonth.forEach(d => {
     items.push({
       key: `currdoc:${d.id}`,
+      subCat: 'imp_contas',
       label: d.title,
       groupLabel: 'Documentos (Corrente)',
       meta: `Período: ${formatMonthLabel(d.startMonth || d.month)}`
     });
   });
 
-  // 4. Demais movimentações (igual na Folha de impressão)
+  // 4. Donativos S-24
   const recibosS24 = txMonth
     .filter(x => x.type === 'recolhido' && (x.photo || x.photoDriveId))
     .sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)));
@@ -5637,12 +5715,14 @@ function getMonthPrintableChecklist(m) {
     const totalDay = sum(sameDay);
     items.push({
       key: `s24_date:${tx.date}`,
+      subCat: 'imp_s24',
       label: `Recibo S-24 (${dateBR(tx.date)})`,
-      groupLabel: 'Recibos S-24',
+      groupLabel: 'Donativos S-24',
       meta: totalDay > 0 ? `Total: ${money(totalDay)}` : 'Caixa vazia (R$ 0,00)'
     });
   });
 
+  // 5. Depósitos
   const depNumMap = getDepositNumberMap(txMonth);
   txMonth
     .filter(x => x.type === 'depositado')
@@ -5650,30 +5730,35 @@ function getMonthPrintableChecklist(m) {
     .forEach(tx => {
       items.push({
         key: `tx:${tx.id}`,
+        subCat: 'imp_depositos',
         label: `Donativo depositado N.${depNumMap[String(tx.id)] || '01'}`,
         groupLabel: 'Depósitos',
         meta: `${dateBR(tx.date)} · ${money(tx.amount)}`
       });
     });
 
+  // 6. Despesas
   txMonth
     .filter(x => x.type === 'pagamento')
     .sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)))
     .forEach(tx => {
       items.push({
         key: `tx:${tx.id}`,
+        subCat: 'imp_despesas',
         label: tx.description || 'Despesa paga',
-        groupLabel: 'Despesas Pagas',
+        groupLabel: 'Despesas',
         meta: `${dateBR(tx.date)} · ${money(tx.amount)}`
       });
     });
 
+  // 7. Donativos Eletrônicos e Entradas / Juros
   txMonth
     .filter(x => x.type === 'eletronico')
     .sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)))
     .forEach(tx => {
       items.push({
         key: `tx:${tx.id}`,
+        subCat: 'imp_outros',
         label: tx.description || 'Donativo eletrônico',
         groupLabel: 'Donativos Eletrônicos',
         meta: `${dateBR(tx.date)} · ${money(tx.amount)}`
@@ -5686,11 +5771,36 @@ function getMonthPrintableChecklist(m) {
     .forEach(tx => {
       items.push({
         key: `tx:${tx.id}`,
+        subCat: 'imp_outros',
         label: tx.description || (isBankInterestTx(tx) ? 'Juros Bancário' : 'Entrada'),
         groupLabel: 'Entradas e Juros Bancário',
         meta: `${dateBR(tx.date)} · ${money(tx.amount)}`
       });
     });
+
+  // 8. Último agrupamento: Extrato enviado por Betel e Carta de Agradecimento
+  PREP_CATEGORIES.filter(cat => FINAL_IMPRESSO_CATS.has(cat.key)).forEach(cat => {
+    const docs = prepMonth.filter(d => d.category === cat.key);
+    if (docs.length) {
+      docs.forEach(d => {
+        items.push({
+          key: `prep:${d.id}`,
+          subCat: 'imp_finais',
+          label: d.title || cat.label,
+          groupLabel: 'Fechamento Betel',
+          meta: `${cat.label} · ${dateBR(d.date)}`
+        });
+      });
+    } else if (!cat.optional) {
+      items.push({
+        key: `prep_cat:${cat.key}`,
+        subCat: 'imp_finais',
+        label: cat.label,
+        groupLabel: 'Fechamento Betel',
+        meta: 'Documento mensal padrão'
+      });
+    }
+  });
 
   return items;
 }
@@ -5708,6 +5818,29 @@ window.togglePrintedItem = async function(m, key) {
   }
   markMonthDirty(m);
   await save(m);
+};
+
+window.togglePrintedItemGroup = async function(m, keys) {
+  if (!Array.isArray(keys) || !keys.length) return;
+  if (!db.monthlyPrintedItems) db.monthlyPrintedItems = {};
+  if (!db.monthlyPrintedItems[m]) db.monthlyPrintedItems[m] = {};
+  const allDone = keys.every(k => Boolean(db.monthlyPrintedItems[m][k]));
+  const nextVal = !allDone;
+  keys.forEach(k => {
+    if (nextVal) {
+      db.monthlyPrintedItems[m][k] = true;
+    } else {
+      delete db.monthlyPrintedItems[m][k];
+    }
+  });
+  markMonthDirty(m);
+  await save(m);
+};
+
+window.togglePrepBlock = async function(prefKey) {
+  const prefs = getUiPrefs();
+  prefs[prefKey] = !(prefs[prefKey] !== false);
+  await saveUiPreferencesOnly();
 };
 
 function computeAllMonthsPendencias() {
@@ -5967,6 +6100,12 @@ function renderPrepMonthly() {
   const container = document.getElementById('prepBlocksContainer');
   if (!container) return;
 
+  const prefs = getUiPrefs();
+  const betelOpen = prefs.prepBetelExpanded !== false;
+  const contasOpen = prefs.prepContasExpanded !== false;
+  const movOpen = prefs.prepMovExpanded !== false;
+  const impressoOpen = prefs.prepImpressoExpanded !== false;
+
   const txMonth = db.transactions.filter(x => x.date && x.date.startsWith(m));
   const prepMonth = (db.monthlyPrepDocs || []).filter(d => d.month === m);
   const b = calculateCongregationBalances(m, txMonth);
@@ -6005,29 +6144,64 @@ function renderPrepMonthly() {
     </div>`;
   }).join('');
 
-  const impressoRowsHtml = printableItems.length
-    ? printableItems.map(it => {
-        const isDone = isItemMarkedPrinted(m, it.key);
-        return `<div class="prep-sub-row clickable ${isDone ? 'impresso-row-done' : ''}" onclick="togglePrintedItem('${m}', '${escapeHtml(it.key)}')">
-          <div class="prep-sub-left">
-            <button type="button" class="check-box-btn ${isDone ? 'checked' : ''}" aria-label="Marcar como impresso">${isDone ? '✔️' : ''}</button>
-            <div>
-              <div class="prep-sub-title">${escapeHtml(it.label)}</div>
-              <div class="prep-sub-meta">${escapeHtml(it.groupLabel)}${it.meta ? ' · ' + escapeHtml(it.meta) : ''}</div>
+  const impressoSubCategories = [
+    { key: 'imp_s24', title: '🎁 Donativos S-24' },
+    { key: 'imp_depositos', title: '🏦 Depósitos' },
+    { key: 'imp_despesas', title: '🧾 Despesas' },
+    { key: 'imp_betel', title: '🟡 Enviado para Betel' },
+    { key: 'imp_contas', title: '🏛️ Contas da Congregação e Documentos' },
+    { key: 'imp_outros', title: '💳 Donativos Eletrônicos e Entradas' },
+    { key: 'imp_finais', title: '📩 Extrato enviado por Betel e Carta de Agradecimento' }
+  ];
+
+  const impressoGroupedHtml = printableItems.length
+    ? impressoSubCategories.map(sc => {
+        const subItems = printableItems.filter(it => it.subCat === sc.key);
+        if (!subItems.length) return '';
+        const subKeys = subItems.map(it => it.key);
+        const doneInSub = subItems.filter(it => isItemMarkedPrinted(m, it.key)).length;
+        const allSubDone = doneInSub === subItems.length;
+        const keysJson = JSON.stringify(subKeys).replace(/"/g, '&quot;');
+
+        const rowsHtml = subItems.map(it => {
+          const isDone = isItemMarkedPrinted(m, it.key);
+          return `<div class="prep-sub-row clickable ${isDone ? 'impresso-row-done' : ''}" onclick="togglePrintedItem('${m}', '${escapeHtml(it.key)}')">
+            <div class="prep-sub-left">
+              <button type="button" class="check-box-btn ${isDone ? 'checked' : ''}" aria-label="Marcar como impresso">${isDone ? '✔️' : ''}</button>
+              <div>
+                <div class="prep-sub-title">${escapeHtml(it.label)}</div>
+                <div class="prep-sub-meta">${it.meta ? escapeHtml(it.meta) : ''}</div>
+              </div>
             </div>
+            <div class="prep-sub-right">
+              <span class="pill ${isDone ? 'green' : 'gray'}">${isDone ? 'Impresso' : 'Pendente'}</span>
+            </div>
+          </div>`;
+        }).join('');
+
+        return `<div class="impresso-subgroup">
+          <div class="impresso-subgroup-head" onclick="togglePrintedItemGroup('${m}', ${keysJson})" title="Clique para marcar ou desmarcar todos deste grupo">
+            <div style="display:flex;align-items:center;gap:9px">
+              <button type="button" class="check-box-btn ${allSubDone ? 'checked' : ''}" aria-label="Marcar grupo inteiro">${allSubDone ? '✔️' : ''}</button>
+              <span>${sc.title}</span>
+            </div>
+            <span class="pill ${allSubDone ? 'green' : 'amber'}">${doneInSub}/${subItems.length}</span>
           </div>
-          <div class="prep-sub-right">
-            <span class="pill ${isDone ? 'green' : 'gray'}">${isDone ? 'Impresso' : 'Pendente'}</span>
+          <div class="impresso-subgroup-body">
+            ${rowsHtml}
           </div>
         </div>`;
       }).join('')
     : '<div class="muted" style="font-size:13px;padding:6px">Nenhum documento ou movimentação registrado para impressão neste mês.</div>';
 
   container.innerHTML = `
-    <div class="prep-block-card">
-      <div class="prep-block-head betel-block-head">
+    <div class="prep-block-card ${betelOpen ? '' : 'is-collapsed'}">
+      <div class="prep-block-head betel-block-head" onclick="togglePrepBlock('prepBetelExpanded')">
         <span>🟡 Enviado para Betel</span>
-        <span class="pill ${hasSentBetel ? 'green' : 'yellow-warn'}">${hasSentBetel ? 'Remessa registrada' : 'Aguardando envio'}</span>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="pill ${hasSentBetel ? 'green' : 'yellow-warn'}">${hasSentBetel ? 'Remessa registrada' : 'Aguardando envio'}</span>
+          <span class="prep-block-chevron">▼</span>
+        </div>
       </div>
       <div class="prep-sublist">
         <div class="prep-sub-row">
@@ -6046,20 +6220,26 @@ function renderPrepMonthly() {
       </div>
     </div>
 
-    <div class="prep-block-card">
-      <div class="prep-block-head">
+    <div class="prep-block-card ${contasOpen ? '' : 'is-collapsed'}">
+      <div class="prep-block-head" onclick="togglePrepBlock('prepContasExpanded')">
         <span>🏛️ Contas da Congregação</span>
-        <span class="pill blue">${formatMonthLabel(m)}</span>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="pill blue">${formatMonthLabel(m)}</span>
+          <span class="prep-block-chevron">▼</span>
+        </div>
       </div>
       <div class="prep-sublist">
         ${renderCategoryRows('contas')}
       </div>
     </div>
 
-    <div class="prep-block-card">
-      <div class="prep-block-head" style="background:#0f172a">
+    <div class="prep-block-card ${movOpen ? '' : 'is-collapsed'}">
+      <div class="prep-block-head" style="background:#0f172a" onclick="togglePrepBlock('prepMovExpanded')">
         <span>📊 Movimentações</span>
-        <span class="pill blue">${formatMonthLabel(m)}</span>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="pill blue">${formatMonthLabel(m)}</span>
+          <span class="prep-block-chevron">▼</span>
+        </div>
       </div>
       <div class="prep-sublist">
         <div class="prep-sub-row">
@@ -6094,13 +6274,16 @@ function renderPrepMonthly() {
       </div>
     </div>
 
-    <div class="prep-block-card" style="grid-column:1/-1">
-      <div class="prep-block-head" style="background:#166534">
+    <div class="prep-block-card ${impressoOpen ? '' : 'is-collapsed'}" style="grid-column:1/-1">
+      <div class="prep-block-head" style="background:#166534" onclick="togglePrepBlock('prepImpressoExpanded')">
         <span>🖨️ Impresso</span>
-        <span class="pill ${printedCount === printableItems.length && printableItems.length > 0 ? 'green' : 'amber'}">${printedCount}/${printableItems.length} arquivado(s)</span>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="pill ${printedCount === printableItems.length && printableItems.length > 0 ? 'green' : 'amber'}">${printedCount}/${printableItems.length} arquivado(s)</span>
+          <span class="prep-block-chevron">▼</span>
+        </div>
       </div>
       <div class="prep-sublist">
-        ${impressoRowsHtml}
+        ${impressoGroupedHtml}
       </div>
     </div>
   `;
