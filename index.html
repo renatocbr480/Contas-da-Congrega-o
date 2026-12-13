@@ -1312,8 +1312,12 @@ input[type=file]{padding:7px}
   border-color:#6ee7b7;
 }
 .tx-card.type-eletronico{
-  background:linear-gradient(135deg,#f0fdfa 0%,#ccfbf1 100%);
-  border-color:#5eead4;
+  background:linear-gradient(135deg,#fff7ed 0%,#ffedd5 52%,#fed7aa 100%);
+  border-color:#fdba74;
+}
+.tx-card.type-juros{
+  background:linear-gradient(135deg,#ecfeff 0%,#cffafe 52%,#a5f3fc 100%);
+  border-color:#67e8f9;
 }
 .tx-card.type-betel{
   background:linear-gradient(135deg,#fefce8 0%,#fef08a 100%);
@@ -5132,10 +5136,12 @@ function renderSingleTransactionCard(x, depNumMap) {
     const entryName = x.description || (x.isBankInterest ? 'Juros Bancário' : 'Entrada');
     title = `Entrada — ${entryName}`;
     const isJ = isBankInterestTx(x);
-    const jTag = isJ ? ` <span class="pill green">J</span>` : '';
-    pillHtml = `<span class="pill green">Entrada</span>${jTag}`;
-    cardTypeClass = 'type-entrada';
-    amountStyle = 'style="color:#15803d"';
+    const jTag = isJ ? ` <span class="pill" style="background:#cffafe;color:#0e7490">J</span>` : '';
+    pillHtml = isJ
+      ? `<span class="pill" style="background:#a5f3fc;color:#155e75">Entrada</span>${jTag}`
+      : `<span class="pill green">Entrada</span>`;
+    cardTypeClass = isJ ? 'type-juros' : 'type-entrada';
+    amountStyle = isJ ? 'style="color:#0e7490"' : 'style="color:#15803d"';
   } else if (x.type === 'pagamento') {
     title = `Despesa${x.description ? ' — ' + x.description : ''}`;
     const gpTag = x.isProjectExpense ? ` <span class="pill amber">GP</span>` : ` <span class="pill gray">G</span>`;
@@ -5158,7 +5164,9 @@ function renderSingleTransactionCard(x, depNumMap) {
     cardTypeClass = 'type-betel';
   } else {
     title = ({ recolhido: 'Donativo recolhido', eletronico: 'Donativo eletrônico' })[x.type] || 'Movimentação';
-    pillHtml = `<span class="pill green">${x.type === 'eletronico' ? 'Eletrônico' : 'Recolhido'}</span>`;
+    pillHtml = x.type === 'eletronico'
+      ? `<span class="pill" style="background:#fed7aa;color:#9a3412">Eletrônico</span>`
+      : `<span class="pill green">Recolhido</span>`;
     cardTypeClass = x.type === 'eletronico' ? 'type-eletronico' : 'type-recolhido';
   }
 
