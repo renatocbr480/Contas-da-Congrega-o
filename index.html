@@ -537,6 +537,37 @@ button.betel-btn{background:#eab308;color:#1e293b}
   line-height:1.2;
 }
 
+/* Grade padronizada em 2 colunas no formulário de transação (Esquerda | Direita) */
+.tx-drawer .formgrid.tx-two-col-grid{
+  display:grid;
+  grid-template-columns:repeat(2, minmax(0, 1fr));
+  gap:9px 12px;
+  align-items:start;
+}
+.tx-col-stack{
+  display:flex;
+  flex-direction:column;
+  gap:9px;
+  min-width:0;
+}
+.tx-col-full{
+  grid-column:1 / -1;
+}
+.tx-order-group{
+  display:contents;
+}
+.tx-drawer .formgrid.tx-two-col-grid.tx-standard-flow .tx-order-group{
+  display:flex;
+  flex-direction:column;
+  gap:9px;
+}
+.tx-drawer .formgrid.tx-two-col-grid.tx-standard-flow .tx-slot-date{ order:1; }
+.tx-drawer .formgrid.tx-two-col-grid.tx-standard-flow .tx-slot-values{ order:2; }
+.tx-drawer .formgrid.tx-two-col-grid.tx-standard-flow .tx-slot-desc{ order:3; }
+.tx-drawer .formgrid.tx-two-col-grid.tx-standard-flow .tx-slot-attachments{ order:4; }
+.tx-drawer .formgrid.tx-two-col-grid.tx-standard-flow .tx-slot-extra{ order:5; }
+.tx-drawer .formgrid.tx-two-col-grid.tx-standard-flow .tx-slot-suggestions{ order:6; }
+
 /* Quadro flutuante de Pendências abaixo dos 3 botões superiores */
 .pendencias-popover{
   position:fixed;
@@ -1244,7 +1275,6 @@ input[type=file]{padding:7px}
 
 /* Sugestões de despesas no formulário */
 .expense-suggest-wrap{
-  grid-column:1/-1;
   background:#fef2f2;
   border:1px solid #fecaca;
   border-radius:10px;
@@ -1290,7 +1320,7 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
 .pill.yellow-warn{background:#fef9c3;color:#a16207;border:1px solid #fde047}
 .pill.red{background:#fee2e2;color:#991b1b}
 .pill.gray{background:#f1f5f9;color:#475569}
-.suggest-box{grid-column:1/-1;background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.45}
+.suggest-box{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.45}
 .chip-btn{padding:4px 9px;font-size:12px;border-radius:999px;background:#dbeafe;color:#1d4ed8;margin:2px 4px 2px 0;font-weight:600}
 .chip-btn.active{background:#1d4ed8;color:white}
 
@@ -1824,6 +1854,9 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
     padding:6px 7px;
     font-size:11.5px;
   }
+  .tx-drawer .formgrid.tx-two-col-grid{
+    gap:8px;
+  }
   .pendencias-modal-card .modal-header{padding:10px 12px}
   .pendencias-modal-card .modal-header h3{font-size:14.5px}
   .pendencias-modal-card .modal-body{padding:10px 12px}
@@ -1932,7 +1965,7 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
         <button type="button" data-type="enviar_betel">Enviar para Betel</button>
       </div>
       <form id="transactionForm" style="margin-top:12px">
-        <div id="dynamicFields" class="formgrid"></div>
+        <div id="dynamicFields" class="formgrid tx-two-col-grid tx-standard-flow"></div>
         <div class="actions" style="margin-top:12px">
           <button type="submit">Salvar transação</button>
           <button type="reset" class="secondary">Limpar</button>
@@ -4227,9 +4260,9 @@ function updateDepositSuggestion(updateAmount = true) {
   if (updateAmount) amountInput.value = total > 0 ? total.toFixed(2) : '';
   if (items.length) {
     const datas = [...new Set(items.map(x => dateBR(x.date)))].join(', ');
-    box.innerHTML = `<b>Sugestão de valor da semana:</b> <span style="color:#1d4ed8;font-weight:700">${money(total)}</span> (Obra Mundial: ${money(obra)} + Congregação: ${money(cong)}) — referente aos recolhimentos de ${datas}.`;
+    box.innerHTML = `<p style="margin:0 0 4px"><b>Sugestão de valor da semana:</b> <span style="color:#1d4ed8;font-weight:700">${money(total)}</span></p><p style="margin:0 0 2px">+ Obra Mundial: ${money(obra)}</p><p style="margin:0 0 4px">+ Congregação: ${money(cong)}</p><p style="margin:0" class="muted">referente aos recolhimentos de ${escapeHtml(datas)}</p>`;
   } else {
-    box.innerHTML = `<b>Sugestão de valor da semana:</b> ${money(0)} — nenhum donativo recolhido pendente até ${dateBR(selDate)}.`;
+    box.innerHTML = `<p style="margin:0 0 4px"><b>Sugestão de valor da semana:</b> ${money(0)}</p><p style="margin:0 0 2px">+ Obra Mundial: ${money(0)}</p><p style="margin:0 0 4px">+ Congregação: ${money(0)}</p><p style="margin:0" class="muted">referente aos recolhimentos até ${escapeHtml(dateBR(selDate))}</p>`;
   }
 }
 
@@ -4265,45 +4298,67 @@ window.applyExpenseSuggestion = function(tplId) {
   if (gpChk) gpChk.checked = Boolean(tpl.isProjectExpense);
 };
 
+function wrapTwoColumnLayout(leftHtml, rightHtml, bottomFullHtml = '') {
+  return `<div class="tx-col-stack">${leftHtml}</div>
+          <div class="tx-col-stack">${rightHtml}</div>
+          ${bottomFullHtml ? `<div class="tx-col-full">${bottomFullHtml}</div>` : ''}`;
+}
+
 function renderFields() {
   const m = document.getElementById('monthView').value || db.lastActiveMonth || monthNow();
   const lastDayOfConsultedMonth = getLastDayOfMonthISO(m);
   let f = '';
+
   if (currentType === 'recolhido') {
-    f = field('date', 'Data', 'date', `required value="${todayISO()}"`) +
-        field('amount_obra', 'Obra Mundial (R$)', 'number', 'id="recolhidoObraInput" step="0.01" min="0" placeholder="0,00"') +
-        field('amount_congregacao', 'Congregação (R$)', 'number', 'id="recolhidoCongInput" step="0.01" min="0" placeholder="0,00"') +
-        `<div>
-          <label>Situação das caixas</label>
-          <div class="checkbox-box" style="background:#fefce8;border-color:#fde047">
-            <input id="emptyBoxInput" name="emptyBox" type="checkbox" value="1">
-            <label for="emptyBoxInput" style="color:#854d0e;font-weight:700">Caixa vazia (R$ 0,00)</label>
-          </div>
-        </div>` +
-        anyFileField('photo', 'Recibo S-24 (anexo)') +
-        `<div><label>Observação (opcional)</label><input name="note" placeholder="Ex: Reunião de quinta / sábado"></div>`;
-  } else if (currentType === 'depositado') {
-    f = field('date', 'Data do depósito', 'date', 'required') +
-        field('amount', 'Valor total depositado (R$)', 'number', 'step="0.01" min="0" required') +
-        anyFileField('photo', 'Comprovante do depósito') +
-        `<div><label>Observação (opcional)</label><input name="note"></div>
-         <div class="suggest-box"><div id="depositSchedule"></div><div id="depositValueSuggestion" style="margin-top:6px"></div><div class="muted" style="margin-top:6px;font-size:11.5px">Os depósitos previstos são aos sábados. Se o mês terminar numa quinta ou sexta, o último depósito previsto passa para esse dia. Donativos de quinta-feira de outro mês não entram no cálculo.</div></div>`;
-  } else if (currentType === 'entrada') {
-    f = field('date', 'Data da entrada', 'date', `required value="${todayISO()}"`) +
-        `<div>
-          <label>Tipo de entrada</label>
-          <div class="checkbox-box" style="background:#f0fdf4;border-color:#86efac">
-            <input id="isBankInterestInput" name="isBankInterest" type="checkbox" value="1" checked style="accent-color:#16a34a">
-            <label for="isBankInterestInput" style="color:#166534;font-weight:700">Juros Bancário (sigla J)</label>
-          </div>
+    const leftCol =
+      field('date', 'Data', 'date', `required value="${todayISO()}"`) +
+      `<div>
+        <label>Situação das caixas</label>
+        <div class="checkbox-box" style="background:#fefce8;border-color:#fde047">
+          <input id="emptyBoxInput" name="emptyBox" type="checkbox" value="1">
+          <label for="emptyBoxInput" style="color:#854d0e;font-weight:700">Caixa vazia (R$ 0,00)</label>
         </div>
-        <div id="customEntradaTitleWrap" class="hidden">
-          <label>Qual é o tipo de entrada?</label>
-          <input name="customEntradaTitle" id="customEntradaTitleInput" type="text" placeholder="Ex: Reembolso, Estorno, Rendimento...">
-        </div>` +
-        field('amount', 'Valor (R$)', 'number', 'step="0.01" min="0.01" required') +
-        anyFileField('photos', 'Anexo(s) / Comprovante(s) — opcional', { multiple: true }) +
-        `<div><label>Observação (opcional)</label><input name="note"></div>`;
+      </div>` +
+      `<div><label>Descrição / Observação (opcional)</label><input name="note" placeholder="Ex: Reunião de quinta / sábado"></div>` +
+      anyFileField('photo', 'Recibo S-24 (anexo)');
+
+    const rightCol =
+      field('amount_obra', 'Obra Mundial (R$)', 'number', 'id="recolhidoObraInput" step="0.01" min="0" placeholder="0,00"') +
+      field('amount_congregacao', 'Congregação (R$)', 'number', 'id="recolhidoCongInput" step="0.01" min="0" placeholder="0,00"');
+
+    f = wrapTwoColumnLayout(leftCol, rightCol);
+  } else if (currentType === 'depositado') {
+    const leftCol =
+      field('date', 'Data do depósito', 'date', 'required') +
+      `<div class="suggest-box"><div id="depositSchedule"></div><div id="depositValueSuggestion" style="margin-top:6px"></div></div>` +
+      `<div><label>Descrição / Observação (opcional)</label><input name="note"></div>` +
+      anyFileField('photo', 'Comprovante do depósito');
+
+    const rightCol =
+      field('amount', 'Valor total depositado (R$)', 'number', 'step="0.01" min="0" required');
+
+    f = wrapTwoColumnLayout(leftCol, rightCol);
+  } else if (currentType === 'entrada') {
+    const leftCol =
+      field('date', 'Data da entrada', 'date', `required value="${todayISO()}"`) +
+      `<div>
+        <label>Descrição / Tipo de entrada</label>
+        <div class="checkbox-box" style="background:#f0fdf4;border-color:#86efac">
+          <input id="isBankInterestInput" name="isBankInterest" type="checkbox" value="1" checked style="accent-color:#16a34a">
+          <label for="isBankInterestInput" style="color:#166534;font-weight:700">Juros Bancário (sigla J)</label>
+        </div>
+      </div>
+      <div id="customEntradaTitleWrap" class="hidden">
+        <label>Qual é a descrição / tipo de entrada?</label>
+        <input name="customEntradaTitle" id="customEntradaTitleInput" type="text" placeholder="Ex: Reembolso, Estorno, Rendimento...">
+      </div>` +
+      anyFileField('photos', 'Comprovante(s) / Anexo(s) — opcional', { multiple: true }) +
+      `<div><label>Observação (opcional)</label><input name="note"></div>`;
+
+    const rightCol =
+      field('amount', 'Valor (R$)', 'number', 'step="0.01" min="0.01" required');
+
+    f = wrapTwoColumnLayout(leftCol, rightCol);
   } else if (currentType === 'pagamento') {
     const activeSuggestions = (db.expenseTemplates || [])
       .map(tpl => ({ tpl, label: getExpenseSuggestionLabel(tpl, m) }))
@@ -4321,54 +4376,83 @@ function renderFields() {
          </div>`
       : '';
 
-    f = suggestionsBoxHtml +
-        field('date', 'Data do pagamento', 'date', `required value="${todayISO()}"`) +
-        field('description', 'Descrição / Título da despesa', 'text', 'required') +
-        field('amount', 'Valor (R$)', 'number', 'step="0.01" min="0.01" required') +
-        anyFileField('photos', 'Comprovante(s) — pode anexar mais de um arquivo', { multiple: true }) +
-        `<div><label>Tipo de gasto</label><div class="checkbox-box"><input id="isProjectExpenseInput" name="isProjectExpense" type="checkbox" value="1"><label for="isProjectExpenseInput">Gastos com Projeto (GP)</label></div></div>`;
+    const leftCol =
+      field('date', 'Data do pagamento', 'date', `required value="${todayISO()}"`) +
+      field('description', 'Descrição / Título da despesa', 'text', 'required') +
+      anyFileField('photos', 'Comprovante(s) — pode anexar mais de um arquivo', { multiple: true }) +
+      `<div><label>Tipo de gasto</label><div class="checkbox-box"><input id="isProjectExpenseInput" name="isProjectExpense" type="checkbox" value="1"><label for="isProjectExpenseInput">Gastos com Projeto (GP)</label></div></div>`;
+
+    const rightCol =
+      field('amount', 'Valor (R$)', 'number', 'step="0.01" min="0.01" required');
+
+    f = wrapTwoColumnLayout(leftCol, rightCol, suggestionsBoxHtml);
   } else if (currentType === 'eletronico') {
-    f = field('date', 'Data do donativo eletrônico', 'date', `required value="${todayISO()}"`) +
-        field('amount', 'Valor (R$)', 'number', 'step="0.01" min="0.01" required') +
-        anyFileField('photo', 'Comprovante', { required: true }) +
-        `<div><label>Observação (opcional)</label><input name="note"></div>`;
+    const leftCol =
+      field('date', 'Data do donativo eletrônico', 'date', `required value="${todayISO()}"`) +
+      `<div><label>Descrição / Observação (opcional)</label><input name="note" placeholder="Ex: Donativo eletrônico"></div>` +
+      anyFileField('photo', 'Comprovante', { required: true });
+
+    const rightCol =
+      field('amount', 'Valor (R$)', 'number', 'step="0.01" min="0.01" required');
+
+    f = wrapTwoColumnLayout(leftCol, rightCol);
   } else if (currentType === 'betel_fundo') {
-    f = `<div><label>Movimentação em Betel</label><select name="betelMode" required>
-           <option value="adicionar">Adicionar valor mantido em Betel (doação via site)</option>
-           <option value="retirar">Retirar / solicitar valor de Betel para a congregação</option>
-         </select></div>` +
-        field('date', 'Data (padrão: último dia do mês consultado)', 'date', `required value="${lastDayOfConsultedMonth}"`) +
-        field('amount', 'Valor (R$)', 'number', 'step="0.01" min="0.01" required') +
-        anyFileField('photo', 'Comprovante (opcional)') +
-        `<div><label>Observação (opcional)</label><input name="note" placeholder="Ex: Donativo pelo site / Retirada solicitada"></div>`;
+    const leftCol =
+      field('date', 'Data (padrão: último dia do mês consultado)', 'date', `required value="${lastDayOfConsultedMonth}"`) +
+      `<div><label>Movimentação em Betel</label><select name="betelMode" required>
+         <option value="adicionar">Adicionar valor mantido em Betel (doação via site)</option>
+         <option value="retirar">Retirar / solicitar valor de Betel para a congregação</option>
+       </select></div>` +
+      anyFileField('photo', 'Comprovante (opcional)') +
+      `<div><label>Descrição / Observação (opcional)</label><input name="note" placeholder="Ex: Donativo pelo site / Retirada solicitada"></div>`;
+
+    const rightCol =
+      field('amount', 'Valor (R$)', 'number', 'step="0.01" min="0.01" required');
+
+    f = wrapTwoColumnLayout(leftCol, rightCol);
   } else if (currentType === 'transferencia_fundos') {
     const curBetel = getBetelFundsBalance();
     const curCong = calculateCongregationBalances(m, db.transactions.filter(x => x.date && x.date.startsWith(m))).saldoCongregacao;
-    f = `<div><label>Sentido da transferência</label><select name="transferDirection" required>
-           <option value="betel_para_congregacao">Mantido em Betel → Conta da Congregação</option>
-           <option value="congregacao_para_betel">Conta da Congregação → Mantido em Betel</option>
-         </select></div>` +
-        field('date', 'Data da transferência', 'date', `required value="${todayISO()}"`) +
-        field('amount', 'Valor da transferência (R$)', 'number', 'step="0.01" min="0.01" required') +
-        `<div><label>Observação (opcional)</label><input name="note" placeholder="Ex: Transferência entre fundos"></div>
-         <div class="suggest-box" style="background:#f0f9ff;border-color:#7dd3fc;color:#0c4a6e">
-           <b>Saldos de referência (${formatMonthLabel(m)}):</b><br>
-           Fundos Mantidos em Betel: <b>${money(curBetel)}</b> · Saldo da Congregação: <b>${money(curCong)}</b>
-         </div>`;
+
+    const leftCol =
+      field('date', 'Data da transferência', 'date', `required value="${todayISO()}"`) +
+      `<div><label>Sentido da transferência</label><select name="transferDirection" required>
+         <option value="betel_para_congregacao">Mantido em Betel → Conta da Congregação</option>
+         <option value="congregacao_para_betel">Conta da Congregação → Mantido em Betel</option>
+       </select></div>` +
+      `<div><label>Descrição / Observação (opcional)</label><input name="note" placeholder="Ex: Transferência entre fundos"></div>` +
+      `<div class="suggest-box" style="background:#f0f9ff;border-color:#7dd3fc;color:#0c4a6e">
+         <b>Saldos de referência (${formatMonthLabel(m)}):</b><br>
+         Fundos Mantidos em Betel: <b>${money(curBetel)}</b> · Saldo da Congregação: <b>${money(curCong)}</b>
+       </div>`;
+
+    const rightCol =
+      field('amount', 'Valor da transferência (R$)', 'number', 'step="0.01" min="0.01" required');
+
+    f = wrapTwoColumnLayout(leftCol, rightCol);
   } else if (currentType === 'enviar_betel') {
     const resVal = getActiveResolutionsTotal();
     const obraVal = getMonthObraDonations(m);
     const totalCalc = resVal + obraVal;
-    f = field('date', 'Data da confirmação do envio (padrão: último dia do mês)', 'date', `required value="${lastDayOfConsultedMonth}"`) +
-        field('amount', 'Valor total confirmado (R$)', 'number', `step="0.01" min="0" required value="${totalCalc.toFixed(2)}"`) +
-        anyFileField('photo', 'Recibo de envio para Betel', { required: true }) +
-        `<div><label>Observação (opcional)</label><input name="note" placeholder="Ex: Remessa mensal confirmada"></div>
-         <div class="suggest-box" style="background:#fefce8;border-color:#eab308;color:#713f12">
-           <b>Composição calculada para ${formatMonthLabel(m)}:</b><br>
-           Resolução mensal: <b>${money(resVal)}</b> + Donativos para a Obra Mundial: <b>${money(obraVal)}</b> = <b>${money(totalCalc)}</b>.
-         </div>`;
+
+    const leftCol =
+      field('date', 'Data da confirmação do envio (padrão: último dia do mês)', 'date', `required value="${lastDayOfConsultedMonth}"`) +
+      anyFileField('photo', 'Recibo de envio para Betel', { required: true }) +
+      `<div><label>Descrição / Observação (opcional)</label><input name="note" placeholder="Ex: Remessa mensal confirmada"></div>` +
+      `<div class="suggest-box" style="background:#fefce8;border-color:#eab308;color:#713f12">
+         <b>Composição calculada para ${formatMonthLabel(m)}:</b><br>
+         Resolução mensal: <b>${money(resVal)}</b> + Donativos para a Obra Mundial: <b>${money(obraVal)}</b> = <b>${money(totalCalc)}</b>.
+       </div>`;
+
+    const rightCol =
+      field('amount', 'Valor total confirmado (R$)', 'number', `step="0.01" min="0" required value="${totalCalc.toFixed(2)}"`);
+
+    f = wrapTwoColumnLayout(leftCol, rightCol);
   }
-  document.getElementById('dynamicFields').innerHTML = f;
+
+  const dynEl = document.getElementById('dynamicFields');
+  dynEl.classList.add('formgrid', 'tx-two-col-grid', 'tx-standard-flow');
+  dynEl.innerHTML = f;
 
   if (currentType === 'recolhido') {
     const emptyChk = document.getElementById('emptyBoxInput');
@@ -5443,47 +5527,38 @@ window.openEditTx = function(id) {
         </div>
       </div>
       <div id="editCustomEntradaWrap" class="${isJ ? 'hidden' : ''}">
-        <label>Descrição / Tipo da entrada</label>
+        <label>Descrição / Tipo de entrada</label>
         <input name="description" id="editCustomEntradaInput" type="text" value="${escapeHtml(isJ ? '' : (tx.description || ''))}" placeholder="Ex: Reembolso, Estorno...">
-      </div>` +
-      field('amount', 'Valor (R$)', 'number', `step="0.01" min="0.01" required value="${Number(tx.amount || 0).toFixed(2)}"`) +
-      `<div><label>Observação (opcional)</label><input name="note" value="${escapeHtml(tx.note || '')}"></div>`;
-  } else if (tx.type === 'pagamento') {
-    fieldsHtml +=
-      field('description', 'Descrição / Título da despesa', 'text', `required value="${escapeHtml(tx.description || '')}"`) +
-      field('amount', 'Valor (R$)', 'number', `step="0.01" min="0.01" required value="${Number(tx.amount || 0).toFixed(2)}"`) +
-      `<div><label>Tipo de gasto</label><div class="checkbox-box"><input id="editIsProjectExpenseInput" name="isProjectExpense" type="checkbox" value="1" ${tx.isProjectExpense ? 'checked' : ''}><label for="editIsProjectExpenseInput">Gastos com Projeto (GP)</label></div></div>` +
-      `<div><label>Observação (opcional)</label><input name="note" value="${escapeHtml(tx.note || '')}"></div>`;
-  } else if (tx.type === 'betel_fundo') {
-    fieldsHtml += `
-      <div>
-        <label>Movimentação em Betel</label>
-        <select name="betelMode" required>
-          <option value="adicionar" ${tx.betelMode !== 'retirar' ? 'selected' : ''}>Adicionar valor mantido em Betel (doação via site)</option>
-          <option value="retirar" ${tx.betelMode === 'retirar' ? 'selected' : ''}>Retirar / solicitar valor de Betel para a congregação</option>
-        </select>
-      </div>` +
-      field('amount', 'Valor (R$)', 'number', `step="0.01" min="0.01" required value="${Number(tx.amount || 0).toFixed(2)}"`) +
-      `<div><label>Observação (opcional)</label><input name="note" value="${escapeHtml(tx.note || '')}"></div>`;
-  } else if (tx.type === 'transferencia_fundos') {
-    fieldsHtml += `
-      <div>
-        <label>Sentido da transferência</label>
-        <select name="transferDirection" required>
-          <option value="betel_para_congregacao" ${tx.transferDirection !== 'congregacao_para_betel' ? 'selected' : ''}>Mantido em Betel → Conta da Congregação</option>
-          <option value="congregacao_para_betel" ${tx.transferDirection === 'congregacao_para_betel' ? 'selected' : ''}>Conta da Congregação → Mantido em Betel</option>
-        </select>
-      </div>` +
-      field('amount', 'Valor da transferência (R$)', 'number', `step="0.01" min="0.01" required value="${Number(tx.amount || 0).toFixed(2)}"`) +
-      `<div><label>Observação (opcional)</label><input name="note" value="${escapeHtml(tx.note || '')}"></div>`;
-  } else {
-    fieldsHtml +=
-      field('amount', 'Valor (R$)', 'number', `step="0.01" min="0" required value="${Number(tx.amount || 0).toFixed(2)}"`) +
-      `<div><label>Descrição / Observação</label><input name="note" value="${escapeHtml(tx.note || '')}"></div>`;
+      </div>`;
+  } else if (tx.type !== 'recolhido' && tx.type !== 'depositado' && tx.type !== 'eletronico' && tx.type !== 'enviar_betel' && tx.type !== 'betel_fundo' && tx.type !== 'transferencia_fundos') {
+    fieldsHtml += field('description', 'Descrição', 'text', `required value="${escapeHtml(tx.description || '')}"`);
+  }
+
+  fieldsHtml += field('amount', 'Valor (R$)', 'number', `step="0.01" min="0" required value="${Number(tx.amount || 0).toFixed(2)}"`);
+
+  if (tx.type === 'betel_fundo') {
+    fieldsHtml += `<div><label>Movimentação em Betel</label><select name="betelMode">
+      <option value="adicionar" ${tx.betelMode !== 'retirar' ? 'selected' : ''}>Adicionar valor mantido em Betel</option>
+      <option value="retirar" ${tx.betelMode === 'retirar' ? 'selected' : ''}>Retirar valor de Betel para a congregação</option>
+    </select></div>`;
+  }
+
+  if (tx.type === 'transferencia_fundos') {
+    fieldsHtml += `<div><label>Sentido da transferência</label><select name="transferDirection">
+      <option value="betel_para_congregacao" ${tx.transferDirection !== 'congregacao_para_betel' ? 'selected' : ''}>Mantido em Betel → Conta da Congregação</option>
+      <option value="congregacao_para_betel" ${tx.transferDirection === 'congregacao_para_betel' ? 'selected' : ''}>Conta da Congregação → Mantido em Betel</option>
+    </select></div>`;
+  }
+
+  if (tx.type === 'pagamento') {
+    fieldsHtml += `<div><label>Tipo de gasto</label><div class="checkbox-box"><input id="editIsProjectExpenseInput" name="isProjectExpense" type="checkbox" value="1" ${tx.isProjectExpense ? 'checked' : ''}><label for="editIsProjectExpenseInput">Gastos com Projeto (GP)</label></div></div>`;
+  }
+
+  if (tx.type !== 'pagamento') {
+    fieldsHtml += `<div><label>Observação (opcional)</label><input name="note" value="${escapeHtml(tx.note || '')}"></div>`;
   }
 
   document.getElementById('editTxFields').innerHTML = fieldsHtml;
-  renderEditAttachmentsUI(tx);
 
   if (tx.type === 'entrada') {
     const chk = document.getElementById('editIsBankInterestInput');
@@ -5503,6 +5578,7 @@ window.openEditTx = function(id) {
     }
   }
 
+  renderEditAttachmentsUI(tx);
   editTxModal.classList.add('open');
   editTxModal.setAttribute('aria-hidden', 'false');
 };
@@ -5515,55 +5591,68 @@ document.getElementById('editTxForm').onsubmit = async e => {
   if (editingRecolhidoGroupDate) {
     const oldDate = editingRecolhidoGroupDate;
     const oldMonth = oldDate.slice(0, 7);
-    const newDate = fd.get('date') || oldDate;
-    const newMonth = (newDate || monthNow()).slice(0, 7);
-    const isEmpty = Boolean(fd.get('emptyBox'));
-    const obra = isEmpty ? 0 : Number(fd.get('amount_obra') || 0);
-    const cong = isEmpty ? 0 : Number(fd.get('amount_congregacao') || 0);
-    const note = String(fd.get('note') || '').trim();
+    const groupItems = db.transactions.filter(x => x.type === 'recolhido' && x.date === oldDate);
+    if (!groupItems.length) { closeEditTxModal(); return; }
 
-    if (!newDate || (!isEmpty && obra <= 0 && cong <= 0)) {
-      alert('Informe uma data válida e pelo menos um valor (Obra Mundial ou Congregação), ou marque "Caixa vazia".');
+    const newDate = fd.get('date') || oldDate;
+    const newMonth = newDate.slice(0, 7);
+    const isEmptyBox = Boolean(fd.get('emptyBox'));
+    const obra = isEmptyBox ? 0 : Number(fd.get('amount_obra') || 0);
+    const cong = isEmptyBox ? 0 : Number(fd.get('amount_congregacao') || 0);
+    const note = (fd.get('note') || '').trim();
+
+    if (!isEmptyBox && obra <= 0 && cong <= 0) {
+      alert('Informe o valor de Obra Mundial ou de Congregação, ou marque "Caixa vazia".');
       return;
     }
 
-    for (const driveId of editingRemovedDriveIds) {
-      try { await deleteDriveFile(driveId); } catch (err) { console.warn(err); }
+    for (const did of editingRemovedDriveIds) {
+      try { await deleteDriveFile(did); } catch (err) { console.warn(err); }
     }
 
-    const existingGroup = db.transactions.filter(x => x.type === 'recolhido' && x.date === oldDate);
-    const preservedDepositId = existingGroup.find(x => x.depositId)?.depositId || '';
-    const existingObra = existingGroup.find(x => x.fund === 'Obra Mundial');
-    const existingCong = existingGroup.find(x => x.fund === 'Congregação');
-    const existingPhotoItem = existingGroup.find(x => x.photoDriveId || x.photo);
-
-    let photoDriveId = existingPhotoItem?.photoDriveId || '';
-    let photoName = existingPhotoItem?.photoName || '';
-    let photoMime = existingPhotoItem?.photoMime || '';
-    let ratio = existingPhotoItem?.ratio || 1;
-
-    const fileInput = form.querySelector('input[name="newPhotos"]');
-    const newFiles = fileInput?.files ? Array.from(fileInput.files).filter(f => f && f.size) : [];
-    if (newFiles.length) {
-      const f = newFiles[0];
-      const prepared = await prepareAttachmentForUpload(f);
-      const labelDesc = isEmpty ? 'Recibo S-24 Caixa Vazia' : 'Recibo S-24 Donativos Recolhidos';
-      const uploaded = await uploadDriveFile(prepared.blob, movementDriveFileName(newDate, labelDesc, f.name || 'recibo-s24'), newMonth);
-      photoDriveId = uploaded.id;
-      photoName = f.name || 'recibo-s24';
-      photoMime = f.type || 'application/octet-stream';
-      ratio = prepared.ratio || 1;
+    let keptDriveId = '';
+    let keptPhotoName = '';
+    let keptPhotoMime = '';
+    let keptRatio = 1;
+    for (const item of groupItems) {
+      if (item.photoDriveId && !editingRemovedDriveIds.includes(item.photoDriveId)) {
+        keptDriveId = item.photoDriveId;
+        keptPhotoName = item.photoName || 'recibo-s24';
+        keptPhotoMime = item.photoMime || 'application/octet-stream';
+        keptRatio = item.ratio || 1;
+        break;
+      }
     }
 
-    const oldIds = new Set(existingGroup.map(x => String(x.id)));
+    const newFile = fd.get('newPhotos');
+    const labelDesc = isEmptyBox ? 'Recibo S-24 Caixa Vazia' : 'Recibo S-24 Donativos Recolhidos';
+    if (newFile && newFile.size) {
+      if (keptDriveId) {
+        try { await deleteDriveFile(keptDriveId); } catch (err) { console.warn(err); }
+      }
+      const prepared = await prepareAttachmentForUpload(newFile);
+      const uploaded = await uploadDriveFile(prepared.blob, movementDriveFileName(newDate, labelDesc, newFile.name || 'recibo-s24'), newMonth);
+      keptDriveId = uploaded.id;
+      keptPhotoName = newFile.name || 'recibo-s24';
+      keptPhotoMime = newFile.type || 'application/octet-stream';
+      keptRatio = prepared.ratio || 1;
+    } else if (keptDriveId && (newDate !== oldDate || note !== ([...new Set(groupItems.map(x => (x.note || '').trim()).filter(Boolean))].join(' | ')))) {
+      try {
+        await renameDriveFile(keptDriveId, movementDriveFileName(newDate, labelDesc, keptPhotoName));
+        if (newMonth !== oldMonth) {
+          await moveDriveFileToFolder(keptDriveId, await getDriveTargetFolderId(newMonth));
+        }
+      } catch (err) { console.warn(err); }
+    }
+
+    const keptDepositId = groupItems.find(x => x.depositId)?.depositId;
+    const oldIds = new Set(groupItems.map(x => String(x.id)));
     db.transactions = db.transactions.filter(x => !(x.type === 'recolhido' && x.date === oldDate));
 
-    const newIds = [];
-    if (isEmpty) {
-      const idEmpty = Date.now() + Math.random();
-      newIds.push(idEmpty);
-      db.transactions.push({
-        id: idEmpty,
+    const replacementItems = [];
+    if (isEmptyBox) {
+      replacementItems.push({
+        id: Date.now() + Math.random(),
         type: 'recolhido',
         date: newDate,
         amount: 0,
@@ -5572,14 +5661,12 @@ document.getElementById('editTxForm').onsubmit = async e => {
         description: '',
         note,
         photo: '',
-        ...(photoDriveId ? { photoDriveId, photoName, photoMime, ratio } : {})
+        ...(keptDriveId ? { photoDriveId: keptDriveId, ratio: keptRatio, photoName: keptPhotoName, photoMime: keptPhotoMime } : {})
       });
     } else {
       if (obra > 0) {
-        const idObra = existingObra ? existingObra.id : (Date.now() + Math.random());
-        newIds.push(idObra);
-        db.transactions.push({
-          id: idObra,
+        replacementItems.push({
+          id: Date.now() + Math.random(),
           type: 'recolhido',
           date: newDate,
           amount: obra,
@@ -5587,15 +5674,13 @@ document.getElementById('editTxForm').onsubmit = async e => {
           description: '',
           note,
           photo: '',
-          ...(preservedDepositId ? { depositId: preservedDepositId } : {}),
-          ...(photoDriveId ? { photoDriveId, photoName, photoMime, ratio } : {})
+          ...(keptDepositId ? { depositId: keptDepositId } : {}),
+          ...(keptDriveId ? { photoDriveId: keptDriveId, ratio: keptRatio, photoName: keptPhotoName, photoMime: keptPhotoMime } : {})
         });
       }
       if (cong > 0) {
-        const idCong = existingCong ? existingCong.id : (Date.now() + Math.random());
-        newIds.push(idCong);
-        db.transactions.push({
-          id: idCong,
+        replacementItems.push({
+          id: Date.now() + Math.random(),
           type: 'recolhido',
           date: newDate,
           amount: cong,
@@ -5603,29 +5688,26 @@ document.getElementById('editTxForm').onsubmit = async e => {
           description: '',
           note,
           photo: '',
-          ...(preservedDepositId ? { depositId: preservedDepositId } : {}),
-          ...(photoDriveId && obra <= 0 ? { photoDriveId, photoName, photoMime, ratio } : {})
+          ...(keptDepositId ? { depositId: keptDepositId } : {}),
+          ...(keptDriveId && obra <= 0 ? { photoDriveId: keptDriveId, ratio: keptRatio, photoName: keptPhotoName, photoMime: keptPhotoMime } : {})
         });
       }
     }
 
-    if (preservedDepositId && !isEmpty) {
-      const depTx = db.transactions.find(x => String(x.id) === String(preservedDepositId));
-      if (depTx && Array.isArray(depTx.linked)) {
-        depTx.linked = depTx.linked.filter(id => !oldIds.has(String(id))).concat(newIds);
+    const newIds = replacementItems.map(x => x.id);
+    db.transactions.forEach(t => {
+      if (t.type === 'depositado' && Array.isArray(t.linked)) {
+        const hadLinked = t.linked.some(id => oldIds.has(String(id)));
+        t.linked = t.linked.filter(id => !oldIds.has(String(id)));
+        if (hadLinked && !isEmptyBox) t.linked.push(...newIds);
       }
-    }
+    });
 
-    const monthsToPersist = new Set([oldMonth, newMonth]);
-    monthsToPersist.forEach(mk => markMonthDirty(mk));
-
-    if (oldMonth !== newMonth) {
-      db.lastActiveMonth = newMonth;
-      syncMonthUI(newMonth);
-    }
-
+    db.transactions.push(...replacementItems);
+    const affectedMonths = new Set([oldMonth, newMonth].filter(Boolean));
+    affectedMonths.forEach(markMonthDirty);
     closeEditTxModal();
-    await save([...monthsToPersist]);
+    await save([...affectedMonths]);
     if (currentType === 'depositado') updateDepositSuggestion(true);
     return;
   }
@@ -5634,23 +5716,12 @@ document.getElementById('editTxForm').onsubmit = async e => {
   const tx = db.transactions.find(x => String(x.id) === String(editingTxId));
   if (!tx) return;
 
-  const oldMonth = getMonthKeyFromTx(tx);
+  const oldMonth = tx.date ? tx.date.slice(0, 7) : '';
   const newDate = fd.get('date') || tx.date;
-  const newMonth = (newDate || monthNow()).slice(0, 7);
-  const newAmount = Number(fd.get('amount') || 0);
-
-  if (!newDate || newAmount < 0) {
-    alert('Informe uma data válida e um valor válido.');
-    return;
-  }
-
-  for (const driveId of editingRemovedDriveIds) {
-    try { await deleteDriveFile(driveId); } catch (err) { console.warn('Falha ao excluir anexo antigo do Drive:', driveId, err); }
-  }
+  const newMonth = newDate ? newDate.slice(0, 7) : oldMonth;
 
   tx.date = newDate;
-  tx.amount = newAmount;
-  if (fd.has('note')) tx.note = String(fd.get('note') || '').trim();
+  tx.amount = Number(fd.get('amount') || 0);
 
   if (tx.type === 'entrada') {
     const isJ = Boolean(fd.get('isBankInterest'));
@@ -5658,132 +5729,113 @@ document.getElementById('editTxForm').onsubmit = async e => {
     if (isJ) {
       tx.description = 'Juros Bancário';
     } else {
-      const customDesc = String(fd.get('description') || '').trim();
+      const customDesc = (fd.get('description') || '').trim();
       if (!customDesc) {
-        alert('Informe a descrição / tipo da entrada.');
+        alert('Informe a descrição / tipo de entrada.');
         return;
       }
       tx.description = customDesc;
     }
-  } else if (tx.type === 'pagamento') {
-    const desc = String(fd.get('description') || '').trim();
-    if (!desc) {
-      alert('Informe a descrição da despesa.');
-      return;
-    }
-    tx.description = desc;
-    tx.isProjectExpense = Boolean(fd.get('isProjectExpense'));
-  } else if (tx.type === 'betel_fundo') {
-    const mode = fd.get('betelMode') === 'retirar' ? 'retirar' : 'adicionar';
-    tx.betelMode = mode;
-    tx.description = mode === 'retirar' ? 'Retirada / solicitação de Betel' : 'Donativo mantido em Betel (site)';
-  } else if (tx.type === 'transferencia_fundos') {
-    const dir = fd.get('transferDirection') === 'congregacao_para_betel' ? 'congregacao_para_betel' : 'betel_para_congregacao';
-    tx.transferDirection = dir;
-    tx.fund = dir === 'betel_para_congregacao' ? 'Betel → Congregação' : 'Congregação → Betel';
-    tx.description = dir === 'betel_para_congregacao'
+  } else if (fd.get('description') !== null) {
+    tx.description = (fd.get('description') || '').trim();
+  }
+
+  if (fd.get('note') !== null) tx.note = (fd.get('note') || '').trim();
+  if (tx.type === 'pagamento') tx.isProjectExpense = Boolean(fd.get('isProjectExpense'));
+
+  if (tx.type === 'betel_fundo') {
+    tx.betelMode = fd.get('betelMode') === 'retirar' ? 'retirar' : 'adicionar';
+    tx.fund = 'Betel / Congregação';
+    tx.description = tx.betelMode === 'retirar' ? 'Retirada / solicitação de Betel' : 'Donativo mantido em Betel (site)';
+  }
+
+  if (tx.type === 'transferencia_fundos') {
+    tx.transferDirection = fd.get('transferDirection') === 'congregacao_para_betel' ? 'congregacao_para_betel' : 'betel_para_congregacao';
+    tx.fund = tx.transferDirection === 'betel_para_congregacao' ? 'Betel → Congregação' : 'Congregação → Betel';
+    tx.description = tx.transferDirection === 'betel_para_congregacao'
       ? 'Transferência: Fundos Mantidos em Betel → Conta da Congregação'
       : 'Transferência: Conta da Congregação → Fundos Mantidos em Betel';
   }
 
+  for (const did of editingRemovedDriveIds) {
+    try { await deleteDriveFile(did); } catch (err) { console.warn(err); }
+  }
+
+  const driveDesc = tx.description || tx.type || 'Movimentacao';
   const fileInput = form.querySelector('input[name="newPhotos"]');
-  const newFiles = fileInput?.files ? Array.from(fileInput.files).filter(f => f && f.size) : [];
-  if (newFiles.length) {
-    const supportsMulti = tx.type === 'pagamento' || tx.type === 'entrada';
-    if (supportsMulti) {
-      if (!Array.isArray(tx.photos)) tx.photos = [];
-      const startIndex = tx.photos.length;
-      for (let idx = 0; idx < newFiles.length; idx++) {
-        const f = newFiles[idx];
-        const prepared = await prepareAttachmentForUpload(f);
-        const uploaded = await uploadDriveFile(
-          prepared.blob,
-          movementDriveFileName(newDate, tx.description || tx.type, f.name || 'comprovante', startIndex + idx + 1),
-          newMonth
-        );
-        tx.photos.push({
-          driveFileId: uploaded.id,
-          name: f.name,
-          mimeType: f.type || 'application/octet-stream',
-          width: prepared.width,
-          height: prepared.height,
-          ratio: prepared.ratio
-        });
-      }
-      tx.photo = '';
-    } else {
-      const f = newFiles[0];
+  const files = fileInput?.files ? Array.from(fileInput.files).filter(f => f && f.size) : [];
+
+  if (tx.type === 'pagamento' || tx.type === 'entrada') {
+    if (!Array.isArray(tx.photos)) tx.photos = [];
+    const startIdx = tx.photos.length + 1;
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
       const prepared = await prepareAttachmentForUpload(f);
-      const uploaded = await uploadDriveFile(
-        prepared.blob,
-        movementDriveFileName(newDate, tx.description || tx.type, f.name || 'comprovante'),
-        newMonth
-      );
-      tx.photoDriveId = uploaded.id;
+      const uploaded = await uploadDriveFile(prepared.blob, movementDriveFileName(tx.date, driveDesc, f.name || 'comprovante', startIdx + i), newMonth);
+      tx.photos.push({
+        driveFileId: uploaded.id,
+        name: f.name,
+        mimeType: f.type || 'application/octet-stream',
+        width: prepared.width,
+        height: prepared.height,
+        ratio: prepared.ratio
+      });
+    }
+    if (tx.photos.length) tx.photo = '';
+  } else {
+    if (files.length > 0) {
+      if (tx.photoDriveId && !editingRemovedDriveIds.includes(tx.photoDriveId)) {
+        try { await deleteDriveFile(tx.photoDriveId); } catch (err) { console.warn(err); }
+      }
+      const f = files[0];
+      const prepared = await prepareAttachmentForUpload(f);
+      const uploaded = await uploadDriveFile(prepared.blob, movementDriveFileName(tx.date, driveDesc, f.name || 'comprovante'), newMonth);
       tx.photo = '';
+      tx.photoDriveId = uploaded.id;
       tx.photoName = f.name || 'comprovante';
       tx.photoMime = f.type || 'application/octet-stream';
-      tx.ratio = prepared.ratio || 1;
+    } else if (tx.photoDriveId && !editingRemovedDriveIds.includes(tx.photoDriveId)) {
+      try {
+        await renameDriveFile(tx.photoDriveId, movementDriveFileName(tx.date, driveDesc, tx.photoName || 'comprovante.jpg'));
+        if (newMonth && newMonth !== oldMonth) {
+          await moveDriveFileToFolder(tx.photoDriveId, await getDriveTargetFolderId(newMonth));
+        }
+      } catch (err) { console.warn(err); }
     }
   }
 
-  const monthsToPersist = new Set([oldMonth, newMonth]);
-  monthsToPersist.forEach(mk => markMonthDirty(mk));
-
-  if (oldMonth !== newMonth) {
-    db.lastActiveMonth = newMonth;
-    syncMonthUI(newMonth);
-  }
-
+  const affectedMonths = new Set([oldMonth, newMonth].filter(Boolean));
+  affectedMonths.forEach(markMonthDirty);
   closeEditTxModal();
-  await save([...monthsToPersist]);
+  await save([...affectedMonths]);
   if (currentType === 'depositado') updateDepositSuggestion(true);
 };
 
-function renderPlannedGoalsSummaryOnContas() {
-  const container = document.getElementById('plannedGoalsSummaryList');
-  const pill = document.getElementById('plannedGoalsTotalPill');
-  const goals = db.plannedExpenses || [];
-  const totalReserved = getPlannedGoalsReservedTotal();
-  if (pill) pill.textContent = `Total reservado: ${money(totalReserved)}`;
-  if (!container) return;
+window.removeTx = async id => {
+  const tx = db.transactions.find(x => String(x.id) === String(id));
+  if (!tx) return;
+  const remMonth = tx.date ? tx.date.slice(0, 7) : (document.getElementById('monthView')?.value || monthNow());
 
-  if (!goals.length) {
-    container.innerHTML = '<p class="muted" style="margin:0">Nenhuma grande despesa prevista cadastrada. Você pode criar metas (como "Compra do Ar Condicionado") na aba <b>Configurações</b>.</p>';
-    return;
+  const driveIds = new Set();
+  if (tx.photoDriveId) driveIds.add(tx.photoDriveId);
+  (tx.photos || []).forEach(p => { if (p.driveFileId) driveIds.add(p.driveFileId); });
+  for (const did of driveIds) {
+    try { await deleteDriveFile(did); } catch (err) { console.warn(err); }
   }
 
-  container.innerHTML = goals.map(g => {
-    const target = Number(g.targetAmount || 0);
-    const saved = Number(g.savedAmount || 0);
-    const pct = target > 0 ? Math.min(100, (saved / target) * 100) : 0;
-    const missing = Math.max(0, target - saved);
-    const prazoTxt = g.targetDate ? ` · Meta até ${formatMonthLabel(g.targetDate)}` : '';
-    return `<div class="goal-card">
-      <div class="goal-top">
-        <div>
-          <b>${escapeHtml(g.title)}</b>
-          <div class="muted" style="font-size:12.5px">Acumulado: <b>${money(saved)}</b> de ${money(target)}${prazoTxt} · Falta: ${money(missing)}</div>
-        </div>
-        <span class="pill ${pct >= 100 ? 'green' : 'blue'}">${pct.toFixed(0)}%</span>
-      </div>
-      <div class="progress-track">
-        <div class="progress-fill ${pct >= 100 ? 'done' : ''}" style="width:${pct.toFixed(1)}%"></div>
-      </div>
-    </div>`;
-  }).join('');
-}
-
-window.removeTx = async function(id) {
-  const t = db.transactions.find(x => String(x.id) === String(id));
-  if (t?.type === 'recolhido' && t.date) {
-    await window.removeRecolhidoGroup(t.date);
-    return;
+  if (tx.type === 'depositado' && Array.isArray(tx.linked)) {
+    tx.linked.forEach(lid => {
+      const rec = db.transactions.find(y => String(y.id) === String(lid));
+      if (rec) delete rec.depositId;
+    });
+  } else if (tx.type === 'recolhido') {
+    db.transactions.forEach(t => {
+      if (t.type === 'depositado' && Array.isArray(t.linked)) {
+        t.linked = t.linked.filter(lid => String(lid) !== String(tx.id));
+      }
+    });
   }
-  if (t?.type === 'depositado') (t.linked || []).forEach(i => { let x = db.transactions.find(y => y.id === i); if (x) delete x.depositId; });
-  if (t?.photoDriveId) { try { await deleteDriveFile(t.photoDriveId); } catch (err) { console.warn('Não foi possível excluir anexo do Drive:', err); } }
-  for (const ph of t?.photos || []) if (ph.driveFileId) { try { await deleteDriveFile(ph.driveFileId); } catch (err) { console.warn('Não foi possível excluir anexo do Drive:', err); } }
-  const remMonth = t?.date ? t.date.slice(0, 7) : (document.getElementById('monthView')?.value || monthNow());
+
   markMonthDirty(remMonth);
   db.transactions = db.transactions.filter(x => String(x.id) !== String(id));
   await save(remMonth);
@@ -5793,173 +5845,84 @@ window.removeTx = async function(id) {
 document.getElementById('clearMonthAttachmentsBtn').onclick = async () => {
   const m = document.getElementById('monthView').value || db.lastActiveMonth || monthNow();
   const monthTxs = db.transactions.filter(x => x.date && x.date.startsWith(m));
-  const totalAttachments = monthTxs.reduce((acc, x) => acc + getTxPhotoCount(x), 0);
-  if (!totalAttachments) {
-    alert(`Não há anexos/comprovantes nas movimentações de ${formatMonthLabel(m)}.`);
+  const monthPrep = (db.monthlyPrepDocs || []).filter(d => d.month === m);
+  if (!monthTxs.length && !monthPrep.length) {
+    alert('Não há transações ou anexos de preparação neste mês.');
     return;
   }
-  if (!confirm(`Deseja apagar todos os ${totalAttachments} anexo(s) das transações de ${formatMonthLabel(m)}? As transações e valores serão mantidos.`)) {
-    return;
+  if (!confirm(`Deseja realmente apagar todos os comprovantes e anexos de preparação do mês ${formatMonthLabel(m)}? As movimentações em dinheiro e valores serão mantidos.`)) return;
+
+  const driveIds = new Set();
+  monthTxs.forEach(tx => {
+    if (tx.photoDriveId) driveIds.add(tx.photoDriveId);
+    (tx.photos || []).forEach(p => { if (p.driveFileId) driveIds.add(p.driveFileId); });
+    tx.photo = '';
+    tx.photoDriveId = '';
+    tx.photoName = '';
+    tx.photoMime = '';
+    tx.photos = [];
+  });
+  monthPrep.forEach(d => {
+    if (d.driveFileId) driveIds.add(d.driveFileId);
+  });
+  for (const did of driveIds) {
+    try { await deleteDriveFile(did); } catch (err) { console.warn(err); }
   }
-  for (const x of monthTxs) {
-    if (x.photoDriveId) { try { await deleteDriveFile(x.photoDriveId); } catch (err) { console.warn(err); } }
-    for (const ph of x.photos || []) if (ph.driveFileId) { try { await deleteDriveFile(ph.driveFileId); } catch (err) { console.warn(err); } }
-    x.photo = ''; x.photoDriveId = ''; x.photoName = ''; x.photoMime = ''; x.photos = [];
-  }
+
+  db.monthlyPrepDocs = (db.monthlyPrepDocs || []).filter(d => d.month !== m);
   markMonthDirty(m);
   await save(m);
-  alert('Todos os anexos do mês selecionado foram apagados.');
+  alert(`Anexos do mês ${formatMonthLabel(m)} apagados com sucesso.`);
 };
 
 document.getElementById('clearMonthTransactionsBtn').onclick = async () => {
   const m = document.getElementById('monthView').value || db.lastActiveMonth || monthNow();
   const monthTxs = db.transactions.filter(x => x.date && x.date.startsWith(m));
   if (!monthTxs.length) {
-    alert(`Não há transações registradas em ${formatMonthLabel(m)}.`);
+    alert('Não há transações neste mês para apagar.');
     return;
   }
-  const monthText = formatMonthLabel(m);
-  const firstConfirm = confirm(`1ª Confirmação: Deseja realmente apagar TODAS as ${monthTxs.length} transação(ões) de ${monthText}?`);
-  if (!firstConfirm) return;
+  if (!confirm(`Deseja realmente apagar TODAS as ${monthTxs.length} transações do mês ${formatMonthLabel(m)}? Esta ação não pode ser desfeita.`)) return;
 
-  const secondConfirm = confirm(`2ª Confirmação (Ação Irreversível): Tem certeza absoluta que deseja excluir permanentemente todas as transações e comprovantes de ${monthText}?`);
-  if (!secondConfirm) return;
-
-  const removedIds = new Set(monthTxs.map(x => x.id));
-  for (const x of monthTxs) {
-    if (x.photoDriveId) { try { await deleteDriveFile(x.photoDriveId); } catch (err) { console.warn(err); } }
-    for (const ph of x.photos || []) if (ph.driveFileId) { try { await deleteDriveFile(ph.driveFileId); } catch (err) { console.warn(err); } }
-  }
-  db.transactions = db.transactions.filter(x => !(x.date && x.date.startsWith(m)));
-  db.transactions.forEach(x => {
-    if (x.depositId && removedIds.has(x.depositId)) delete x.depositId;
+  const driveIds = new Set();
+  monthTxs.forEach(tx => {
+    if (tx.photoDriveId) driveIds.add(tx.photoDriveId);
+    (tx.photos || []).forEach(p => { if (p.driveFileId) driveIds.add(p.driveFileId); });
   });
-  deletedMonths.add(m);
-  dirtyMonths.add(m);
+  for (const did of driveIds) {
+    try { await deleteDriveFile(did); } catch (err) { console.warn(err); }
+  }
+
+  db.transactions = db.transactions.filter(x => !(x.date && x.date.startsWith(m)));
+  markMonthDirty(m);
   await save(m);
   if (currentType === 'depositado') updateDepositSuggestion(true);
-  alert(`Todas as transações de ${monthText} foram apagadas.`);
+  alert(`Todas as transações do mês ${formatMonthLabel(m)} foram apagadas.`);
 };
-
-/* =========================================================
-   CONFIGURAÇÕES (RESUMOS + SALVAMENTOS + DESPESAS FREQUENTES)
-   ========================================================= */
-const tplIsInstallmentInput = document.getElementById('tplIsInstallmentInput');
-const tplInstallmentFieldsWrap = document.getElementById('tplInstallmentFieldsWrap');
-if (tplIsInstallmentInput && tplInstallmentFieldsWrap) {
-  const syncTplInstallmentUI = () => {
-    const checked = tplIsInstallmentInput.checked;
-    tplInstallmentFieldsWrap.classList.toggle('hidden', !checked);
-    const sIn = tplInstallmentFieldsWrap.querySelector('input[name="startInstallment"]');
-    const tIn = tplInstallmentFieldsWrap.querySelector('input[name="totalInstallments"]');
-    if (sIn) sIn.required = checked;
-    if (tIn) tIn.required = checked;
-  };
-  tplIsInstallmentInput.onchange = syncTplInstallmentUI;
-  syncTplInstallmentUI();
-}
-
-document.getElementById('expenseTemplateForm').onsubmit = async e => {
-  e.preventDefault();
-  const form = e.target;
-  const fd = new FormData(form);
-  const title = (fd.get('title') || '').trim();
-  const defaultAmount = Math.max(0, Number(fd.get('defaultAmount') || 0));
-  const isProjectExpense = Boolean(fd.get('isProjectExpense'));
-  const isInstallment = Boolean(fd.get('isInstallment'));
-  const startMonth = fd.get('startMonth') || document.getElementById('monthView')?.value || monthNow();
-  const startInstallment = Math.max(1, parseInt(fd.get('startInstallment') || '1', 10));
-  const totalInstallments = Math.max(2, parseInt(fd.get('totalInstallments') || '2', 10));
-
-  if (!title) {
-    alert('Informe o nome / descrição da despesa.');
-    return;
-  }
-  if (isInstallment && startInstallment > totalInstallments) {
-    alert('A parcela inicial não pode ser maior que o total de parcelas.');
-    return;
-  }
-
-  db.expenseTemplates.push({
-    id: 'tpl-' + Date.now() + Math.random(),
-    title,
-    defaultAmount,
-    isProjectExpense,
-    isInstallment,
-    startMonth,
-    startInstallment,
-    totalInstallments
-  });
-  await save();
-  form.reset();
-  if (tplIsInstallmentInput && tplInstallmentFieldsWrap) {
-    tplInstallmentFieldsWrap.classList.add('hidden');
-  }
-  const tplStartIn = document.getElementById('tplStartMonthInput');
-  if (tplStartIn) tplStartIn.value = document.getElementById('monthView')?.value || monthNow();
-};
-
-window.removeExpenseTemplate = async function(id) {
-  if (!confirm('Deseja excluir esta despesa frequente?')) return;
-  db.expenseTemplates = (db.expenseTemplates || []).filter(t => String(t.id) !== String(id));
-  await save();
-};
-
-function renderExpenseTemplates() {
-  const m = document.getElementById('monthView')?.value || db.lastActiveMonth || monthNow();
-  const sumExp = document.getElementById('accSummaryExpenses');
-  const list = db.expenseTemplates || [];
-  if (sumExp) {
-    sumExp.textContent = list.length ? `${list.length} despesa(s) salva(s) para sugestão` : 'Nenhuma despesa frequente salva';
-  }
-  const el = document.getElementById('expenseTemplatesList');
-  if (!el) return;
-  if (!list.length) {
-    el.innerHTML = '<p class="muted" style="margin:0">Nenhuma despesa frequente ou parcelada salva ainda.</p>';
-    return;
-  }
-  el.innerHTML = list.map(tpl => {
-    const labelInCurrentMonth = getExpenseSuggestionLabel(tpl, m);
-    const parcelInfo = tpl.isInstallment
-      ? `Parcelada (${tpl.startInstallment}/${tpl.totalInstallments} a partir de ${formatMonthLabel(tpl.startMonth)}) · No mês consultado: <b>${labelInCurrentMonth ? escapeHtml(labelInCurrentMonth) : 'Fora do período'}</b>`
-      : 'Despesa recorrente / comum';
-    const valTxt = Number(tpl.defaultAmount || 0) > 0 ? ` · Valor padrão: <b>${money(tpl.defaultAmount)}</b>` : '';
-    const gpTag = tpl.isProjectExpense ? ' <span class="pill amber">GP</span>' : '';
-    return `<div class="transaction">
-      <div>
-        <b>${escapeHtml(tpl.title)}</b>${gpTag}
-        <div class="muted" style="font-size:12.5px">${parcelInfo}${valTxt}</div>
-      </div>
-      <div style="text-align:right">
-        <button type="button" class="danger" style="padding:6px 10px" onclick="removeExpenseTemplate('${tpl.id}')">Excluir</button>
-      </div>
-    </div>`;
-  }).join('');
-}
 
 document.getElementById('openingBalancesForm').onsubmit = async e => {
   e.preventDefault();
-  const openMonthVal = document.getElementById('openingMonthInput').value || monthNow();
-  const congInitVal = Number(document.getElementById('congregationOpeningInput').value || 0);
-  const betelInitVal = Number(document.getElementById('betelOpeningInput').value || 0);
+  const fd = new FormData(e.target);
+  const openM = fd.get('openingMonth') || db.openingMonth || monthNow();
+  const congOpen = Number(fd.get('congregationOpeningBalance') || 0);
+  const betelOpen = Number(fd.get('betelOpeningBalance') || 0);
 
-  db.openingMonth = openMonthVal;
-  db.congregationOpeningBalance = congInitVal;
-  db.betelOpeningBalance = betelInitVal;
-  await save();
-  alert('Saldos iniciais da Congregação e de Betel salvos na nuvem.');
+  db.openingMonth = openM;
+  db.congregationOpeningBalance = congOpen;
+  db.betelOpeningBalance = betelOpen;
+  markMonthDirty(openM);
+  await save(openM);
+  alert('Saldos iniciais salvos com sucesso!');
 };
 
 document.getElementById('monthlyLimitForm').onsubmit = async e => {
   e.preventDefault();
-  const rawVal = Number(document.getElementById('monthlyExpenseLimitInput').value || 0);
-  if (rawVal < 0) {
-    alert('Informe um valor igual ou maior que zero.');
-    return;
-  }
-  db.monthlyExpenseLimit = rawVal;
-  await save();
-  alert('Previsão mensal de gastos salva na nuvem.');
+  const fd = new FormData(e.target);
+  db.monthlyExpenseLimit = Math.max(0, Number(fd.get('monthlyExpenseLimit') || 0));
+  const activeM = document.getElementById('monthView')?.value || db.lastActiveMonth || monthNow();
+  markMonthDirty(activeM);
+  await save(activeM);
+  alert('Previsão mensal de gastos salva com sucesso!');
 };
 
 document.getElementById('plannedExpenseForm').onsubmit = async e => {
@@ -5970,1097 +5933,1108 @@ document.getElementById('plannedExpenseForm').onsubmit = async e => {
   const targetAmount = Number(fd.get('targetAmount') || 0);
   const targetDate = fd.get('targetDate') || '';
   const savedAmount = Math.max(0, Number(fd.get('savedAmount') || 0));
-
   if (!title || targetAmount <= 0) {
-    alert('Informe o nome da grande despesa e um valor alvo maior que zero.');
+    alert('Informe o nome e o valor alvo da grande despesa.');
     return;
   }
-
   db.plannedExpenses.push({
-    id: 'goal-' + Date.now() + Math.random(),
+    id: 'goal-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
     title,
     targetAmount,
     savedAmount,
     targetDate
   });
-  await save();
+  const activeM = document.getElementById('monthView')?.value || db.lastActiveMonth || monthNow();
+  markMonthDirty(activeM);
+  await save(activeM);
   form.reset();
 };
 
 window.adjustPlannedGoal = async function(goalId, mode) {
-  const input = document.getElementById(`goalAdjustInput-${goalId}`);
-  if (!input) return;
-  const delta = Number(input.value || 0);
-  if (isNaN(delta) || delta <= 0) {
-    alert('Digite um valor maior que zero para adicionar ou retirar.');
+  const input = document.getElementById(`goalAdjustInput_${goalId}`);
+  const val = Number(input?.value || 0);
+  if (!val || val <= 0) {
+    alert('Informe um valor maior que zero para adicionar ou retirar.');
     return;
   }
-  const goal = db.plannedExpenses.find(g => String(g.id) === String(goalId));
+  const goal = (db.plannedExpenses || []).find(g => String(g.id) === String(goalId));
   if (!goal) return;
-
   if (mode === 'add') {
-    goal.savedAmount = Number(goal.savedAmount || 0) + delta;
+    goal.savedAmount = Number(goal.savedAmount || 0) + val;
   } else {
-    goal.savedAmount = Math.max(0, Number(goal.savedAmount || 0) - delta);
+    goal.savedAmount = Math.max(0, Number(goal.savedAmount || 0) - val);
   }
-  input.value = '';
-  await save();
+  if (input) input.value = '';
+  const activeM = document.getElementById('monthView')?.value || db.lastActiveMonth || monthNow();
+  markMonthDirty(activeM);
+  await save(activeM);
 };
 
 window.removePlannedGoal = async function(goalId) {
-  if (!confirm('Deseja excluir esta meta de grande despesa prevista?')) return;
+  if (!confirm('Deseja remover esta grande despesa prevista?')) return;
   db.plannedExpenses = (db.plannedExpenses || []).filter(g => String(g.id) !== String(goalId));
-  await save();
+  const activeM = document.getElementById('monthView')?.value || db.lastActiveMonth || monthNow();
+  markMonthDirty(activeM);
+  await save(activeM);
 };
 
-function renderSettingsBudgetAndGoals() {
-  const openMonthIn = document.getElementById('openingMonthInput');
-  const congOpenIn = document.getElementById('congregationOpeningInput');
-  const betelOpenIn = document.getElementById('betelOpeningInput');
-  const limitIn = document.getElementById('monthlyExpenseLimitInput');
+function renderPlannedGoalsSummaryOnContas() {
+  const goals = db.plannedExpenses || [];
+  const totalReserved = getPlannedGoalsReservedTotal();
+  const pill = document.getElementById('plannedGoalsTotalPill');
+  if (pill) pill.textContent = `Total reservado: ${money(totalReserved)}`;
 
-  if (openMonthIn) openMonthIn.value = db.openingMonth || monthNow();
-  if (congOpenIn) congOpenIn.value = Number(db.congregationOpeningBalance || 0);
-  if (betelOpenIn) betelOpenIn.value = Number(db.betelOpeningBalance || 0);
-  if (limitIn) limitIn.value = Number(db.monthlyExpenseLimit || 0);
+  const listEl = document.getElementById('plannedGoalsSummaryList');
+  if (!listEl) return;
+  if (!goals.length) {
+    listEl.innerHTML = '<p class="muted" style="margin:0;font-size:13.5px">Nenhuma grande despesa prevista cadastrada. Você pode cadastrar na aba <b>Configurações</b>.</p>';
+    return;
+  }
+  listEl.innerHTML = goals.map(g => {
+    const pct = g.targetAmount > 0 ? Math.min(100, (Number(g.savedAmount || 0) / Number(g.targetAmount)) * 100) : 0;
+    const done = pct >= 100;
+    return `<div class="goal-card">
+      <div class="goal-top">
+        <div>
+          <strong>${escapeHtml(g.title)}</strong>
+          ${g.targetDate ? `<span class="pill gray" style="margin-left:6px">Meta: ${escapeHtml(formatMonthLabel(g.targetDate))}</span>` : ''}
+          <div class="muted" style="font-size:12.5px;margin-top:3px">
+            Reservado: <b>${money(g.savedAmount)}</b> de <b>${money(g.targetAmount)}</b> (${pct.toFixed(0)}%)
+          </div>
+        </div>
+        <span class="pill ${done ? 'green' : 'blue'}">${done ? 'Concluída' : 'Em andamento'}</span>
+      </div>
+      <div class="progress-track"><div class="progress-fill ${done ? 'done' : ''}" style="width:${pct.toFixed(1)}%"></div></div>
+    </div>`;
+  }).join('');
+}
+
+function renderSettingsBudgetAndGoals() {
+  const openMInput = document.getElementById('openingMonthInput');
+  const congOpenInput = document.getElementById('congregationOpeningInput');
+  const betelOpenInput = document.getElementById('betelOpeningInput');
+  if (openMInput) openMInput.value = db.openingMonth || monthNow();
+  if (congOpenInput) congOpenInput.value = Number(db.congregationOpeningBalance || 0) ? Number(db.congregationOpeningBalance).toFixed(2) : '';
+  if (betelOpenInput) betelOpenInput.value = Number(db.betelOpeningBalance || 0) ? Number(db.betelOpeningBalance).toFixed(2) : '';
 
   const sumOpen = document.getElementById('accSummaryOpening');
   if (sumOpen) {
-    sumOpen.textContent = `Ref.: ${formatMonthLabel(db.openingMonth || monthNow())} · Congregação: ${money(db.congregationOpeningBalance)} · Betel: ${money(db.betelOpeningBalance)}`;
+    sumOpen.textContent = `Congregação: ${money(db.congregationOpeningBalance || 0)} · Betel: ${money(db.betelOpeningBalance || 0)}`;
+  }
+
+  const limitInput = document.getElementById('monthlyExpenseLimitInput');
+  if (limitInput) {
+    limitInput.value = Number(db.monthlyExpenseLimit || 0) > 0 ? Number(db.monthlyExpenseLimit).toFixed(2) : '';
   }
   const sumLimit = document.getElementById('accSummaryLimit');
   if (sumLimit) {
-    sumLimit.textContent = Number(db.monthlyExpenseLimit || 0) > 0 ? `Limite atual: ${money(db.monthlyExpenseLimit)} / mês` : 'Nenhum limite definido';
+    sumLimit.textContent = Number(db.monthlyExpenseLimit || 0) > 0
+      ? `Previsão atual: ${money(db.monthlyExpenseLimit)} / mês`
+      : 'Nenhum limite definido';
   }
-  const sumGoals = document.getElementById('accSummaryGoals');
+
   const goals = db.plannedExpenses || [];
+  const sumGoals = document.getElementById('accSummaryGoals');
   if (sumGoals) {
-    sumGoals.textContent = `${goals.length} meta(s) · Total reservado: ${money(getPlannedGoalsReservedTotal())}`;
+    sumGoals.textContent = goals.length
+      ? `${goals.length} meta(s) · Total reservado: ${money(getPlannedGoalsReservedTotal())}`
+      : 'Nenhuma meta cadastrada';
   }
 
   const listEl = document.getElementById('plannedExpensesList');
   if (!listEl) return;
   if (!goals.length) {
-    listEl.innerHTML = '<p class="muted" style="margin:0">Nenhuma grande despesa prevista cadastrada ainda.</p>';
+    listEl.innerHTML = '<p class="muted" style="margin:0;font-size:13.5px">Nenhuma grande despesa cadastrada ainda.</p>';
     return;
   }
-
   listEl.innerHTML = goals.map(g => {
-    const target = Number(g.targetAmount || 0);
-    const saved = Number(g.savedAmount || 0);
-    const pct = target > 0 ? Math.min(100, (saved / target) * 100) : 0;
-    const missing = Math.max(0, target - saved);
-    const prazoTxt = g.targetDate ? ` · Prazo: ${formatMonthLabel(g.targetDate)}` : '';
-
+    const pct = g.targetAmount > 0 ? Math.min(100, (Number(g.savedAmount || 0) / Number(g.targetAmount)) * 100) : 0;
+    const done = pct >= 100;
     return `<div class="goal-card">
       <div class="goal-top">
         <div>
           <strong style="font-size:15px">${escapeHtml(g.title)}</strong>
-          <div class="muted" style="font-size:12.5px;margin-top:2px">
-            Guardado: <b>${money(saved)}</b> / Meta: <b>${money(target)}</b> · Falta: <b>${money(missing)}</b>${prazoTxt}
+          ${g.targetDate ? `<span class="pill gray" style="margin-left:6px">Meta: ${escapeHtml(formatMonthLabel(g.targetDate))}</span>` : ''}
+          <div class="muted" style="font-size:13px;margin-top:4px">
+            Guardado: <b>${money(g.savedAmount)}</b> / Meta: <b>${money(g.targetAmount)}</b> (${pct.toFixed(1)}%)
           </div>
         </div>
-        <div style="display:flex;align-items:center;gap:8px">
-          <span class="pill ${pct >= 100 ? 'green' : 'blue'}">${pct.toFixed(0)}%</span>
-          <button type="button" class="danger" style="padding:5px 9px;font-size:12px" onclick="removePlannedGoal('${g.id}')">Excluir</button>
-        </div>
+        <button type="button" class="danger" style="padding:6px 10px;font-size:12px" onclick="removePlannedGoal('${g.id}')">Excluir</button>
       </div>
-      <div class="progress-track">
-        <div class="progress-fill ${pct >= 100 ? 'done' : ''}" style="width:${pct.toFixed(1)}%"></div>
-      </div>
+      <div class="progress-track"><div class="progress-fill ${done ? 'done' : ''}" style="width:${pct.toFixed(1)}%"></div></div>
       <div class="goal-adjust-form">
-        <input type="number" step="0.01" min="0.01" id="goalAdjustInput-${g.id}" placeholder="Valor R$">
-        <button type="button" class="success" style="padding:7px 11px;font-size:12.5px" onclick="adjustPlannedGoal('${g.id}', 'add')">+ Adicionar valor</button>
-        <button type="button" class="secondary" style="padding:7px 11px;font-size:12.5px" onclick="adjustPlannedGoal('${g.id}', 'sub')">- Retirar valor</button>
+        <input id="goalAdjustInput_${g.id}" type="number" step="0.01" min="0.01" placeholder="Valor (R$)">
+        <button type="button" class="success" style="padding:7px 12px;font-size:12.5px" onclick="adjustPlannedGoal('${g.id}', 'add')">+ Guardar valor</button>
+        <button type="button" class="warning" style="padding:7px 12px;font-size:12.5px" onclick="adjustPlannedGoal('${g.id}', 'sub')">- Retirar valor</button>
       </div>
     </div>`;
   }).join('');
 }
 
-
-function getCollectionDates(m) {
-  if (!m || !/^\d{4}-\d{2}$/.test(m)) return [];
-  const [ys, ms] = m.split('-');
-  const y = Number(ys), mo = Number(ms) - 1;
-  const lastDay = new Date(y, mo + 1, 0).getDate();
-  const days = [];
-  for (let d = 1; d <= lastDay; d++) {
-    const wd = new Date(y, mo, d).getDay();
-    if (wd === 4 || wd === 6) days.push(d); // Quinta (4) e Sábado (6)
-  }
-  return days.map(d => `${ys}-${String(ms).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
-}
-
-function getMonthMovementStats(m) {
-  const txMonth = db.transactions.filter(x => x.date && x.date.startsWith(m));
-  const expectedCollectionDates = getCollectionDates(m);
-  const collectedUniqueDates = new Set(txMonth.filter(x => x.type === 'recolhido' && x.date).map(x => x.date));
-  const collectedDone = collectedUniqueDates.size;
-  const collectedTotal = expectedCollectionDates.length;
-  const collectedMissing = Math.max(0, collectedTotal - collectedDone);
-
-  const expectedDepositDates = getDepositDates(m);
-  const depositTxs = txMonth.filter(x => x.type === 'depositado');
-  const depositDone = depositTxs.length;
-  const depositTotal = expectedDepositDates.length;
-  const depositMissing = Math.max(0, depositTotal - depositDone);
-
-  const expenseTxs = txMonth.filter(x => x.type === 'pagamento');
-  const expenseCount = expenseTxs.length;
-
-  return {
-    collectedDone,
-    collectedTotal,
-    collectedMissing,
-    depositDone,
-    depositTotal,
-    depositMissing,
-    expenseCount
+const tplInstallmentChk = document.getElementById('tplIsInstallmentInput');
+const tplInstallmentWrap = document.getElementById('tplInstallmentFieldsWrap');
+if (tplInstallmentChk && tplInstallmentWrap) {
+  tplInstallmentChk.onchange = () => {
+    tplInstallmentWrap.classList.toggle('hidden', !tplInstallmentChk.checked);
   };
 }
 
-const FINAL_IMPRESSO_CATS = new Set(['contas_extrato_betel', 'contas_agradecimento']);
+document.getElementById('expenseTemplateForm').onsubmit = async e => {
+  e.preventDefault();
+  const form = e.target;
+  const fd = new FormData(form);
+  const title = (fd.get('title') || '').trim();
+  const defaultAmount = Math.max(0, Number(fd.get('defaultAmount') || 0));
+  const isProjectExpense = Boolean(fd.get('isProjectExpense'));
+  const isInstallment = Boolean(fd.get('isInstallment'));
+  const startMonth = fd.get('startMonth') || (document.getElementById('monthView')?.value || monthNow());
+  const startInstallment = Math.max(1, Number(fd.get('startInstallment') || 1));
+  const totalInstallments = Math.max(2, Number(fd.get('totalInstallments') || 2));
 
-function getMonthPrintableChecklist(m) {
-  const txMonth = db.transactions.filter(x => x.date && x.date.startsWith(m));
-  const prepMonth = (db.monthlyPrepDocs || []).filter(d => d.month === m);
-  const currDocsMonth = (db.currentDocs || []).filter(d => isCurrentDocActiveInMonth(d, m));
-  const permDocsAddedInMonth = (db.permanentDocs || []).filter(d => d.date && d.date.startsWith(m));
+  if (!title) {
+    alert('Informe o nome / descrição da despesa.');
+    return;
+  }
+  if (isInstallment && startInstallment > totalInstallments) {
+    alert('A parcela do mês de referência não pode ser maior que o total de parcelas.');
+    return;
+  }
 
+  db.expenseTemplates.push({
+    id: 'tpl-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+    title,
+    defaultAmount,
+    isProjectExpense,
+    isInstallment,
+    startMonth,
+    startInstallment,
+    totalInstallments
+  });
+
+  const activeM = document.getElementById('monthView')?.value || db.lastActiveMonth || monthNow();
+  markMonthDirty(activeM);
+  await save(activeM);
+  form.reset();
+  if (tplInstallmentWrap) tplInstallmentWrap.classList.add('hidden');
+  if (currentType === 'pagamento') renderFields();
+};
+
+window.removeExpenseTemplate = async function(tplId) {
+  if (!confirm('Deseja remover esta despesa das sugestões?')) return;
+  db.expenseTemplates = (db.expenseTemplates || []).filter(t => String(t.id) !== String(tplId));
+  const activeM = document.getElementById('monthView')?.value || db.lastActiveMonth || monthNow();
+  markMonthDirty(activeM);
+  await save(activeM);
+  if (currentType === 'pagamento') renderFields();
+};
+
+function renderExpenseTemplates() {
+  const m = document.getElementById('monthView')?.value || db.lastActiveMonth || monthNow();
+  const tpls = db.expenseTemplates || [];
+  const sumExp = document.getElementById('accSummaryExpenses');
+  if (sumExp) {
+    sumExp.textContent = tpls.length
+      ? `${tpls.length} despesa(s) salva(s) para sugestão rápida`
+      : 'Nenhuma despesa salva';
+  }
+
+  const listEl = document.getElementById('expenseTemplatesList');
+  if (!listEl) return;
+  if (!tpls.length) {
+    listEl.innerHTML = '<p class="muted" style="margin:0;font-size:13.5px">Nenhuma despesa frequente ou parcelada cadastrada ainda.</p>';
+    return;
+  }
+  listEl.innerHTML = `<table><thead><tr><th>Despesa</th><th>Parcelamento em ${escapeHtml(formatMonthLabel(m))}</th><th>Valor padrão</th><th>Tipo</th><th>Ação</th></tr></thead><tbody>` +
+    tpls.map(t => {
+      const curLabel = getExpenseSuggestionLabel(t, m);
+      const instInfo = t.isInstallment
+        ? (curLabel ? `<span class="pill blue">${escapeHtml(curLabel)}</span>` : '<span class="pill gray">Fora do período de parcelas</span>')
+        : '<span class="pill gray">Recorrente / Avulsa</span>';
+      const typeBadges = t.isProjectExpense ? '<span class="pill amber">GP</span>' : '<span class="pill gray">G</span>';
+      return `<tr>
+        <td><b>${escapeHtml(t.title)}</b></td>
+        <td>${instInfo}</td>
+        <td>${Number(t.defaultAmount || 0) > 0 ? money(t.defaultAmount) : '<span class="muted">Livre</span>'}</td>
+        <td>${typeBadges}</td>
+        <td><button type="button" class="danger" style="padding:5px 9px;font-size:12px" onclick="removeExpenseTemplate('${t.id}')">Excluir</button></td>
+      </tr>`;
+    }).join('') + '</tbody></table>';
+}
+
+document.getElementById('resolutionForm').onsubmit = async e => {
+  e.preventDefault();
+  const form = e.target;
+  const fd = new FormData(form);
+  const title = (fd.get('title') || '').trim();
+  const amount = Number(fd.get('amount') || 0);
+  if (!title || amount <= 0) {
+    alert('Informe o título e um valor maior que zero para a resolução.');
+    return;
+  }
+  db.resolutions.push({
+    id: 'res-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+    title,
+    amount,
+    active: true
+  });
+  const activeM = document.getElementById('monthView')?.value || db.lastActiveMonth || monthNow();
+  markMonthDirty(activeM);
+  await save(activeM);
+  form.reset();
+};
+
+window.toggleResolutionActive = async function(id) {
+  const res = db.resolutions.find(r => String(r.id) === String(id));
+  if (!res) return;
+  res.active = res.active === false ? true : false;
+  const activeM = document.getElementById('monthView')?.value || db.lastActiveMonth || monthNow();
+  markMonthDirty(activeM);
+  await save(activeM);
+};
+
+window.removeResolution = async function(id) {
+  if (!confirm('Deseja excluir esta resolução?')) return;
+  db.resolutions = db.resolutions.filter(r => String(r.id) !== String(id));
+  if (!db.resolutions.length) {
+    db.resolutions = JSON.parse(JSON.stringify(DEFAULT_RESOLUTIONS));
+  }
+  const activeM = document.getElementById('monthView')?.value || db.lastActiveMonth || monthNow();
+  markMonthDirty(activeM);
+  await save(activeM);
+};
+
+function renderResolutions() {
+  const list = db.resolutions || [];
+  const activeTotal = getActiveResolutionsTotal();
+  const sumRes = document.getElementById('accSummaryResolutions');
+  if (sumRes) {
+    sumRes.textContent = `${list.filter(r => r.active !== false).length} ativa(s) · Total mensal: ${money(activeTotal)}`;
+  }
+
+  const el = document.getElementById('resolutionList');
+  if (!el) return;
+  if (!list.length) {
+    el.innerHTML = '<p class="muted" style="margin:0;font-size:13.5px">Nenhuma resolução cadastrada.</p>';
+    return;
+  }
+  el.innerHTML = `<table><thead><tr><th>Resolução</th><th>Valor mensal</th><th>Status</th><th>Ações</th></tr></thead><tbody>` +
+    list.map(r => {
+      const isActive = r.active !== false;
+      return `<tr>
+        <td><b>${escapeHtml(r.title)}</b></td>
+        <td><b>${money(r.amount)}</b></td>
+        <td><span class="pill ${isActive ? 'green' : 'gray'}">${isActive ? 'Ativa' : 'Inativa'}</span></td>
+        <td style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="secondary" style="padding:5px 10px;font-size:12px" onclick="toggleResolutionActive('${r.id}')">${isActive ? 'Desativar' : 'Ativar'}</button>
+          <button type="button" class="danger" style="padding:5px 10px;font-size:12px" onclick="removeResolution('${r.id}')">Excluir</button>
+        </td>
+      </tr>`;
+    }).join('') + '</tbody></table>';
+}
+
+function isCategoryCompletedInMonth(catKey, monthStr) {
+  if (catKey === 'betel_s26' || catKey === 'betel_s30' || catKey === 'betel_to62') {
+    return (db.monthlyPrepDocs || []).some(d => d.month === monthStr && d.category === catKey);
+  }
+  if (catKey === 'contas_extrato') {
+    return (db.monthlyPrepDocs || []).some(d => d.month === monthStr && d.category === 'contas_extrato');
+  }
+  if (catKey === 'contas_solicitado') {
+    return (db.monthlyPrepDocs || []).some(d => d.month === monthStr && d.category === 'contas_solicitado');
+  }
+  if (catKey === 'contas_extrato_betel') {
+    return (db.monthlyPrepDocs || []).some(d => d.month === monthStr && d.category === 'contas_extrato_betel');
+  }
+  if (catKey === 'contas_agradecimento') {
+    return (db.monthlyPrepDocs || []).some(d => d.month === monthStr && d.category === 'contas_agradecimento');
+  }
+  return false;
+}
+
+function getMonthPendencias(monthStr) {
+  const monthTxs = db.transactions.filter(x => x.date && x.date.startsWith(monthStr));
   const items = [];
 
-  // 1. Itens da Preparação Mensal (exceto os 2 últimos de fechamento, que ficam no grupo final)
-  PREP_CATEGORIES.filter(cat => !FINAL_IMPRESSO_CATS.has(cat.key)).forEach(cat => {
-    const docs = prepMonth.filter(d => d.category === cat.key);
-    const subCat = cat.block === 'betel' ? 'imp_betel' : 'imp_contas';
-    if (docs.length) {
-      docs.forEach(d => {
-        items.push({
-          key: `prep:${d.id}`,
-          subCat,
-          label: d.title || cat.label,
-          groupLabel: cat.block === 'betel' ? 'Enviado para Betel' : 'Contas da Congregação',
-          meta: `${cat.label} · ${dateBR(d.date)}`
-        });
-      });
-    } else if (!cat.optional) {
+  if (!monthTxs.length) {
+    return { month: monthStr, items: [] };
+  }
+
+  const unlinkedRecolhidos = monthTxs.filter(x => x.type === 'recolhido' && !x.depositId && !x.isEmptyBox && Number(x.amount || 0) > 0);
+  if (unlinkedRecolhidos.length) {
+    items.push({
+      id: 'undeposited',
+      label: `Donativos recolhidos não depositados (${money(sum(unlinkedRecolhidos))})`,
+      actionText: 'Lançar depósito',
+      actionType: 'go_deposit'
+    });
+  }
+
+  const obraVal = getMonthObraDonations(monthStr);
+  const resVal = getActiveResolutionsTotal();
+  const expectedBetel = obraVal + resVal;
+  const hasSentBetel = monthTxs.some(x => x.type === 'enviar_betel');
+  if (expectedBetel > 0 && !hasSentBetel) {
+    items.push({
+      id: 'send_betel',
+      label: `Enviar para Betel pendente (${money(expectedBetel)})`,
+      actionText: 'Registrar envio',
+      actionType: 'go_send_betel'
+    });
+  }
+
+  PREP_CATEGORIES.forEach(cat => {
+    if (cat.optional) return;
+    if (!isCategoryCompletedInMonth(cat.key, monthStr)) {
       items.push({
-        key: `prep_cat:${cat.key}`,
-        subCat,
-        label: cat.label,
-        groupLabel: cat.block === 'betel' ? 'Enviado para Betel' : 'Contas da Congregação',
-        meta: 'Documento mensal padrão'
+        id: cat.key,
+        label: `${cat.label} pendente`,
+        actionText: 'Anexar',
+        actionType: 'attach_prep',
+        categoryKey: cat.key
       });
     }
   });
 
-  // 2. Remessa enviada para Betel
-  const betelRemessas = txMonth.filter(x => x.type === 'enviar_betel').sort((a, b) => a.date.localeCompare(b.date));
-  betelRemessas.forEach(tx => {
-    items.push({
-      key: `tx:${tx.id}`,
-      subCat: 'imp_betel',
-      label: `Remessa enviada para Betel (${money(tx.amount)})`,
-      groupLabel: 'Enviado para Betel',
-      meta: `Data: ${dateBR(tx.date)}`
-    });
-  });
-
-  // 3. Documentos permanentes ou correntes adicionados/ativos no mês vigente
-  permDocsAddedInMonth.forEach(d => {
-    items.push({
-      key: `permdoc:${d.id}`,
-      subCat: 'imp_contas',
-      label: d.title,
-      groupLabel: 'Documentos (Permanente no mês)',
-      meta: `Adicionado em ${dateBR(d.date)}`
-    });
-  });
-  currDocsMonth.forEach(d => {
-    items.push({
-      key: `currdoc:${d.id}`,
-      subCat: 'imp_contas',
-      label: d.title,
-      groupLabel: 'Documentos (Corrente)',
-      meta: `Período: ${formatMonthLabel(d.startMonth || d.month)}`
-    });
-  });
-
-  // 4. Donativos S-24
-  const recibosS24 = txMonth
-    .filter(x => x.type === 'recolhido' && (x.photo || x.photoDriveId))
-    .sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)));
-  const seenS24Dates = new Set();
-  recibosS24.forEach(tx => {
-    if (seenS24Dates.has(tx.date)) return;
-    seenS24Dates.add(tx.date);
-    const sameDay = txMonth.filter(r => r.type === 'recolhido' && r.date === tx.date);
-    const totalDay = sum(sameDay);
-    items.push({
-      key: `s24_date:${tx.date}`,
-      subCat: 'imp_s24',
-      label: `Recibo S-24 (${dateBR(tx.date)})`,
-      groupLabel: 'Donativos S-24',
-      meta: totalDay > 0 ? `Total: ${money(totalDay)}` : 'Caixa vazia (R$ 0,00)'
-    });
-  });
-
-  // 5. Depósitos
-  const depNumMap = getDepositNumberMap(txMonth);
-  txMonth
-    .filter(x => x.type === 'depositado')
-    .sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)))
-    .forEach(tx => {
-      items.push({
-        key: `tx:${tx.id}`,
-        subCat: 'imp_depositos',
-        label: `Donativo depositado N.${depNumMap[String(tx.id)] || '01'}`,
-        groupLabel: 'Depósitos',
-        meta: `${dateBR(tx.date)} · ${money(tx.amount)}`
-      });
-    });
-
-  // 6. Despesas
-  txMonth
-    .filter(x => x.type === 'pagamento')
-    .sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)))
-    .forEach(tx => {
-      items.push({
-        key: `tx:${tx.id}`,
-        subCat: 'imp_despesas',
-        label: tx.description || 'Despesa paga',
-        groupLabel: 'Despesas',
-        meta: `${dateBR(tx.date)} · ${money(tx.amount)}`
-      });
-    });
-
-  // 7. Donativos Eletrônicos e Entradas / Juros
-  txMonth
-    .filter(x => x.type === 'eletronico')
-    .sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)))
-    .forEach(tx => {
-      items.push({
-        key: `tx:${tx.id}`,
-        subCat: 'imp_outros',
-        label: tx.description || 'Donativo eletrônico',
-        groupLabel: 'Donativos Eletrônicos',
-        meta: `${dateBR(tx.date)} · ${money(tx.amount)}`
-      });
-    });
-
-  txMonth
-    .filter(x => x.type === 'entrada')
-    .sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)))
-    .forEach(tx => {
-      items.push({
-        key: `tx:${tx.id}`,
-        subCat: 'imp_outros',
-        label: tx.description || (isBankInterestTx(tx) ? 'Juros Bancário' : 'Entrada'),
-        groupLabel: 'Entradas e Juros Bancário',
-        meta: `${dateBR(tx.date)} · ${money(tx.amount)}`
-      });
-    });
-
-  // 8. Último agrupamento: Extrato enviado por Betel e Carta de Agradecimento
-  PREP_CATEGORIES.filter(cat => FINAL_IMPRESSO_CATS.has(cat.key)).forEach(cat => {
-    const docs = prepMonth.filter(d => d.category === cat.key);
-    if (docs.length) {
-      docs.forEach(d => {
-        items.push({
-          key: `prep:${d.id}`,
-          subCat: 'imp_finais',
-          label: d.title || cat.label,
-          groupLabel: 'Fechamento Betel',
-          meta: `${cat.label} · ${dateBR(d.date)}`
-        });
-      });
-    } else if (!cat.optional) {
-      items.push({
-        key: `prep_cat:${cat.key}`,
-        subCat: 'imp_finais',
-        label: cat.label,
-        groupLabel: 'Fechamento Betel',
-        meta: 'Documento mensal padrão'
-      });
-    }
-  });
-
-  return items;
+  return { month: monthStr, items };
 }
 
-function isItemMarkedPrinted(m, key) {
-  return Boolean(db.monthlyPrintedItems && db.monthlyPrintedItems[m] && db.monthlyPrintedItems[m][key]);
-}
+function getAllMonthsWithPendencias() {
+  const monthsSet = new Set();
+  const curM = document.getElementById('monthView')?.value || db.lastActiveMonth || monthNow();
+  monthsSet.add(curM);
+  db.transactions.forEach(t => { if (t.date && t.date.length >= 7) monthsSet.add(t.date.slice(0, 7)); });
+  (db.monthlyPrepDocs || []).forEach(d => { if (d.month) monthsSet.add(d.month); });
 
-window.togglePrintedItem = async function(m, key) {
-  if (!db.monthlyPrintedItems) db.monthlyPrintedItems = {};
-  if (!db.monthlyPrintedItems[m]) db.monthlyPrintedItems[m] = {};
-  db.monthlyPrintedItems[m][key] = !db.monthlyPrintedItems[m][key];
-  if (!db.monthlyPrintedItems[m][key]) {
-    delete db.monthlyPrintedItems[m][key];
-  }
-  markMonthDirty(m);
-  await save(m);
-};
-
-window.togglePrintedItemGroup = async function(m, keys) {
-  if (!Array.isArray(keys) || !keys.length) return;
-  if (!db.monthlyPrintedItems) db.monthlyPrintedItems = {};
-  if (!db.monthlyPrintedItems[m]) db.monthlyPrintedItems[m] = {};
-  const allDone = keys.every(k => Boolean(db.monthlyPrintedItems[m][k]));
-  const nextVal = !allDone;
-  keys.forEach(k => {
-    if (nextVal) {
-      db.monthlyPrintedItems[m][k] = true;
-    } else {
-      delete db.monthlyPrintedItems[m][k];
-    }
-  });
-  markMonthDirty(m);
-  await save(m);
-};
-
-window.togglePrepBlock = async function(prefKey) {
-  const prefs = getUiPrefs();
-  prefs[prefKey] = !(prefs[prefKey] !== false);
-  await saveUiPreferencesOnly();
-};
-
-window.toggleImpressoSubgroup = async function(subKey) {
-  const prefs = getUiPrefs();
-  if (!prefs.impressoSubgroupsExpanded || typeof prefs.impressoSubgroupsExpanded !== 'object') {
-    prefs.impressoSubgroupsExpanded = {};
-  }
-  const currentOpen = prefs.impressoSubgroupsExpanded[subKey] !== false;
-  prefs.impressoSubgroupsExpanded[subKey] = !currentOpen;
-  await saveUiPreferencesOnly();
-};
-
-window.togglePrintGroupCollapse = async function(groupId) {
-  const prefs = getUiPrefs();
-  if (!prefs.printGroupsExpanded || typeof prefs.printGroupsExpanded !== 'object') {
-    prefs.printGroupsExpanded = {};
-  }
-  const currentOpen = prefs.printGroupsExpanded[groupId] !== false;
-  prefs.printGroupsExpanded[groupId] = !currentOpen;
-  await saveUiPreferencesOnly();
-};
-
-function syncPrintPreviewPanelState() {
-  const panel = document.getElementById('printPreviewPanel');
-  if (!panel) return;
-  const isOpen = getUiPrefs().printPreviewExpanded !== false;
-  panel.classList.toggle('is-open', isOpen);
-}
-
-window.togglePrintPreviewPanel = async function() {
-  const prefs = getUiPrefs();
-  prefs.printPreviewExpanded = !(prefs.printPreviewExpanded !== false);
-  syncPrintPreviewPanelState();
-  await saveUiPreferencesOnly();
-};
-
-function computeAllMonthsPendencias() {
-  const candidateMonths = new Set();
-  (db.transactions || []).forEach(tx => {
-    if (tx.date && /^\d{4}-\d{2}/.test(tx.date)) candidateMonths.add(tx.date.slice(0, 7));
-  });
-  (db.monthlyPrepDocs || []).forEach(d => {
-    if (d.month && /^\d{4}-\d{2}$/.test(d.month)) candidateMonths.add(d.month);
-  });
-  (db.currentDocs || []).forEach(d => {
-    const mk = d.startMonth || d.month;
-    if (mk && /^\d{4}-\d{2}$/.test(mk)) candidateMonths.add(mk);
-  });
-
-  const sortedMonths = Array.from(candidateMonths).sort();
-  const results = [];
-
+  const sortedMonths = Array.from(monthsSet).sort();
+  const result = [];
   for (const m of sortedMonths) {
-    const stats = getMonthMovementStats(m);
-    const missingMovements = [];
-    if (stats.collectedMissing > 0) {
-      missingMovements.push('Donativos S-24');
-    }
-    if (stats.depositMissing > 0) {
-      missingMovements.push('Depósitos');
-    }
-    const txMonth = db.transactions.filter(x => x.date && x.date.startsWith(m));
-    const hasEletronico = txMonth.some(x => x.type === 'eletronico');
-    const printableItems = getMonthPrintableChecklist(m);
-    const unprintedItems = printableItems.filter(it => !isItemMarkedPrinted(m, it.key));
-    const hasUnprintedEletronico = unprintedItems.some(it => it.subCat === 'imp_outros' && it.groupLabel === 'Donativos Eletrônicos');
-    if (hasEletronico && hasUnprintedEletronico && !missingMovements.includes('Donativos Eletrônicos')) {
-      missingMovements.push('Donativos Eletrônicos');
-    }
-
-    const summarizedUnprinted = [];
-    const seenPrintLabels = new Set();
-    for (const it of unprintedItems) {
-      let shortLabel = it.label || it.groupLabel || 'Item';
-      if (it.subCat === 'imp_s24') shortLabel = 'Donativos S-24';
-      else if (it.subCat === 'imp_depositos') shortLabel = 'Depósitos';
-      else if (it.subCat === 'imp_despesas') shortLabel = 'Despesas';
-      else if (it.subCat === 'imp_outros' && it.groupLabel === 'Donativos Eletrônicos') shortLabel = 'Donativos Eletrônicos';
-      else shortLabel = shortLabel.replace(/\s*\([^)]*\)/g, '').trim() || shortLabel;
-
-      if (!seenPrintLabels.has(shortLabel)) {
-        seenPrintLabels.add(shortLabel);
-        summarizedUnprinted.push(shortLabel);
-      }
-    }
-
-    if (missingMovements.length > 0 || summarizedUnprinted.length > 0) {
-      results.push({
-        month: m,
-        missingMovements,
-        unprintedItems: summarizedUnprinted
-      });
-    }
+    const p = getMonthPendencias(m);
+    if (p.items.length > 0) result.push(p);
   }
-  return results;
+  return result;
 }
 
 function updatePendenciasBadge() {
+  const allPend = getAllMonthsWithPendencias();
+  const totalCount = allPend.reduce((acc, mObj) => acc + mObj.items.length, 0);
   const badge = document.getElementById('pendenciasTotalBadge');
-  if (!badge) return;
-  const list = computeAllMonthsPendencias();
-  const totalCount = list.reduce((acc, item) => acc + item.missingMovements.length + item.unprintedItems.length, 0);
-  badge.textContent = String(totalCount);
+  if (badge) badge.textContent = String(totalCount);
 }
 
 const pendenciasModal = document.getElementById('pendenciasModal');
+const pendenciasToggleBtn = document.getElementById('pendenciasToggleBtn');
+
 function closePendenciasModal(updateBackdrop = true) {
   if (!pendenciasModal) return;
   pendenciasModal.classList.remove('open');
   pendenciasModal.setAttribute('aria-hidden', 'true');
-  if (updateBackdrop && typeof syncFloatingBackdrop === 'function') syncFloatingBackdrop();
+  if (updateBackdrop) syncFloatingBackdrop();
 }
 
-window.openPendenciasModal = function() {
-  if (pendenciasModal && pendenciasModal.classList.contains('open')) {
-    closePendenciasModal(true);
-    return;
-  }
-  if (typeof closeTxDrawer === 'function') closeTxDrawer();
-  const body = document.getElementById('pendenciasModalBody');
-  const pendList = computeAllMonthsPendencias();
-
-  if (!pendList.length) {
-    body.innerHTML = `<div class="budget-banner ok" style="margin:0">
-      <b>Tudo em dia!</b> Não há movimentações padrões pendentes nem documentos aguardando impressão nos meses registrados.
-    </div>`;
-  } else {
-    body.innerHTML = pendList.map(entry => {
-      const movHtml = entry.missingMovements.length
-        ? `<div class="pendencias-section-title">📊 Movimentações padrões pendentes:</div>
-           <ul class="pendencias-list">
-             ${entry.missingMovements.map(txt => `<li>${escapeHtml(txt)}</li>`).join('')}
-           </ul>`
-        : '';
-
-      const printHtml = entry.unprintedItems.length
-        ? `<div class="pendencias-section-title">🖨️ Falta imprimir:</div>
-           <ul class="pendencias-list">
-             ${entry.unprintedItems.map(lbl => `<li>${escapeHtml(lbl)}</li>`).join('')}
-           </ul>`
-        : '';
-
-      return `<div class="pendencias-month-card">
-        <div class="pendencias-month-head">
-          <strong style="font-size:15.5px;color:var(--navy);text-transform:capitalize">📅 ${escapeHtml(formatMonthLabel(entry.month))}</strong>
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-            ${entry.missingMovements.length ? `<span class="pill amber">${entry.missingMovements.length} mov. pendente(s)</span>` : ''}
-            ${entry.unprintedItems.length ? `<span class="pill red">${entry.unprintedItems.length} p/ imprimir</span>` : ''}
-            <button type="button" class="attach-mini-btn" onclick="goToMonthPrepFromPendencias('${entry.month}')">Abrir mês</button>
-          </div>
-        </div>
-        ${movHtml}
-        ${printHtml}
-      </div>`;
-    }).join('');
-  }
-
+function openPendenciasModal() {
+  if (!pendenciasModal) return;
+  closeTxDrawer();
+  renderPendenciasModal();
   pendenciasModal.classList.add('open');
   pendenciasModal.setAttribute('aria-hidden', 'false');
-  if (typeof syncFloatingBackdrop === 'function') syncFloatingBackdrop();
-};
+  syncFloatingBackdrop();
+}
 
-window.goToMonthPrepFromPendencias = async function(targetMonth) {
+if (pendenciasToggleBtn) {
+  pendenciasToggleBtn.onclick = () => {
+    if (pendenciasModal.classList.contains('open')) {
+      closePendenciasModal(true);
+    } else {
+      openPendenciasModal();
+    }
+  };
+}
+if (pendenciasModal) {
+  pendenciasModal.onclick = e => { if (e.target === pendenciasModal) closePendenciasModal(true); };
+}
+
+function renderPendenciasModal() {
+  const allPend = getAllMonthsWithPendencias();
+  const body = document.getElementById('pendenciasModalBody');
+  if (!body) return;
+
+  if (!allPend.length) {
+    body.innerHTML = `<div class="budget-banner ok" style="margin:0">
+      <b>Tudo em dia!</b> Não há pendências registradas nos meses com movimentação.
+    </div>`;
+    return;
+  }
+
+  body.innerHTML = allPend.map(mObj => `
+    <div class="pendencias-month-card">
+      <div class="pendencias-month-head">
+        <div>
+          <strong style="font-size:15px;color:#1e293b;text-transform:capitalize">${escapeHtml(formatMonthLabel(mObj.month))}</strong>
+          <span class="pill amber" style="margin-left:8px">${mObj.items.length} pendência(s)</span>
+        </div>
+        <button type="button" class="secondary" style="padding:5px 10px;font-size:12px" onclick="jumpToMonthPendencia('${mObj.month}')">Abrir mês</button>
+      </div>
+      <ul class="pendencias-list">
+        ${mObj.items.map(it => `<li>${escapeHtml(it.label)}</li>`).join('')}
+      </ul>
+    </div>
+  `).join('');
+}
+
+window.jumpToMonthPendencia = async function(monthStr) {
   closePendenciasModal();
-  await setConsultedMonth(targetMonth);
-  document.querySelectorAll('.navbtn[data-view]').forEach(x => x.classList.toggle('active', x.dataset.view === 'preparacao'));
-  document.querySelectorAll('.view').forEach(x => x.classList.toggle('active', x.id === 'preparacao'));
-  renderPrepMonthly();
+  await setConsultedMonth(monthStr);
+  document.querySelector('.navbtn[data-view="preparacao"]')?.click();
 };
 
-document.getElementById('pendenciasToggleBtn').onclick = () => {
-  window.openPendenciasModal();
-};
+function getPrepDocsForMonthAndCategory(monthStr, catKey) {
+  return (db.monthlyPrepDocs || []).filter(d => d.month === monthStr && d.category === catKey);
+}
 
-/* =========================================================
-   PREPARAÇÃO MENSAL
-   ========================================================= */
-document.getElementById('prepMonth').onchange = async e => {
-  await setConsultedMonth(e.target.value);
-};
-
-window.openPrepAttachModal = function(categoryKey, defaultTitle = '') {
-  const m = document.getElementById('prepMonth')?.value || document.getElementById('monthView')?.value || monthNow();
-  const cat = PREP_CATEGORIES.find(c => c.key === categoryKey);
+window.openPrepCategoryModal = function(catKey) {
+  const m = document.getElementById('monthView')?.value || db.lastActiveMonth || monthNow();
+  const cat = PREP_CATEGORIES.find(c => c.key === catKey);
   if (!cat) return;
+  const docs = getPrepDocsForMonthAndCategory(m, catKey);
 
-  document.getElementById('prepDetailModalTitle').textContent = `Anexar — ${cat.label} (${formatMonthLabel(m)})`;
+  document.getElementById('prepDetailModalTitle').textContent = `${cat.label} — ${formatMonthLabel(m)}`;
+  const listHtml = docs.length
+    ? docs.map(d => {
+        const src = assetSrc(d);
+        const isImg = src && isImageAsset(d, src);
+        const isPdf = isPdfAsset(d, src);
+        const thumb = isImg
+          ? `<img src="${src}" class="doc-preview" alt="">`
+          : `<div class="doc-badge">${isPdf ? 'PDF' : 'DOC'}</div>`;
+        const viewBtn = src
+          ? `<a class="btn-link" href="${src}" download="${escapeHtml(d.fileName || (cat.label + '.pdf'))}">Baixar / Abrir</a>`
+          : `<span class="pill blue">${d.driveFileId ? 'No Google Drive' : 'Sem arquivo'}</span>`;
+        return `<div class="doc-item" style="cursor:default">
+          <div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1">
+            ${thumb}
+            <div style="min-width:0">
+              <strong>${escapeHtml(d.fileName || cat.label)}</strong>
+              <div class="muted" style="font-size:12px">Enviado em ${escapeHtml(dateBR(d.date || todayISO()))}</div>
+            </div>
+          </div>
+          <div class="doc-actions">
+            ${viewBtn}
+            <button type="button" class="danger" style="padding:6px 10px;font-size:12px" onclick="deletePrepDoc('${d.id}')">Excluir</button>
+          </div>
+        </div>`;
+      }).join('')
+    : '<p class="muted" style="margin:0 0 12px;font-size:13.5px">Nenhum arquivo anexado nesta categoria para este mês ainda.</p>';
+
   document.getElementById('prepDetailBody').innerHTML = `
-    <form id="prepAttachModalForm">
-      <div class="formgrid">
-        <div>
-          <label>Título / Identificação</label>
-          <input name="title" type="text" required value="${escapeHtml(defaultTitle || cat.label)}">
-        </div>
-        <div>
-          <label>Data do documento</label>
-          <input name="date" type="date" required value="${todayISO()}">
-        </div>
-        <div>
-          <label>Arquivo(s) / Documento(s)</label>
-          <input name="files" type="file" multiple required>
-        </div>
-      </div>
-      <div style="margin-top:12px">
-        <label>Observações (opcional)</label>
-        <textarea name="note" rows="2" placeholder="Observações sobre este item da preparação mensal..."></textarea>
-      </div>
-      <div class="actions">
-        <button type="submit" class="success">Salvar anexo</button>
-        <button type="button" class="secondary" onclick="closePrepDetailModal()">Cancelar</button>
+    <div style="margin-bottom:14px">${listHtml}</div>
+    <form id="prepModalUploadForm" style="border-top:1px solid var(--line);padding-top:14px">
+      <label>Adicionar novo arquivo para ${escapeHtml(cat.label)}</label>
+      <input type="file" name="files" multiple required style="margin-bottom:10px">
+      <div class="actions" style="margin-top:0">
+        <button type="submit" class="success">Enviar anexo(s)</button>
       </div>
     </form>
   `;
 
-  document.getElementById('prepAttachModalForm').onsubmit = async ev => {
+  document.getElementById('prepModalUploadForm').onsubmit = async ev => {
     ev.preventDefault();
-    const fd = new FormData(ev.target);
-    const title = (fd.get('title') || cat.label).trim();
-    const docDate = fd.get('date') || todayISO();
-    const docMonth = docDate.slice(0, 7) || m;
-    const note = (fd.get('note') || '').trim();
-    const files = Array.from(ev.target.querySelector('input[name="files"]')?.files || []).filter(f => f && f.size);
-    if (!files.length) {
-      alert('Selecione pelo menos um arquivo.');
-      return;
-    }
-
+    const fileInput = ev.target.querySelector('input[type="file"]');
+    const files = fileInput?.files ? Array.from(fileInput.files).filter(f => f && f.size) : [];
+    if (!files.length) return;
     for (let idx = 0; idx < files.length; idx++) {
       const f = files[idx];
       const prepared = await prepareAttachmentForUpload(f);
-      const uploaded = await uploadDriveFile(
-        prepared.blob,
-        movementDriveFileName(docDate, title, f.name || 'documento', files.length > 1 ? idx + 1 : null),
-        docMonth
-      );
+      const uploaded = await uploadDriveFile(prepared.blob, movementDriveFileName(todayISO(), `${cat.label} (${formatMonthLabel(m)})`, f.name || 'documento', idx + 1), m);
       db.monthlyPrepDocs.push({
-        id: 'prep-' + Date.now() + '-' + Math.random(),
-        month: docMonth,
-        category: cat.key,
-        block: cat.block,
-        title: files.length > 1 ? `${title} (${idx + 1}/${files.length})` : title,
-        date: docDate,
-        note,
+        id: 'prep-' + Date.now() + '-' + Math.floor(Math.random() * 10000),
+        month: m,
+        category: catKey,
+        title: cat.label,
+        date: todayISO(),
         fileName: f.name,
         mimeType: f.type || 'application/octet-stream',
         driveFileId: uploaded.id
       });
     }
-
-    markMonthDirty(docMonth);
-    closePrepDetailModal();
-    await save(docMonth);
+    markMonthDirty(m);
+    await save(m);
+    window.openPrepCategoryModal(catKey);
   };
-
-  prepDetailModal.classList.add('open');
-  prepDetailModal.setAttribute('aria-hidden', 'false');
-};
-
-window.openPrepDocDetail = async function(docId) {
-  const item = (db.monthlyPrepDocs || []).find(d => String(d.id) === String(docId));
-  if (!item) return;
-  const cat = PREP_CATEGORIES.find(c => c.key === item.category);
-  let src = assetSrc(item);
-  if (!src && item.driveFileId) {
-    const cached = await idbAssetCache.get(item.driveFileId);
-    if (cached) { src = cached; driveAssetCache.set(item.driveFileId, src); }
-  }
-  if (!src && item.driveFileId) {
-    await ensureDriveAccess({ interactive: false }).catch(() => '');
-  }
-  if (!src && item.driveFileId && isDriveTokenValid()) {
-    try {
-      src = await downloadDriveFile(item.driveFileId);
-      driveAssetCache.set(item.driveFileId, src);
-    } catch (_) {}
-  }
-
-  let previewHtml = '';
-  if (src && isImageAsset(item, src)) {
-    previewHtml = `<div style="margin-top:12px;text-align:center"><img src="${src}" alt="${escapeHtml(item.title)}" style="max-width:100%;max-height:360px;border-radius:10px;border:1px solid var(--line)"></div>`;
-  } else if (src && isPdfAsset(item, src)) {
-    previewHtml = `<div style="margin-top:12px"><iframe src="${src}" style="width:100%;height:340px;border:1px solid var(--line);border-radius:10px"></iframe></div>`;
-  } else {
-    previewHtml = `<div class="pending-box" style="margin-top:12px"><b>Arquivo:</b> ${escapeHtml(item.fileName || 'Anexo')} ${item.driveFileId ? '· Salvo no Google Drive' : ''}</div>`;
-  }
-
-  document.getElementById('prepDetailModalTitle').textContent = item.title || cat?.label || 'Documento da preparação';
-  document.getElementById('prepDetailBody').innerHTML = `
-    <div style="font-size:13.5px;line-height:1.5">
-      <div><b>Categoria:</b> ${escapeHtml(cat?.label || item.category)}</div>
-      <div><b>Data:</b> ${dateBR(item.date)} · <b>Mês:</b> ${escapeHtml(formatMonthLabel(item.month))}</div>
-      ${item.note ? `<div><b>Observações:</b> ${escapeHtml(item.note)}</div>` : ''}
-    </div>
-    ${previewHtml}
-    <div class="actions" style="margin-top:16px;justify-content:space-between">
-      <button type="button" class="danger" onclick="deletePrepDoc('${item.id}')">Excluir anexo</button>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        ${src ? `<a class="btn-link" href="${src}" download="${escapeHtml(item.fileName || 'documento')}">Baixar arquivo</a>` : ''}
-        <button type="button" class="secondary" onclick="closePrepDetailModal()">Fechar</button>
-      </div>
-    </div>
-  `;
 
   prepDetailModal.classList.add('open');
   prepDetailModal.setAttribute('aria-hidden', 'false');
 };
 
 window.deletePrepDoc = async function(docId) {
-  const item = (db.monthlyPrepDocs || []).find(d => String(d.id) === String(docId));
-  if (!item) return;
-  if (!confirm('Deseja realmente excluir este anexo da preparação mensal?')) return;
-  if (item.driveFileId) {
-    try { await deleteDriveFile(item.driveFileId); } catch (err) { console.warn(err); }
+  if (!confirm('Deseja excluir este anexo da preparação mensal?')) return;
+  const target = (db.monthlyPrepDocs || []).find(d => String(d.id) === String(docId));
+  const remMonth = target?.month || (document.getElementById('monthView')?.value || monthNow());
+  if (target?.driveFileId) {
+    try { await deleteDriveFile(target.driveFileId); } catch (err) { console.warn(err); }
   }
-  const mk = item.month || monthNow();
   db.monthlyPrepDocs = (db.monthlyPrepDocs || []).filter(d => String(d.id) !== String(docId));
-  markMonthDirty(mk);
-  closePrepDetailModal();
-  await save(mk);
+  markMonthDirty(remMonth);
+  await save(remMonth);
+  if (target?.category) {
+    window.openPrepCategoryModal(target.category);
+  } else {
+    closePrepDetailModal();
+  }
 };
 
-function renderPrepMonthly() {
-  const m = document.getElementById('prepMonth')?.value || document.getElementById('monthView')?.value || monthNow();
-  const container = document.getElementById('prepBlocksContainer');
-  if (!container) return;
+window.togglePrepSection = async function(sectionKey) {
+  const prefs = getUiPrefs();
+  const map = {
+    betel: 'prepBetelExpanded',
+    contas: 'prepContasExpanded',
+    mov: 'prepMovExpanded',
+    impresso: 'prepImpressoExpanded'
+  };
+  const prop = map[sectionKey];
+  if (!prop) return;
+  prefs[prop] = prefs[prop] === false ? true : false;
+  await saveUiPreferencesOnly();
+};
 
+function getImpressoSubgroupExpanded(subKey) {
+  const prefs = getUiPrefs();
+  if (!prefs.impressoSubgroupsExpanded || typeof prefs.impressoSubgroupsExpanded !== 'object') {
+    prefs.impressoSubgroupsExpanded = {};
+  }
+  return prefs.impressoSubgroupsExpanded[subKey] !== false;
+}
+
+window.toggleImpressoSubgroup = async function(subKey, ev) {
+  if (ev) ev.stopPropagation();
+  const prefs = getUiPrefs();
+  if (!prefs.impressoSubgroupsExpanded || typeof prefs.impressoSubgroupsExpanded !== 'object') {
+    prefs.impressoSubgroupsExpanded = {};
+  }
+  prefs.impressoSubgroupsExpanded[subKey] = !getImpressoSubgroupExpanded(subKey);
+  await saveUiPreferencesOnly();
+};
+
+window.toggleMonthlyPrintedItem = async function(monthStr, itemKey, ev) {
+  if (ev) ev.stopPropagation();
+  if (!db.monthlyPrintedItems || typeof db.monthlyPrintedItems !== 'object') {
+    db.monthlyPrintedItems = {};
+  }
+  if (!db.monthlyPrintedItems[monthStr] || typeof db.monthlyPrintedItems[monthStr] !== 'object') {
+    db.monthlyPrintedItems[monthStr] = {};
+  }
+  db.monthlyPrintedItems[monthStr][itemKey] = !Boolean(db.monthlyPrintedItems[monthStr][itemKey]);
+  markMonthDirty(monthStr);
+  await save(monthStr);
+};
+
+window.goToTxTypeFromPrep = function(txType) {
+  currentType = txType;
+  document.querySelectorAll('#typeTabsBar button').forEach(x => x.classList.toggle('active', x.dataset.type === txType));
+  openTxDrawer();
+};
+
+function getMonthPrintChecklistItems(monthStr, monthTxs) {
+  const items = [];
+  const recolhidos = monthTxs.filter(x => x.type === 'recolhido').sort((a, b) => a.date.localeCompare(b.date));
+  const obraTotal = sum(recolhidos.filter(x => x.fund === 'Obra Mundial'));
+  const congTotal = sum(recolhidos.filter(x => x.fund === 'Congregação'));
+  const hasRecolhidos = recolhidos.some(x => x.photo || x.photoDriveId || Number(x.amount || 0) > 0 || x.isEmptyBox);
+  if (hasRecolhidos) {
+    const s24Dates = [...new Set(recolhidos.map(x => dateBR(x.date)))].filter(Boolean).join(', ');
+    items.push({
+      key: 's24_recolhidos',
+      group: 'donativos',
+      title: 'Recibos de donativos recolhidos (S-24)',
+      subtitle: `Obra Mundial: ${money(obraTotal)} · Congregação: ${money(congTotal)}${s24Dates ? ` · ${s24Dates}` : ''}`
+    });
+  }
+
+  const deposits = monthTxs.filter(x => x.type === 'depositado').sort((a, b) => a.date.localeCompare(b.date));
+  deposits.forEach((d, idx) => {
+    const depNum = String(idx + 1).padStart(2, '0');
+    items.push({
+      key: `deposito_${d.id}`,
+      group: 'donativos',
+      title: `Comprovante de depósito N.${depNum}`,
+      subtitle: `${dateBR(d.date)} · ${money(d.amount)}${d.note ? ` · ${d.note}` : ''}`
+    });
+  });
+
+  const electronics = monthTxs.filter(x => x.type === 'eletronico').sort((a, b) => a.date.localeCompare(b.date));
+  if (electronics.length) {
+    items.push({
+      key: 'eletronicos_mes',
+      group: 'donativos',
+      title: 'Comprovantes de donativos eletrônicos',
+      subtitle: `${electronics.length} lançamento(s) · Total: ${money(sum(electronics))}`
+    });
+  }
+
+  const sentBetelList = monthTxs.filter(x => x.type === 'enviar_betel').sort((a, b) => a.date.localeCompare(b.date));
+  sentBetelList.forEach(sb => {
+    items.push({
+      key: `enviar_betel_${sb.id}`,
+      group: 'betel',
+      title: 'Comprovante de envio para Betel',
+      subtitle: `${dateBR(sb.date)} · Valor confirmado: ${money(sb.amount)}`
+    });
+  });
+
+  const betelFunds = monthTxs.filter(x => x.type === 'betel_fundo' && (x.photo || x.photoDriveId)).sort((a, b) => a.date.localeCompare(b.date));
+  betelFunds.forEach(bf => {
+    items.push({
+      key: `betel_fundo_${bf.id}`,
+      group: 'betel',
+      title: bf.betelMode === 'retirar' ? 'Comprovante de retirada de Betel' : 'Comprovante de fundo em Betel',
+      subtitle: `${dateBR(bf.date)} · ${money(bf.amount)}`
+    });
+  });
+
+  const expenses = monthTxs.filter(x => x.type === 'pagamento').sort((a, b) => a.date.localeCompare(b.date));
+  expenses.forEach(exp => {
+    items.push({
+      key: `despesa_${exp.id}`,
+      group: 'despesas',
+      title: `Comprovante de despesa — ${exp.description || 'Despesa'}`,
+      subtitle: `${dateBR(exp.date)} · ${money(exp.amount)}${exp.isProjectExpense ? ' · GP' : ''}`
+    });
+  });
+
+  const entries = monthTxs.filter(x => x.type === 'entrada').sort((a, b) => a.date.localeCompare(b.date));
+  entries.forEach(ent => {
+    const hasAtt = Boolean(ent.photo || ent.photoDriveId || (Array.isArray(ent.photos) && ent.photos.length));
+    if (hasAtt || isBankInterestTx(ent)) {
+      items.push({
+        key: `entrada_${ent.id}`,
+        group: 'entradas',
+        title: `Comprovante de entrada — ${ent.description || (isBankInterestTx(ent) ? 'Juros Bancário' : 'Entrada')}`,
+        subtitle: `${dateBR(ent.date)} · ${money(ent.amount)}`
+      });
+    }
+  });
+
+  const prepDocs = (db.monthlyPrepDocs || []).filter(d => d.month === monthStr);
+  prepDocs.forEach(pd => {
+    const cat = PREP_CATEGORIES.find(c => c.key === pd.category);
+    items.push({
+      key: `prep_doc_${pd.id}`,
+      group: 'preparacao',
+      title: `${cat ? cat.label : 'Documento mensal'} — ${pd.fileName || 'Arquivo'}`,
+      subtitle: `Anexado em ${dateBR(pd.date || todayISO())}`
+    });
+  });
+
+  const activeCurDocs = (db.currentDocs || []).filter(d => isCurrentDocActiveInMonth(d, monthStr));
+  activeCurDocs.forEach(cd => {
+    items.push({
+      key: `curr_doc_${cd.id}`,
+      group: 'documentos',
+      title: `Documento corrente — ${cd.title || cd.fileName || 'Documento'}`,
+      subtitle: `${cd.fileName || 'Arquivo'}`
+    });
+  });
+
+  return items;
+}
+
+function renderPrepMonthly() {
+  const m = document.getElementById('monthView').value || db.lastActiveMonth || monthNow();
+  syncMonthUI(m);
+  const monthTxs = db.transactions.filter(x => x.date && x.date.startsWith(m));
   const prefs = getUiPrefs();
   const betelOpen = prefs.prepBetelExpanded !== false;
   const contasOpen = prefs.prepContasExpanded !== false;
   const movOpen = prefs.prepMovExpanded !== false;
   const impressoOpen = prefs.prepImpressoExpanded !== false;
 
-  const txMonth = db.transactions.filter(x => x.date && x.date.startsWith(m));
-  const prepMonth = (db.monthlyPrepDocs || []).filter(d => d.month === m);
-  const b = calculateCongregationBalances(m, txMonth);
-  const hasSentBetel = txMonth.some(x => x.type === 'enviar_betel');
-  const remessaVal = getActiveResolutionsTotal() + b.obraTotal;
-  const movStats = getMonthMovementStats(m);
-
-  const printableItems = getMonthPrintableChecklist(m);
-  const printedCount = printableItems.filter(it => isItemMarkedPrinted(m, it.key)).length;
-
-  const renderCategoryRows = blockKey => PREP_CATEGORIES.filter(c => c.block === blockKey).map(cat => {
-    const items = prepMonth.filter(d => d.category === cat.key);
-    const done = items.length > 0;
-    const isOpt = Boolean(cat.optional);
-    const statusClass = done ? 'green' : (isOpt ? 'blue' : 'gray');
-    const statusText = done ? '✔️ Ok' : (isOpt ? 'Opcional' : 'Pendente');
-    const emptySubMeta = isOpt
-      ? 'Opcional — anexe apenas se houver solicitação neste mês'
-      : 'Nenhum arquivo anexado neste mês';
-    const pillsHtml = items.map(it =>
-      `<span class="pill green" style="cursor:pointer" onclick="event.stopPropagation();openPrepDocDetail('${it.id}')" title="Clique para visualizar ou excluir">${escapeHtml(it.title || 'Anexo')} 📎</span>`
-    ).join('');
-
-    return `<div class="prep-sub-row clickable" onclick="openPrepAttachModal('${cat.key}', '${escapeHtml(cat.label)}')">
+  const renderCatRow = cat => {
+    const docs = getPrepDocsForMonthAndCategory(m, cat.key);
+    const done = docs.length > 0;
+    const statusPill = done
+      ? `<span class="pill green">✓ ${docs.length} arquivo(s)</span>`
+      : (cat.optional ? '<span class="pill gray">Opcional</span>' : '<span class="pill amber">Pendente</span>');
+    return `<div class="prep-sub-row clickable" onclick="openPrepCategoryModal('${cat.key}')">
       <div class="prep-sub-left">
-        <span class="pill ${statusClass}">${statusText}</span>
         <div>
           <div class="prep-sub-title">${escapeHtml(cat.label)}</div>
-          <div class="prep-sub-meta">${done ? `${items.length} arquivo(s) anexado(s)` : emptySubMeta}</div>
-          ${pillsHtml ? `<div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap">${pillsHtml}</div>` : ''}
+          <div class="prep-sub-meta">${done ? escapeHtml(docs.map(d => d.fileName || 'Arquivo').join(', ')) : 'Clique para anexar arquivo'}</div>
         </div>
       </div>
       <div class="prep-sub-right">
-        <button type="button" class="attach-mini-btn" onclick="event.stopPropagation();openPrepAttachModal('${cat.key}', '${escapeHtml(cat.label)}')">+ Anexar</button>
+        ${statusPill}
+        <button type="button" class="attach-mini-btn" onclick="event.stopPropagation();openPrepCategoryModal('${cat.key}')">+ Anexar</button>
       </div>
     </div>`;
-  }).join('');
+  };
 
-  const impressoSubCategories = [
-    { key: 'imp_s24', title: '🎁 Donativos S-24' },
-    { key: 'imp_depositos', title: '🏦 Depósitos' },
-    { key: 'imp_despesas', title: '🧾 Despesas' },
-    { key: 'imp_betel', title: '🟡 Enviado para Betel' },
-    { key: 'imp_contas', title: '🏛️ Contas da Congregação e Documentos' },
-    { key: 'imp_outros', title: '💳 Donativos Eletrônicos e Entradas' },
-    { key: 'imp_finais', title: '📩 Extrato enviado por Betel e Carta de Agradecimento' }
-  ];
+  const betelCats = PREP_CATEGORIES.filter(c => c.block === 'betel');
+  const contasCats = PREP_CATEGORIES.filter(c => c.block === 'contas');
 
-  const impressoGroupedHtml = printableItems.length
-    ? impressoSubCategories.map(sc => {
-        const subItems = printableItems.filter(it => it.subCat === sc.key);
-        if (!subItems.length) return '';
-        const subKeys = subItems.map(it => it.key);
-        const doneInSub = subItems.filter(it => isItemMarkedPrinted(m, it.key)).length;
-        const allSubDone = doneInSub === subItems.length;
-        const keysJson = JSON.stringify(subKeys).replace(/"/g, '&quot;');
+  const unlinkedRec = monthTxs.filter(x => x.type === 'recolhido' && !x.depositId && !x.isEmptyBox && Number(x.amount || 0) > 0);
+  const obraVal = getMonthObraDonations(m);
+  const resVal = getActiveResolutionsTotal();
+  const expectedBetel = obraVal + resVal;
+  const sentBetelList = monthTxs.filter(x => x.type === 'enviar_betel');
 
-        const rowsHtml = subItems.map(it => {
-          const isDone = isItemMarkedPrinted(m, it.key);
-          return `<div class="prep-sub-row clickable ${isDone ? 'impresso-row-done' : ''}" onclick="togglePrintedItem('${m}', '${escapeHtml(it.key)}')">
-            <div class="prep-sub-left">
-              <button type="button" class="check-box-btn ${isDone ? 'checked' : ''}" aria-label="Marcar como impresso">${isDone ? '✔️' : ''}</button>
-              <div>
-                <div class="prep-sub-title">${escapeHtml(it.label)}</div>
-                <div class="prep-sub-meta">${it.meta ? escapeHtml(it.meta) : ''}</div>
-              </div>
-            </div>
-            <div class="prep-sub-right">
-              <span class="pill ${isDone ? 'green' : 'gray'}">${isDone ? 'Impresso' : 'Pendente'}</span>
-            </div>
-          </div>`;
-        }).join('');
-
-        const isSubExpanded = (prefs.impressoSubgroupsExpanded && prefs.impressoSubgroupsExpanded[sc.key] !== undefined)
-          ? Boolean(prefs.impressoSubgroupsExpanded[sc.key])
-          : true;
-        return `<div class="impresso-subgroup ${isSubExpanded ? '' : 'is-collapsed'}">
-          <div class="impresso-subgroup-head" onclick="togglePrintedItemGroup('${m}', ${keysJson})" title="Clique para marcar ou desmarcar todos deste grupo">
-            <div style="display:flex;align-items:center;gap:9px;min-width:0;flex:1">
-              <button type="button" class="check-box-btn ${allSubDone ? 'checked' : ''}" aria-label="Marcar grupo inteiro">${allSubDone ? '✔️' : ''}</button>
-              <span>${sc.title}</span>
-            </div>
-            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
-              <span class="pill ${allSubDone ? 'green' : 'amber'}">${doneInSub}/${subItems.length}</span>
-              <button type="button" class="impresso-sub-toggle-btn" onclick="event.stopPropagation();toggleImpressoSubgroup('${sc.key}')" title="${isSubExpanded ? 'Minimizar subcategoria' : 'Maximizar subcategoria'}" aria-label="Minimizar ou maximizar subcategoria">▼</button>
-            </div>
-          </div>
-          <div class="impresso-subgroup-body">
-            ${rowsHtml}
-          </div>
-        </div>`;
-      }).join('')
-    : '<div class="muted" style="font-size:13px;padding:6px">Nenhum documento ou movimentação registrado para impressão neste mês.</div>';
-
-  container.innerHTML = `
-    <div class="prep-block-card ${betelOpen ? '' : 'is-collapsed'}">
-      <div class="prep-block-head betel-block-head" onclick="togglePrepBlock('prepBetelExpanded')">
-        <span>🟡 Enviado para Betel</span>
-        <div style="display:flex;align-items:center;gap:8px">
-          <span class="pill ${hasSentBetel ? 'green' : 'yellow-warn'}">${hasSentBetel ? 'Remessa registrada' : 'Aguardando envio'}</span>
-          <span class="prep-block-chevron">▼</span>
+  const movRowsHtml = `
+    <div class="prep-sub-row clickable" onclick="goToTxTypeFromPrep('depositado')">
+      <div class="prep-sub-left">
+        <div>
+          <div class="prep-sub-title">Depositar donativos recolhidos</div>
+          <div class="prep-sub-meta">${unlinkedRec.length ? `${unlinkedRec.length} recolhimento(s) pendente(s) (${money(sum(unlinkedRec))})` : 'Nenhum donativo recolhido pendente de depósito'}</div>
         </div>
       </div>
-      <div class="prep-sublist">
-        <div class="prep-sub-row">
+      <div class="prep-sub-right">
+        <span class="pill ${unlinkedRec.length ? 'amber' : 'green'}">${unlinkedRec.length ? 'Pendente' : 'Em dia'}</span>
+      </div>
+    </div>
+    <div class="prep-sub-row clickable" onclick="goToTxTypeFromPrep('enviar_betel')">
+      <div class="prep-sub-left">
+        <div>
+          <div class="prep-sub-title">Confirmar envio para Betel</div>
+          <div class="prep-sub-meta">${sentBetelList.length ? `Enviado: ${money(sum(sentBetelList))}` : `Previsto: ${money(expectedBetel)} (Resoluções ${money(resVal)} + Obra Mundial ${money(obraVal)})`}</div>
+        </div>
+      </div>
+      <div class="prep-sub-right">
+        <span class="pill ${sentBetelList.length ? 'green' : (expectedBetel > 0 ? 'amber' : 'gray')}">${sentBetelList.length ? 'Enviado' : (expectedBetel > 0 ? 'Pendente' : 'Sem valor')}</span>
+      </div>
+    </div>
+  `;
+
+  const printChecklist = getMonthPrintChecklistItems(m, monthTxs);
+  const printedMap = (db.monthlyPrintedItems && db.monthlyPrintedItems[m]) || {};
+  const printedCount = printChecklist.filter(it => Boolean(printedMap[it.key])).length;
+
+  let impressoBodyHtml = '';
+  if (!printChecklist.length) {
+    impressoBodyHtml = '<p class="muted" style="margin:0;font-size:13px">Nenhum item para impressão neste mês ainda.</p>';
+  } else {
+    const subGroups = [
+      { key: 'donativos', title: '🎁 Donativos (S-24, Depósitos e Eletrônicos)' },
+      { key: 'betel', title: '🟡 Envio e Fundos de Betel' },
+      { key: 'despesas', title: '🧾 Comprovantes de Despesas' },
+      { key: 'entradas', title: '💵 Comprovantes de Entradas' },
+      { key: 'preparacao', title: '📋 Documentos da Preparação Mensal' },
+      { key: 'documentos', title: '📂 Documentos Correntes do Mês' }
+    ];
+
+    impressoBodyHtml = subGroups.map(sg => {
+      const sgItems = printChecklist.filter(it => it.group === sg.key);
+      if (!sgItems.length) return '';
+      const sgDoneCount = sgItems.filter(it => Boolean(printedMap[it.key])).length;
+      const sgExpanded = getImpressoSubgroupExpanded(sg.key);
+
+      const rowsHtml = sgItems.map(it => {
+        const isDone = Boolean(printedMap[it.key]);
+        return `<div class="prep-sub-row clickable ${isDone ? 'impresso-row-done' : ''}" onclick="toggleMonthlyPrintedItem('${m}', '${it.key}', event)">
           <div class="prep-sub-left">
-            <span class="pill ${hasSentBetel ? 'green' : 'amber'}">${hasSentBetel ? 'Confirmado' : 'Pendente'}</span>
+            <button type="button" class="check-box-btn ${isDone ? 'checked' : ''}" aria-pressed="${isDone}" onclick="toggleMonthlyPrintedItem('${m}', '${it.key}', event)">${isDone ? '✓' : ''}</button>
             <div>
-              <div class="prep-sub-title">Remessa mensal para Betel</div>
-              <div class="prep-sub-meta">Resolução (${money(getActiveResolutionsTotal())}) + Obra Mundial (${money(b.obraTotal)}) = <b>${money(remessaVal)}</b></div>
+              <div class="prep-sub-title">${escapeHtml(it.title)}</div>
+              <div class="prep-sub-meta">${escapeHtml(it.subtitle)}</div>
             </div>
           </div>
           <div class="prep-sub-right">
-            <button type="button" class="attach-mini-btn" onclick="currentType='enviar_betel';document.querySelectorAll('#typeTabsBar button').forEach(x=>x.classList.toggle('active',x.dataset.type==='enviar_betel'));openTxDrawer()">Registrar envio</button>
+            <span class="pill ${isDone ? 'green' : 'gray'}">${isDone ? 'Impresso' : 'Pendente'}</span>
           </div>
+        </div>`;
+      }).join('');
+
+      return `<div class="impresso-subgroup ${sgExpanded ? '' : 'is-collapsed'}">
+        <div class="impresso-subgroup-head" onclick="toggleImpressoSubgroup('${sg.key}', event)">
+          <span>${escapeHtml(sg.title)} (${sgDoneCount}/${sgItems.length})</span>
+          <button type="button" class="impresso-sub-toggle-btn" title="${sgExpanded ? 'Recolher subgrupo' : 'Expandir subgrupo'}" onclick="toggleImpressoSubgroup('${sg.key}', event)">${sgExpanded ? '▼' : '▶'}</button>
         </div>
-        ${renderCategoryRows('betel')}
+        <div class="impresso-subgroup-body">
+          ${rowsHtml}
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  document.getElementById('prepBlocksContainer').innerHTML = `
+    <div class="prep-block-card ${betelOpen ? '' : 'is-collapsed'}">
+      <div class="prep-block-head betel-block-head" onclick="togglePrepSection('betel')">
+        <span>🟡 Relatórios e Registros para Betel</span>
+        <span class="prep-block-chevron">${betelOpen ? '▼' : '▶'}</span>
+      </div>
+      <div class="prep-sublist">
+        ${betelCats.map(renderCatRow).join('')}
       </div>
     </div>
 
     <div class="prep-block-card ${contasOpen ? '' : 'is-collapsed'}">
-      <div class="prep-block-head" onclick="togglePrepBlock('prepContasExpanded')">
-        <span>🏛️ Contas da Congregação</span>
-        <div style="display:flex;align-items:center;gap:8px">
-          <span class="pill blue">${formatMonthLabel(m)}</span>
-          <span class="prep-block-chevron">▼</span>
-        </div>
+      <div class="prep-block-head" onclick="togglePrepSection('contas')">
+        <span>🏦 Documentos e Extratos das Contas</span>
+        <span class="prep-block-chevron">${contasOpen ? '▼' : '▶'}</span>
       </div>
       <div class="prep-sublist">
-        ${renderCategoryRows('contas')}
+        ${contasCats.map(renderCatRow).join('')}
       </div>
     </div>
 
     <div class="prep-block-card ${movOpen ? '' : 'is-collapsed'}">
-      <div class="prep-block-head" style="background:#0f172a" onclick="togglePrepBlock('prepMovExpanded')">
-        <span>📊 Movimentações</span>
-        <div style="display:flex;align-items:center;gap:8px">
-          <span class="pill blue">${formatMonthLabel(m)}</span>
-          <span class="prep-block-chevron">▼</span>
-        </div>
+      <div class="prep-block-head" onclick="togglePrepSection('mov')">
+        <span>⚡ Etapas de Movimentação do Mês</span>
+        <span class="prep-block-chevron">${movOpen ? '▼' : '▶'}</span>
       </div>
       <div class="prep-sublist">
-        <div class="prep-sub-row">
-          <div class="prep-sub-left">
-            <span class="pill ${movStats.collectedMissing === 0 && movStats.collectedTotal > 0 ? 'green' : 'amber'}">${movStats.collectedDone}/${movStats.collectedTotal}</span>
-            <div>
-              <div class="prep-sub-title">Donativos recolhidos</div>
-              <div class="prep-sub-meta">${movStats.collectedDone} dia(s) recolhido(s) · ${movStats.collectedMissing === 0 ? 'Todos os dias concluídos' : `Faltam ${movStats.collectedMissing} dia(s)`}</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="prep-sub-row">
-          <div class="prep-sub-left">
-            <span class="pill ${movStats.depositMissing === 0 && movStats.depositTotal > 0 ? 'green' : 'blue'}">${movStats.depositDone}/${movStats.depositTotal}</span>
-            <div>
-              <div class="prep-sub-title">Depósitos</div>
-              <div class="prep-sub-meta">${movStats.depositDone} depósito(s) feito(s) · ${movStats.depositMissing === 0 ? 'Todos os depósitos concluídos' : `Faltam ${movStats.depositMissing} depósito(s)`}</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="prep-sub-row">
-          <div class="prep-sub-left">
-            <span class="pill red">${movStats.expenseCount}</span>
-            <div>
-              <div class="prep-sub-title">Despesas</div>
-              <div class="prep-sub-meta">${movStats.expenseCount === 1 ? '1 despesa registrada neste mês' : `${movStats.expenseCount} despesas registradas neste mês`}</div>
-            </div>
-          </div>
-        </div>
+        ${movRowsHtml}
       </div>
     </div>
 
-    <div class="prep-block-card ${impressoOpen ? '' : 'is-collapsed'}" style="grid-column:1/-1">
-      <div class="prep-block-head" style="background:#166534" onclick="togglePrepBlock('prepImpressoExpanded')">
-        <span>🖨️ Impresso</span>
-        <div style="display:flex;align-items:center;gap:8px">
-          <span class="pill ${printedCount === printableItems.length && printableItems.length > 0 ? 'green' : 'amber'}">${printedCount}/${printableItems.length} arquivado(s)</span>
-          <span class="prep-block-chevron">▼</span>
-        </div>
+    <div class="prep-block-card ${impressoOpen ? '' : 'is-collapsed'}">
+      <div class="prep-block-head" onclick="togglePrepSection('impresso')">
+        <span>🖨️ O que já foi impresso (${printedCount}/${printChecklist.length})</span>
+        <span class="prep-block-chevron">${impressoOpen ? '▼' : '▶'}</span>
       </div>
       <div class="prep-sublist">
-        ${impressoGroupedHtml}
+        ${impressoBodyHtml}
       </div>
     </div>
   `;
 }
 
-/* =========================================================
-   DOCUMENTOS (UNIFICADA: PERMANENTES + CORRENTES)
-   ========================================================= */
 const docScopeSelect = document.getElementById('docScopeSelect');
 const docStartMonthWrap = document.getElementById('docStartMonthWrap');
 const docEndMonthWrap = document.getElementById('docEndMonthWrap');
-
-function syncDocScopeFields() {
-  const isCorrente = docScopeSelect?.value === 'corrente';
-  docStartMonthWrap?.classList.toggle('hidden', !isCorrente);
-  docEndMonthWrap?.classList.toggle('hidden', !isCorrente);
-  const sIn = document.getElementById('docStartMonthInput');
-  const eIn = document.getElementById('docEndMonthInput');
-  const activeM = document.getElementById('docsMonth')?.value || document.getElementById('monthView')?.value || monthNow();
-  if (isCorrente) {
-    if (sIn && !sIn.value) sIn.value = activeM;
-    if (eIn && !eIn.value) eIn.value = sIn?.value || activeM;
-    if (sIn) sIn.required = true;
-    if (eIn) eIn.required = true;
-  } else {
-    if (sIn) sIn.required = false;
-    if (eIn) eIn.required = false;
-  }
-}
-
 if (docScopeSelect) {
-  docScopeSelect.onchange = syncDocScopeFields;
-  syncDocScopeFields();
+  docScopeSelect.onchange = () => {
+    const isCurrent = docScopeSelect.value === 'corrente';
+    docStartMonthWrap.classList.toggle('hidden', !isCurrent);
+    docEndMonthWrap.classList.toggle('hidden', !isCurrent);
+    const curM = document.getElementById('monthView')?.value || monthNow();
+    if (isCurrent) {
+      if (!document.getElementById('docStartMonthInput').value) document.getElementById('docStartMonthInput').value = curM;
+      if (!document.getElementById('docEndMonthInput').value) document.getElementById('docEndMonthInput').value = curM;
+    }
+  };
 }
-
-document.getElementById('docsMonth').onchange = async e => {
-  await setConsultedMonth(e.target.value);
-};
 
 document.getElementById('unifiedDocForm').onsubmit = async e => {
   e.preventDefault();
   const form = e.target;
   const fd = new FormData(form);
   const title = (fd.get('title') || '').trim();
+  const docScope = fd.get('docScope') || 'permanente';
   const info = (fd.get('info') || '').trim();
-  const scope = fd.get('docScope') || 'permanente';
-  const files = Array.from(form.querySelector('input[name="files"]')?.files || []).filter(f => f && f.size);
+  const files = form.querySelector('input[type="file"]')?.files ? Array.from(form.querySelector('input[type="file"]').files).filter(f => f && f.size) : [];
 
-  if (!title || !info) {
-    alert('Preencha o título e as informações sobre o que se trata o documento.');
-    return;
-  }
-  if (!files.length) {
-    alert('Selecione pelo menos um arquivo para anexar.');
+  if (!title || !files.length) {
+    alert('Preencha o título e selecione pelo menos um arquivo.');
     return;
   }
 
-  const activeM = document.getElementById('docsMonth')?.value || document.getElementById('monthView')?.value || monthNow();
-  const startMonth = scope === 'corrente' ? (fd.get('startMonth') || activeM) : '';
-  let endMonth = scope === 'corrente' ? (fd.get('endMonth') || startMonth) : '';
-  if (scope === 'corrente' && endMonth < startMonth) {
-    endMonth = startMonth;
+  const activeM = document.getElementById('monthView')?.value || db.lastActiveMonth || monthNow();
+  let startMonth = fd.get('startMonth') || activeM;
+  let endMonth = fd.get('endMonth') || startMonth;
+  if (endMonth < startMonth) {
+    const tmp = startMonth;
+    startMonth = endMonth;
+    endMonth = tmp;
   }
-
-  const docDate = todayISO();
-  const targetFolderMonth = scope === 'corrente' ? startMonth : null;
 
   for (let idx = 0; idx < files.length; idx++) {
     const f = files[idx];
     const prepared = await prepareAttachmentForUpload(f);
-    const itemTitle = files.length > 1 ? `${title} (${idx + 1}/${files.length})` : title;
-    const uploaded = await uploadDriveFile(
-      prepared.blob,
-      movementDriveFileName(docDate, itemTitle, f.name || 'documento', files.length > 1 ? idx + 1 : null),
-      targetFolderMonth
-    );
+    const folderMonth = docScope === 'corrente' ? startMonth : null;
+    const uploaded = await uploadDriveFile(prepared.blob, movementDriveFileName(todayISO(), title, f.name || 'documento', files.length > 1 ? idx + 1 : null), folderMonth);
 
     const record = {
-      id: 'doc-' + Date.now() + '-' + Math.random(),
-      title: itemTitle,
+      id: 'doc-' + Date.now() + '-' + Math.floor(Math.random() * 10000),
+      title,
       info,
-      date: docDate,
+      date: todayISO(),
       fileName: f.name,
       mimeType: f.type || 'application/octet-stream',
       driveFileId: uploaded.id
     };
 
-    if (scope === 'permanente') {
-      db.permanentDocs.push(record);
-    } else {
+    if (docScope === 'corrente') {
       record.startMonth = startMonth;
       record.endMonth = endMonth;
       record.month = startMonth;
       db.currentDocs.push(record);
+    } else {
+      db.permanentDocs.push(record);
     }
   }
 
-  form.reset();
-  syncDocScopeFields();
-  if (scope === 'corrente') {
+  if (docScope === 'corrente') {
     markMonthDirty(startMonth);
     await save(startMonth);
   } else {
-    await save();
+    markMonthDirty(activeM);
+    await save(activeM);
   }
-  alert('Documento salvo com sucesso!');
+
+  form.reset();
+  docStartMonthWrap.classList.add('hidden');
+  docEndMonthWrap.classList.add('hidden');
 };
 
-window.openDocDetailModal = async function(scope, docId) {
+window.openDocDetailModal = function(scope, docId) {
   const list = scope === 'permanente' ? (db.permanentDocs || []) : (db.currentDocs || []);
   const item = list.find(d => String(d.id) === String(docId));
   if (!item) return;
 
-  let src = assetSrc(item);
-  if (!src && item.driveFileId) {
-    const cached = await idbAssetCache.get(item.driveFileId);
-    if (cached) { src = cached; driveAssetCache.set(item.driveFileId, src); }
-  }
-  if (!src && item.driveFileId) {
-    await ensureDriveAccess({ interactive: false }).catch(() => '');
-  }
-  if (!src && item.driveFileId && isDriveTokenValid()) {
-    try {
-      src = await downloadDriveFile(item.driveFileId);
-      driveAssetCache.set(item.driveFileId, src);
-    } catch (_) {}
+  const src = assetSrc(item);
+  const isImg = src && isImageAsset(item, src);
+  const isPdf = isPdfAsset(item, src);
+
+  let previewBlock = '';
+  if (isImg) {
+    previewBlock = `<div style="text-align:center;margin-bottom:14px"><img src="${src}" alt="${escapeHtml(item.title)}" style="max-width:100%;max-height:280px;border-radius:10px;border:1px solid var(--line)"></div>`;
+  } else if (isPdf && src) {
+    previewBlock = `<div style="margin-bottom:14px"><iframe src="${src}" style="width:100%;height:280px;border:1px solid var(--line);border-radius:10px"></iframe></div>`;
   }
 
-  let previewHtml = '';
-  if (src && isImageAsset(item, src)) {
-    previewHtml = `<div style="margin-top:12px;text-align:center"><img src="${src}" alt="${escapeHtml(item.title)}" style="max-width:100%;max-height:340px;border-radius:10px;border:1px solid var(--line)"></div>`;
-  } else if (src && isPdfAsset(item, src)) {
-    previewHtml = `<div style="margin-top:12px"><iframe src="${src}" style="width:100%;height:320px;border:1px solid var(--line);border-radius:10px"></iframe></div>`;
-  }
+  const periodFields = scope === 'corrente'
+    ? `<div class="formgrid" style="margin-top:10px">
+         <div>
+           <label>Mês inicial</label>
+           <input name="startMonth" type="month" value="${escapeHtml(item.startMonth || item.month || monthNow())}">
+         </div>
+         <div>
+           <label>Mês final</label>
+           <input name="endMonth" type="month" value="${escapeHtml(item.endMonth || item.startMonth || item.month || monthNow())}">
+         </div>
+       </div>`
+    : '';
 
-  const periodText = scope === 'permanente'
-    ? 'Permanente (válido para todos os meses)'
-    : `Corrente · Período: ${escapeHtml(formatMonthLabel(item.startMonth || item.month))} até ${escapeHtml(formatMonthLabel(item.endMonth || item.startMonth || item.month))}`;
-
-  document.getElementById('docDetailModalTitle').textContent = item.title || 'Documento';
+  document.getElementById('docDetailModalTitle').textContent = item.title || 'Detalhes do documento';
   document.getElementById('docDetailBody').innerHTML = `
-    <div style="font-size:13.5px;line-height:1.55">
-      <div><b>Tipo:</b> ${periodText}</div>
-      <div><b>Data de cadastro:</b> ${dateBR(item.date)} · <b>Arquivo:</b> ${escapeHtml(item.fileName || 'Anexo')}</div>
-      <div style="margin-top:8px"><b>Informações / Do que se trata:</b></div>
-      <div class="pending-box" style="margin-top:4px">${escapeHtml(item.info || 'Sem descrição adicional.')}</div>
+    ${previewBlock}
+    <div style="margin-bottom:12px;font-size:13px;color:#475569">
+      <b>Arquivo:</b> ${escapeHtml(item.fileName || 'Arquivo')} · <b>Data:</b> ${escapeHtml(dateBR(item.date || ''))}
+      ${item.driveFileId ? ' · <span class="pill blue">Salvo no Google Drive</span>' : ''}
     </div>
-    ${previewHtml}
-    <div class="actions" style="margin-top:16px;justify-content:space-between">
-      <button type="button" class="danger" onclick="deleteDocItem('${scope}', '${item.id}')">Excluir documento</button>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        ${src ? `<a class="btn-link" href="${src}" download="${escapeHtml(item.fileName || 'documento')}">Baixar arquivo</a>` : ''}
-        <button type="button" class="secondary" onclick="closeDocDetailModal()">Fechar</button>
+    <form id="editDocDetailForm">
+      <div class="formgrid">
+        <div>
+          <label>Título / Assunto</label>
+          <input name="title" type="text" required value="${escapeHtml(item.title || '')}">
+        </div>
+        <div>
+          <label>Substituir arquivo (opcional)</label>
+          <input name="newFile" type="file">
+        </div>
       </div>
-    </div>
+      ${periodFields}
+      <div style="margin-top:10px">
+        <label>Informações sobre o que se trata</label>
+        <textarea name="info" rows="3">${escapeHtml(item.info || '')}</textarea>
+      </div>
+      <div class="actions" style="margin-top:16px;justify-content:space-between;align-items:center">
+        <button type="button" class="danger" onclick="deleteDocByScope('${scope}', '${item.id}')">Excluir documento</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          ${src ? `<a class="btn-link" href="${src}" download="${escapeHtml(item.fileName || 'documento')}">Baixar arquivo</a>` : ''}
+          <button type="submit" class="success">Salvar alterações</button>
+        </div>
+      </div>
+    </form>
   `;
+
+  document.getElementById('editDocDetailForm').onsubmit = async ev => {
+    ev.preventDefault();
+    const fData = new FormData(ev.target);
+    const oldMonthKey = scope === 'corrente' ? (item.startMonth || item.month || '') : '';
+    item.title = (fData.get('title') || item.title).trim();
+    item.info = (fData.get('info') || '').trim();
+
+    let targetMonth = oldMonthKey;
+    if (scope === 'corrente') {
+      let sM = fData.get('startMonth') || item.startMonth || monthNow();
+      let eM = fData.get('endMonth') || sM;
+      if (eM < sM) { const t = sM; sM = eM; eM = t; }
+      item.startMonth = sM;
+      item.endMonth = eM;
+      item.month = sM;
+      targetMonth = sM;
+    }
+
+    const newFile = fData.get('newFile');
+    if (newFile && newFile.size) {
+      if (item.driveFileId) {
+        try { await deleteDriveFile(item.driveFileId); } catch (err) { console.warn(err); }
+      }
+      const prepared = await prepareAttachmentForUpload(newFile);
+      const uploaded = await uploadDriveFile(prepared.blob, movementDriveFileName(item.date || todayISO(), item.title, newFile.name || 'documento'), scope === 'corrente' ? targetMonth : null);
+      item.driveFileId = uploaded.id;
+      item.fileName = newFile.name;
+      item.mimeType = newFile.type || 'application/octet-stream';
+    } else if (item.driveFileId) {
+      try {
+        await renameDriveFile(item.driveFileId, movementDriveFileName(item.date || todayISO(), item.title, item.fileName || 'documento'));
+        if (scope === 'corrente' && targetMonth && targetMonth !== oldMonthKey) {
+          await moveDriveFileToFolder(item.driveFileId, await getDriveTargetFolderId(targetMonth));
+        }
+      } catch (err) { console.warn(err); }
+    }
+
+    const affected = new Set([oldMonthKey, targetMonth, document.getElementById('monthView')?.value || monthNow()].filter(Boolean));
+    affected.forEach(markMonthDirty);
+    closeDocDetailModal();
+    await save([...affected]);
+  };
 
   docDetailModal.classList.add('open');
   docDetailModal.setAttribute('aria-hidden', 'false');
 };
 
-window.deleteDocItem = async function(scope, docId) {
+window.deleteDocByScope = async function(scope, docId) {
+  if (!confirm('Deseja realmente excluir este documento?')) return;
   const list = scope === 'permanente' ? (db.permanentDocs || []) : (db.currentDocs || []);
-  const item = list.find(d => String(d.id) === String(docId));
-  if (!item) return;
-  if (!confirm(`Deseja realmente excluir o documento "${item.title}"?`)) return;
-  if (item.driveFileId) {
-    try { await deleteDriveFile(item.driveFileId); } catch (err) { console.warn(err); }
+  const target = list.find(d => String(d.id) === String(docId));
+  if (target?.driveFileId) {
+    try { await deleteDriveFile(target.driveFileId); } catch (err) { console.warn(err); }
   }
+  const monthKey = scope === 'corrente' ? (target?.startMonth || target?.month || '') : '';
   if (scope === 'permanente') {
     db.permanentDocs = (db.permanentDocs || []).filter(d => String(d.id) !== String(docId));
-    closeDocDetailModal();
-    await save();
   } else {
-    const mk = item.startMonth || item.month || monthNow();
     db.currentDocs = (db.currentDocs || []).filter(d => String(d.id) !== String(docId));
-    markMonthDirty(mk);
-    closeDocDetailModal();
-    await save(mk);
   }
+  const affected = new Set([monthKey, document.getElementById('monthView')?.value || monthNow()].filter(Boolean));
+  affected.forEach(markMonthDirty);
+  closeDocDetailModal();
+  await save([...affected]);
 };
 
 function renderDocs() {
-  const m = document.getElementById('docsMonth')?.value || document.getElementById('monthView')?.value || monthNow();
-  const currBadge = document.getElementById('currDocsMonthBadge');
-  if (currBadge) currBadge.textContent = formatMonthLabel(m);
+  const m = document.getElementById('monthView').value || db.lastActiveMonth || monthNow();
+  syncMonthUI(m);
 
   const permList = db.permanentDocs || [];
   const currList = (db.currentDocs || []).filter(d => isCurrentDocActiveInMonth(d, m));
 
-  const permPill = document.getElementById('permDocsCountPill');
-  const currPill = document.getElementById('currDocsCountPill');
-  if (permPill) permPill.textContent = String(permList.length);
-  if (currPill) currPill.textContent = String(currList.length);
+  document.getElementById('permDocsCountPill').textContent = String(permList.length);
+  document.getElementById('currDocsCountPill').textContent = String(currList.length);
 
   const renderDocCards = (items, scope) => {
     if (!items.length) {
-      return '<p class="muted" style="margin:0">Nenhum documento cadastrado nesta seção.</p>';
+      return '<p class="muted" style="margin:0;font-size:13.5px">Nenhum documento encontrado.</p>';
     }
     return items.map(d => {
       const src = assetSrc(d);
-      const isImg = isImageAsset(d, src);
-      const badgeText = isPdfAsset(d, src) ? 'PDF' : ((d.fileName || '').split('.').pop() || 'DOC').toUpperCase().slice(0, 4);
-      const thumbHtml = (src && isImg)
-        ? `<img class="doc-preview" src="${src}" alt="${escapeHtml(d.title)}">`
-        : `<div class="doc-badge">${escapeHtml(badgeText)}</div>`;
-
-      const periodLabel = scope === 'corrente'
-        ? `Período: ${formatMonthLabel(d.startMonth || d.month)} a ${formatMonthLabel(d.endMonth || d.startMonth || d.month)}`
-        : 'Válido para todos os meses';
-
-      return `<div class="doc-item" onclick="openDocDetailModal('${scope}', '${d.id}')" title="Clique para ver detalhes">
+      const isImg = src && isImageAsset(d, src);
+      const isPdf = isPdfAsset(d, src);
+      const thumb = isImg
+        ? `<img src="${src}" class="doc-preview" alt="">`
+        : `<div class="doc-badge">${isPdf ? 'PDF' : 'DOC'}</div>`;
+      const periodText = scope === 'corrente'
+        ? `Período: ${formatMonthLabel(d.startMonth || d.month || m)}${(d.endMonth && d.endMonth !== (d.startMonth || d.month)) ? ' até ' + formatMonthLabel(d.endMonth) : ''}`
+        : 'Documento permanente';
+      return `<div class="doc-item" onclick="openDocDetailModal('${scope}', '${d.id}')" title="Clique para ver detalhes, editar ou excluir">
         <div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1">
-          ${thumbHtml}
+          ${thumb}
           <div style="min-width:0;flex:1">
-            <b style="font-size:14.5px;display:block">${escapeHtml(d.title)}</b>
-            <div class="muted" style="font-size:12px;margin-top:2px">${escapeHtml(periodLabel)} · ${dateBR(d.date)}</div>
-            ${d.info ? `<div style="font-size:12.5px;color:#334155;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(d.info)}</div>` : ''}
+            <div style="font-weight:750;font-size:14.5px;color:#0f172a">${escapeHtml(d.title || 'Documento')}</div>
+            <div class="muted" style="font-size:12px;margin-top:2px">${escapeHtml(periodText)} · ${escapeHtml(d.fileName || '')}</div>
+            ${d.info ? `<div style="font-size:12.5px;color:#334155;margin-top:4px">${escapeHtml(d.info)}</div>` : ''}
           </div>
         </div>
-        <span class="pill blue">Ver</span>
+        <span class="pill blue">Detalhes</span>
       </div>`;
     }).join('');
   };
@@ -7069,594 +7043,523 @@ function renderDocs() {
   document.getElementById('currDocList').innerHTML = renderDocCards(currList, 'corrente');
 }
 
-/* =========================================================
-   RESOLUÇÕES MENSAIS PARA BETEL
-   ========================================================= */
-document.getElementById('resolutionForm').onsubmit = async e => {
-  e.preventDefault();
-  const form = e.target;
-  const fd = new FormData(form);
-  const title = (fd.get('title') || '').trim();
-  const amount = Number(fd.get('amount') || 0);
-  if (!title || amount <= 0) {
-    alert('Informe uma descrição e um valor mensal fixo maior que zero.');
-    return;
-  }
-  db.resolutions.push({
-    id: 'res-' + Date.now() + Math.random(),
-    title,
-    amount,
-    active: true
-  });
-  await save();
-  form.reset();
-};
-
-window.toggleResolution = async function(id) {
-  const r = db.resolutions.find(x => String(x.id) === String(id));
-  if (!r) return;
-  r.active = r.active === false ? true : false;
-  await save();
-};
-
-window.removeResolution = async function(id) {
-  if (!confirm('Deseja excluir esta resolução mensal?')) return;
-  db.resolutions = db.resolutions.filter(x => String(x.id) !== String(id));
-  await save();
-};
-
-function renderResolutions() {
-  const el = document.getElementById('resolutionList');
-  const totalActive = getActiveResolutionsTotal();
-  const sumRes = document.getElementById('accSummaryResolutions');
-  if (sumRes) {
-    sumRes.textContent = `Total ativo: ${money(totalActive)} / mês (${(db.resolutions || []).filter(r => r.active !== false).length} ativa(s))`;
-  }
-  if (!el) return;
-  if (!db.resolutions.length) {
-    el.innerHTML = '<p class="muted" style="margin:0">Nenhuma resolução cadastrada.</p>';
-    return;
-  }
-  el.innerHTML = `
-    <div style="margin-bottom:10px"><b>Total mensal ativo das resoluções:</b> <span class="pill amber">${money(totalActive)}</span></div>
-    ${db.resolutions.map(r => {
-      const isActive = r.active !== false;
-      return `<div class="transaction">
-        <div>
-          <b>${escapeHtml(r.title)}</b>
-          <div><span class="pill ${isActive ? 'green' : 'gray'}">${isActive ? 'Ativa no mês' : 'Pausada'}</span></div>
-        </div>
-        <div style="text-align:right">
-          <b>${money(r.amount)}</b>
-          <div class="actions" style="margin-top:6px;justify-content:flex-end">
-            <button type="button" class="secondary" style="padding:6px 10px" onclick="toggleResolution('${r.id}')">${isActive ? 'Pausar' : 'Ativar'}</button>
-            <button type="button" class="danger" style="padding:6px 10px" onclick="removeResolution('${r.id}')">Excluir</button>
-          </div>
-        </div>
-      </div>`;
-    }).join('')}
-  `;
+function getPrintMonth() {
+  const pm = document.getElementById('printMonth')?.value;
+  if (pm && /^\d{4}-\d{2}$/.test(pm)) return pm;
+  return document.getElementById('monthView')?.value || db.lastActiveMonth || monthNow();
 }
 
-/* =========================================================
-   FOLHA DE IMPRESSÃO
-   ========================================================= */
-function isPrintItemSelected(key) {
-  return printSelectionState[key] !== false;
-}
-
-window.togglePrintItem = function(key) {
-  printSelectionState[key] = !isPrintItemSelected(key);
-  renderPrint();
-};
-
-window.togglePrintBlockGroup = function(keys) {
-  if (!Array.isArray(keys) || !keys.length) return;
-  const allChecked = keys.every(k => isPrintItemSelected(k));
-  const nextVal = !allChecked;
-  keys.forEach(k => { printSelectionState[k] = nextVal; });
-  renderPrint();
-};
-
-document.getElementById('selectAllPrintBtn').onclick = () => {
-  const m = document.getElementById('printMonth')?.value || document.getElementById('monthView')?.value || monthNow();
-  getPrintAvailableGroups(m).forEach(g => g.items.forEach(it => { printSelectionState[it.key] = true; }));
-  renderPrint();
-};
-
-document.getElementById('unselectAllPrintBtn').onclick = () => {
-  Object.keys(printSelectionState).forEach(k => { printSelectionState[k] = false; });
-  renderPrint();
-};
-
-function getPrintAvailableGroups(m) {
-  const txMonth = db.transactions.filter(x => x.date && x.date.startsWith(m));
-  const prepMonth = (db.monthlyPrepDocs || []).filter(d => d.month === m);
-  const currDocsMonth = (db.currentDocs || []).filter(d => isCurrentDocActiveInMonth(d, m));
+function buildPrintUnitsForMonth(m) {
+  const allMonthTxs = db.transactions.filter(x => x.date && x.date.startsWith(m));
+  const recolhidos = allMonthTxs.filter(x => x.type === 'recolhido').sort((a, b) => a.date.localeCompare(b.date));
+  const obraTotal = sum(recolhidos.filter(x => x.fund === 'Obra Mundial'));
+  const congTotal = sum(recolhidos.filter(x => x.fund === 'Congregação'));
+  const deposits = allMonthTxs.filter(x => x.type === 'depositado').sort((a, b) => a.date.localeCompare(b.date));
+  const electronics = allMonthTxs.filter(x => x.type === 'eletronico').sort((a, b) => a.date.localeCompare(b.date));
+  const sentBetelList = allMonthTxs.filter(x => x.type === 'enviar_betel').sort((a, b) => a.date.localeCompare(b.date));
+  const expenses = allMonthTxs.filter(x => x.type === 'pagamento').sort((a, b) => a.date.localeCompare(b.date));
+  const entries = allMonthTxs.filter(x => x.type === 'entrada').sort((a, b) => a.date.localeCompare(b.date));
+  const prepDocs = (db.monthlyPrepDocs || []).filter(d => d.month === m);
+  const activeCurrentDocs = (db.currentDocs || []).filter(d => isCurrentDocActiveInMonth(d, m));
   const permDocs = db.permanentDocs || [];
 
-  const betelRemessas = txMonth.filter(x => x.type === 'enviar_betel').sort((a, b) => a.date.localeCompare(b.date));
-  const betelPrepItems = PREP_CATEGORIES.filter(c => c.block === 'betel').flatMap(cat =>
-    prepMonth.filter(d => d.category === cat.key).map(d => ({
-      key: `prep:${d.id}`,
-      label: d.title || cat.label,
-      meta: `${cat.label} · ${dateBR(d.date)}`,
-      doc: d
-    }))
-  );
-  const betelItems = [
-    ...betelRemessas.map(tx => ({
-      key: `tx:${tx.id}`,
-      label: `Remessa enviada para Betel (${money(tx.amount)})`,
-      meta: `Data: ${dateBR(tx.date)}`,
-      tx
-    })),
-    ...betelPrepItems
-  ];
+  const units = [];
 
-  const contasPrepItems = PREP_CATEGORIES.filter(c => c.block === 'contas').flatMap(cat =>
-    prepMonth.filter(d => d.category === cat.key).map(d => ({
-      key: `prep:${d.id}`,
-      label: d.title || cat.label,
-      meta: `${cat.label} · ${dateBR(d.date)}`,
-      doc: d
-    }))
-  );
-  const currDocItems = currDocsMonth.map(d => ({
-    key: `currdoc:${d.id}`,
-    label: d.title,
-    meta: `Documento corrente · ${dateBR(d.date)}`,
-    doc: d
-  }));
-  const permDocItems = permDocs.map(d => ({
-    key: `permdoc:${d.id}`,
-    label: d.title,
-    meta: `Documento permanente · ${dateBR(d.date)}`,
-    doc: d
-  }));
-  const contasItems = [...contasPrepItems, ...currDocItems, ...permDocItems];
+  if (recolhidos.some(x => x.photo || x.photoDriveId || Number(x.amount || 0) > 0 || x.isEmptyBox)) {
+    const byDate = new Map();
+    recolhidos.forEach(item => {
+      const dk = item.date || '';
+      if (!byDate.has(dk)) byDate.set(dk, []);
+      byDate.get(dk).push(item);
+    });
+    const recItems = Array.from(byDate.entries()).map(([dk, groupItems]) => {
+      const obraD = sum(groupItems.filter(x => x.fund === 'Obra Mundial'));
+      const congD = sum(groupItems.filter(x => x.fund === 'Congregação'));
+      const isEmptyD = groupItems.every(x => Boolean(x.isEmptyBox)) || (obraD + congD === 0);
+      const itemWithPhoto = groupItems.find(x => x.photo || x.photoDriveId) || groupItems[0];
+      const notes = [...new Set(groupItems.map(x => (x.note || '').trim()).filter(Boolean))];
+      const cap = isEmptyD
+        ? `${dateBR(dk)} · Caixa vazia (${money(0)})${notes.length ? '\nObs.: ' + notes.join(' | ') : ''}`
+        : `${dateBR(dk)} · Obra Mundial: ${money(obraD)} | Congregação: ${money(congD)}${notes.length ? '\nObs.: ' + notes.join(' | ') : ''}`;
+      return {
+        rawItem: itemWithPhoto,
+        caption: cap,
+        ratio: itemWithPhoto.ratio || 1
+      };
+    });
 
-  const recibosS24 = txMonth
-    .filter(x => x.type === 'recolhido' && (x.photo || x.photoDriveId))
-    .sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)))
-    .map(tx => ({
-      key: `tx:${tx.id}`,
-      label: `Recibo S-24 (${dateBR(tx.date)})`,
-      meta: `${tx.fund || 'Geral'} · ${money(tx.amount)}`,
-      tx
-    }));
+    units.push({
+      id: 's24_recolhidos',
+      group: 'donativos',
+      title: 'Recibos de donativos recolhidos (S-24)',
+      meta: `Obra Mundial: ${money(obraTotal)} · Congregação: ${money(congTotal)}`,
+      kind: 'grid',
+      header: `Recibos de donativos recolhidos (S-24) — ${formatMonthLabel(m)} · Obra Mundial: ${money(obraTotal)} · Congregação: ${money(congTotal)}`,
+      items: recItems
+    });
+  }
 
-  const depNumMap = getDepositNumberMap(txMonth);
-  const depositosItems = txMonth
-    .filter(x => x.type === 'depositado' && (x.photo || x.photoDriveId))
-    .sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)))
-    .map(tx => ({
-      key: `tx:${tx.id}`,
-      label: `Donativo depositado N.${depNumMap[String(tx.id)] || '01'}`,
-      meta: `${dateBR(tx.date)} · ${money(tx.amount)}`,
-      tx
-    }));
+  deposits.forEach((d, idx) => {
+    const depNum = String(idx + 1).padStart(2, '0');
+    const linkedRecs = recolhidos.filter(r => r.depositId === d.id || (Array.isArray(d.linked) && d.linked.includes(r.id)));
+    const obraDep = sum(linkedRecs.filter(r => r.fund === 'Obra Mundial'));
+    const congDep = sum(linkedRecs.filter(r => r.fund === 'Congregação'));
+    const datesDep = [...new Set(linkedRecs.map(r => dateBR(r.date)))].filter(Boolean).join(', ');
+    units.push({
+      id: `deposito_${d.id}`,
+      group: 'donativos',
+      title: `Depósito N.${depNum} (${dateBR(d.date)})`,
+      meta: `${money(d.amount)} · Obra Mundial: ${money(obraDep)} · Congregação: ${money(congDep)}`,
+      kind: 'single_grid',
+      header: `Depósito N.${depNum} — ${formatMonthLabel(m)}`,
+      items: [{
+        rawItem: d,
+        caption: `Depósito N.${depNum} em ${dateBR(d.date)} · Total: ${money(d.amount)} · Obra Mundial: ${money(obraDep)} | Congregação: ${money(congDep)}${datesDep ? `\nRef. recolhimentos: ${datesDep}` : ''}${d.note ? `\nObs.: ${d.note}` : ''}`,
+        ratio: d.ratio || 1
+      }]
+    });
+  });
 
-  const despesasItems = txMonth
-    .filter(x => x.type === 'pagamento' && ((Array.isArray(x.photos) && x.photos.length) || x.photo || x.photoDriveId))
-    .sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)))
-    .map(tx => ({
-      key: `tx:${tx.id}`,
-      label: tx.description || 'Despesa paga',
-      meta: `${dateBR(tx.date)} · ${money(tx.amount)}`,
-      tx
-    }));
+  if (electronics.length) {
+    units.push({
+      id: 'eletronicos_mes',
+      group: 'donativos',
+      title: 'Donativos eletrônicos do mês',
+      meta: `${electronics.length} comprovante(s) · Total: ${money(sum(electronics))}`,
+      kind: 'grid',
+      header: `Donativos eletrônicos — ${formatMonthLabel(m)} · Total: ${money(sum(electronics))}`,
+      items: electronics.map(el => ({
+        rawItem: el,
+        caption: `${dateBR(el.date)} · ${money(el.amount)}${el.note ? `\nObs.: ${el.note}` : ''}`,
+        ratio: el.ratio || 1
+      }))
+    });
+  }
 
-  // Donativos eletrônicos separados de juros bancário
-  const eletronicosItems = txMonth
-    .filter(x => x.type === 'eletronico' && ((Array.isArray(x.photos) && x.photos.length) || x.photo || x.photoDriveId))
-    .sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)))
-    .map(tx => ({
-      key: `tx:${tx.id}`,
-      label: tx.description || 'Donativo eletrônico',
-      meta: `${dateBR(tx.date)} · ${money(tx.amount)}`,
-      tx
-    }));
-
-  // Entradas e Juros Bancário (separados dos donativos eletrônicos)
-  const entradasJurosItems = txMonth
-    .filter(x => x.type === 'entrada' && ((Array.isArray(x.photos) && x.photos.length) || x.photo || x.photoDriveId))
-    .sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)))
-    .map(tx => ({
-      key: `tx:${tx.id}`,
-      label: tx.description || (isBankInterestTx(tx) ? 'Juros Bancário' : 'Entrada'),
-      meta: `${dateBR(tx.date)} · ${money(tx.amount)}`,
-      tx
-    }));
-
-  return [
-    { id: 'blk_betel', title: '🟡 Enviado para Betel', headClass: 'betel-block-head', items: betelItems },
-    { id: 'blk_contas', title: '🏛️ Contas da Congregação e Documentos', headClass: '', items: contasItems },
-    { id: 'blk_s24', title: '🧾 Recibos S-24 (Folha Única)', headClass: '', items: recibosS24 },
-    { id: 'blk_dep', title: '🏦 Depósitos (Folha Única)', headClass: '', items: depositosItems },
-    { id: 'blk_desp', title: '💸 Despesas Pagas', headClass: '', items: despesasItems },
-    { id: 'blk_elet', title: '💳 Donativos Eletrônicos (Folha Única)', headClass: '', items: eletronicosItems },
-    { id: 'blk_ent_juros', title: '📥 Entradas e Juros Bancário', headClass: '', items: entradasJurosItems }
-  ];
-}
-
-function buildSinglePageGridHtml(title, cards, extraHeadClass = '', hideHeader = false) {
-  if (!cards.length) return '';
-  const count = cards.length;
-  let cols = 2;
-  if (count === 1) cols = 1;
-  else if (count <= 4) cols = 2;
-  else if (count <= 9) cols = 3;
-  else if (count <= 16) cols = 4;
-  else cols = 5;
-  const rows = Math.max(1, Math.ceil(count / cols));
-  const capSize = count <= 4 ? '9.5px' : (count <= 9 ? '8.5px' : (count <= 16 ? '7.5px' : '6.8px'));
-
-  const cardsHtml = cards.map(c => {
-    const visualHtml = c.src
-      ? `<img src="${c.src}" alt="Comprovante">`
-      : `<div class="betel-receipt-placeholder" style="flex:1;min-height:0;width:100%">
-           <div>
-             <b>${escapeHtml(c.fileName || 'Arquivo anexado')}</b><br>
-             <span style="font-size:10px">${c.missingAuth ? 'Conecte o Google Drive para visualizar' : 'Anexo vinculado'}</span>
-           </div>
-         </div>`;
-    return `<div class="receipt-item">
-      ${visualHtml}
-      <div class="caption">
-        <div class="caption-meta">${escapeHtml(c.caption || '')}</div>
-      </div>
-    </div>`;
-  }).join('');
-
-  const headHtml = hideHeader ? '' : `<div class="print-head ${extraHeadClass}">${escapeHtml(title)}</div>`;
-
-  return `<div class="a4-page">
-    ${headHtml}
-    <div class="receipts-grid-single-page" style="--cols:${cols};--rows:${rows};--cap-size:${capSize}">
-      ${cardsHtml}
-    </div>
-  </div>`;
-}
-
-function buildDocPagesHtml(docTitle, pages, dateStr = '', extraInfo = '', hideHeader = false) {
-  if (!pages.length) return '';
-  const metaParts = [dateStr ? dateBR(dateStr) : '', extraInfo || ''].filter(Boolean).join(' · ');
-  return pages.map((pg, idx) => {
-    const pageSuffix = pages.length > 1 ? ` — Página ${idx + 1}/${pages.length}` : '';
-    const headerTitle = `${docTitle}${pageSuffix}${metaParts ? ` (${metaParts})` : ''}`;
-    const headHtml = hideHeader ? '' : `<div class="print-head">${escapeHtml(headerTitle)}</div>`;
-    if (pg.kind === 'image' && pg.src) {
-      return `<div class="a4-page full-doc-page">
-        ${headHtml}
-        <img class="full-doc-img" src="${pg.src}" alt="${escapeHtml(docTitle)}">
-      </div>`;
-    }
-    return `<div class="a4-page full-doc-page">
-      ${headHtml}
-      <div class="doc-file-placeholder">
-        <div style="font-size:34px">📎</div>
-        <b style="font-size:16px;color:#1e293b">${escapeHtml(pg.fileName || docTitle)}</b>
-        <div class="muted" style="font-size:13px">${pg.missingAuth ? 'Conecte o Google Drive no menu superior e clique em "Atualizar folhas" para renderizar este anexo.' : `Tipo de arquivo: ${escapeHtml(pg.mimeType || 'Anexo')}`}</div>
-      </div>
-    </div>`;
-  }).join('');
-}
-
-async function renderPrint() {
-  const token = ++printRenderToken;
-  const m = document.getElementById('printMonth').value || document.getElementById('monthView').value || monthNow();
-  syncPrintMonthUI(m);
-  const titleMonth = formatMonthLabel(m);
-  const a = db.transactions.filter(x => x.date && x.date.startsWith(m));
-  const selContainer = document.getElementById('printSelectionBlocks');
-  const groups = getPrintAvailableGroups(m);
-
-  groups.forEach(g => {
-    g.items.forEach(it => {
-      if (!(it.key in printSelectionState)) {
-        printSelectionState[it.key] = true;
+  sentBetelList.forEach(sb => {
+    const resVal = Number(sb.resolutionAmount ?? getActiveResolutionsTotal());
+    const obraVal = Number(sb.obraAmount ?? obraTotal);
+    const totalCalc = resVal + obraVal;
+    units.push({
+      id: `enviar_betel_${sb.id}`,
+      group: 'betel',
+      title: `Enviado para Betel (${dateBR(sb.date)})`,
+      meta: `Confirmado: ${money(sb.amount)}`,
+      kind: 'betel_split',
+      header: `Enviado para Betel — ${formatMonthLabel(m)}`,
+      rawItem: sb,
+      summary: {
+        date: sb.date,
+        resVal,
+        obraVal,
+        totalCalc,
+        confirmedAmount: Number(sb.amount || 0),
+        note: sb.note || ''
       }
     });
   });
 
-  syncPrintPreviewPanelState();
+  expenses.forEach(exp => {
+    const expPhotos = (Array.isArray(exp.photos) && exp.photos.length)
+      ? exp.photos.map((ph, idx) => ({
+          rawItem: ph,
+          caption: `${exp.description || 'Despesa'} (${dateBR(exp.date)}) · ${money(exp.amount)} · Anexo ${idx + 1}/${exp.photos.length}${exp.isProjectExpense ? ' · GP' : ''}`,
+          ratio: ph.ratio || 1
+        }))
+      : [{
+          rawItem: exp,
+          caption: `${exp.description || 'Despesa'} (${dateBR(exp.date)}) · ${money(exp.amount)}${exp.isProjectExpense ? ' · GP' : ''}`,
+          ratio: exp.ratio || 1
+        }];
+
+    units.push({
+      id: `despesa_${exp.id}`,
+      group: 'despesas',
+      title: `${exp.description || 'Despesa'} (${money(exp.amount)})`,
+      meta: `${dateBR(exp.date)}${exp.isProjectExpense ? ' · GP' : ''}`,
+      kind: 'grid',
+      header: `Comprovante de Despesa — ${exp.description || 'Despesa'} (${dateBR(exp.date)}) · ${money(exp.amount)}`,
+      items: expPhotos
+    });
+  });
+
+  entries.forEach(ent => {
+    const entPhotos = (Array.isArray(ent.photos) && ent.photos.length)
+      ? ent.photos.map((ph, idx) => ({
+          rawItem: ph,
+          caption: `${ent.description || (isBankInterestTx(ent) ? 'Juros Bancário' : 'Entrada')} (${dateBR(ent.date)}) · ${money(ent.amount)} · Anexo ${idx + 1}/${ent.photos.length}`,
+          ratio: ph.ratio || 1
+        }))
+      : [{
+          rawItem: ent,
+          caption: `${ent.description || (isBankInterestTx(ent) ? 'Juros Bancário' : 'Entrada')} (${dateBR(ent.date)}) · ${money(ent.amount)}${ent.note ? `\nObs.: ${ent.note}` : ''}`,
+          ratio: ent.ratio || 1
+        }];
+
+    units.push({
+      id: `entrada_${ent.id}`,
+      group: 'entradas',
+      title: `${ent.description || (isBankInterestTx(ent) ? 'Juros Bancário' : 'Entrada')} (${money(ent.amount)})`,
+      meta: `${dateBR(ent.date)}`,
+      kind: 'grid',
+      header: `Comprovante de Entrada — ${ent.description || 'Entrada'} (${dateBR(ent.date)}) · ${money(ent.amount)}`,
+      items: entPhotos
+    });
+  });
+
+  prepDocs.forEach(pd => {
+    const cat = PREP_CATEGORIES.find(c => c.key === pd.category);
+    units.push({
+      id: `prep_doc_${pd.id}`,
+      group: 'preparacao',
+      title: `${cat ? cat.label : 'Documento mensal'} — ${pd.fileName || 'Arquivo'}`,
+      meta: `${dateBR(pd.date || todayISO())}`,
+      kind: 'full_doc',
+      header: `${cat ? cat.label : 'Documento mensal'} — ${formatMonthLabel(m)}`,
+      rawItem: pd,
+      docTitle: cat ? cat.label : 'Documento mensal',
+      docSub: `Mês: ${formatMonthLabel(m)} · Arquivo: ${pd.fileName || 'Arquivo'}`
+    });
+  });
+
+  activeCurrentDocs.forEach(cd => {
+    units.push({
+      id: `curr_doc_${cd.id}`,
+      group: 'documentos',
+      title: `Corrente: ${cd.title || cd.fileName || 'Documento'}`,
+      meta: `${cd.fileName || 'Arquivo'}`,
+      kind: 'full_doc',
+      header: `Documento Corrente — ${cd.title || 'Documento'} (${formatMonthLabel(m)})`,
+      rawItem: cd,
+      docTitle: cd.title || 'Documento Corrente',
+      docSub: `${cd.fileName || 'Arquivo'}${cd.info ? ' · ' + cd.info : ''}`
+    });
+  });
+
+  permDocs.forEach(pd => {
+    units.push({
+      id: `perm_doc_${pd.id}`,
+      group: 'documentos',
+      title: `Permanente: ${pd.title || pd.fileName || 'Documento'}`,
+      meta: `${pd.fileName || 'Arquivo'}`,
+      kind: 'full_doc',
+      header: `Documento Permanente — ${pd.title || 'Documento'}`,
+      rawItem: pd,
+      docTitle: pd.title || 'Documento Permanente',
+      docSub: `${pd.fileName || 'Arquivo'}${pd.info ? ' · ' + pd.info : ''}`
+    });
+  });
+
+  return units;
+}
+
+function ensurePrintSelectionInitialized(m, units) {
+  if (!printSelectionState[m] || typeof printSelectionState[m] !== 'object') {
+    printSelectionState[m] = {};
+  }
+  units.forEach(u => {
+    if (printSelectionState[m][u.id] === undefined) {
+      printSelectionState[m][u.id] = u.group !== 'documentos';
+    }
+  });
+}
+
+window.togglePrintGroupCollapse = async function(groupKey, ev) {
+  if (ev) ev.stopPropagation();
   const prefs = getUiPrefs();
+  if (!prefs.printGroupsExpanded || typeof prefs.printGroupsExpanded !== 'object') {
+    prefs.printGroupsExpanded = {};
+  }
+  const currentExpanded = prefs.printGroupsExpanded[groupKey] !== false;
+  prefs.printGroupsExpanded[groupKey] = !currentExpanded;
+  await saveUiPreferencesOnly();
+};
 
-  if (selContainer) {
-    selContainer.innerHTML = groups.map(g => {
-      const keys = g.items.map(i => i.key);
-      const checkedCount = keys.filter(k => isPrintItemSelected(k)).length;
-      const allChecked = keys.length > 0 && checkedCount === keys.length;
-      const keysJson = JSON.stringify(keys).replace(/"/g, '&quot;');
-      const isExpanded = (prefs.printGroupsExpanded && prefs.printGroupsExpanded[g.id] !== undefined)
-        ? Boolean(prefs.printGroupsExpanded[g.id])
-        : true;
+window.togglePrintPreviewPanel = async function() {
+  const prefs = getUiPrefs();
+  prefs.printPreviewExpanded = prefs.printPreviewExpanded === false ? true : false;
+  await saveUiPreferencesOnly();
+};
 
-      const rowsHtml = g.items.length
-        ? g.items.map(it => {
-            const checked = isPrintItemSelected(it.key);
-            return `<div class="prep-sub-row clickable" onclick="togglePrintItem('${it.key}')">
-              <div class="prep-sub-left">
-                <button type="button" class="check-box-btn ${checked ? 'checked' : ''}" aria-label="Selecionar item">${checked ? '✔️' : ''}</button>
-                <div>
-                  <div class="prep-sub-title">${escapeHtml(it.label)}</div>
-                  <div class="prep-sub-meta">${escapeHtml(it.meta)}</div>
-                </div>
-              </div>
-            </div>`;
-          }).join('')
-        : '<div class="muted" style="font-size:12.5px;padding:6px">Nenhum item disponível neste bloco para o mês selecionado.</div>';
+window.togglePrintUnit = function(unitId) {
+  const m = getPrintMonth();
+  if (!printSelectionState[m]) printSelectionState[m] = {};
+  printSelectionState[m][unitId] = !Boolean(printSelectionState[m][unitId]);
+  renderPrint();
+};
 
-      return `<div class="prep-block-card ${isExpanded ? '' : 'is-collapsed'}">
-        <div class="prep-block-head ${g.headClass}" style="cursor:pointer" onclick="togglePrintBlockGroup(${keysJson})" title="Clique para marcar ou desmarcar todos deste bloco">
-          <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">
-            <button type="button" class="check-box-btn on-dark ${allChecked ? 'checked' : ''}" aria-label="Selecionar bloco">${allChecked ? '✔️' : ''}</button>
-            <span>${g.title}</span>
-          </div>
-          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
-            <span class="pill ${checkedCount ? 'green' : 'gray'}">${checkedCount}/${keys.length}</span>
-            <button type="button" class="print-group-toggle-btn" onclick="event.stopPropagation();togglePrintGroupCollapse('${g.id}')" title="${isExpanded ? 'Minimizar agrupamento' : 'Maximizar agrupamento'}" aria-label="Minimizar ou maximizar agrupamento">▼</button>
+window.togglePrintGroup = function(groupKey, checked) {
+  const m = getPrintMonth();
+  const units = buildPrintUnitsForMonth(m);
+  if (!printSelectionState[m]) printSelectionState[m] = {};
+  units.filter(u => u.group === groupKey).forEach(u => {
+    printSelectionState[m][u.id] = Boolean(checked);
+  });
+  renderPrint();
+};
+
+document.getElementById('selectAllPrintBtn').onclick = () => {
+  const m = getPrintMonth();
+  const units = buildPrintUnitsForMonth(m);
+  printSelectionState[m] = {};
+  units.forEach(u => { printSelectionState[m][u.id] = true; });
+  renderPrint();
+};
+
+document.getElementById('unselectAllPrintBtn').onclick = () => {
+  const m = getPrintMonth();
+  const units = buildPrintUnitsForMonth(m);
+  printSelectionState[m] = {};
+  units.forEach(u => { printSelectionState[m][u.id] = false; });
+  renderPrint();
+};
+
+document.getElementById('printBtn').onclick = async () => {
+  const m = getPrintMonth();
+  const units = buildPrintUnitsForMonth(m);
+  ensurePrintSelectionInitialized(m, units);
+  const selectedUnits = units.filter(u => Boolean(printSelectionState[m]?.[u.id]));
+  if (!selectedUnits.length) {
+    alert('Selecione pelo menos um item para imprimir.');
+    return;
+  }
+  await renderPrint();
+  setTimeout(() => {
+    window.print();
+  }, 150);
+};
+
+async function buildPagesHtmlForUnits(selectedUnits) {
+  const pagesHtml = [];
+
+  for (const unit of selectedUnits) {
+    if (unit.kind === 'betel_split') {
+      const s = unit.summary;
+      const diff = s.confirmedAmount - s.totalCalc;
+      const visualPages = await resolveAttachmentVisualPages(unit.rawItem);
+      const firstImg = visualPages.find(vp => vp.kind === 'image');
+      const firstFile = visualPages.find(vp => vp.kind === 'file');
+
+      const receiptHtml = firstImg
+        ? `<img src="${firstImg.src}" alt="Comprovante de envio para Betel">`
+        : (firstFile
+            ? `<div class="betel-receipt-placeholder"><div><b>${escapeHtml(firstFile.fileName)}</b><br><span class="muted">${firstFile.missingAuth ? 'Conecte o Google Drive para exibir o arquivo na impressão.' : 'Arquivo anexado'}</span></div></div>`
+            : `<div class="betel-receipt-placeholder">Sem comprovante anexado</div>`);
+
+      const summaryHtml = `
+        <div class="betel-summary-box">
+          <h3>Resumo — Enviado para Betel</h3>
+          <table class="betel-summary-table">
+            <tr><td>Data do envio</td><td>${escapeHtml(dateBR(s.date))}</td></tr>
+            <tr><td>Resolução mensal</td><td>${escapeHtml(money(s.resVal))}</td></tr>
+            <tr><td>Obra Mundial (mês)</td><td>${escapeHtml(money(s.obraVal))}</td></tr>
+            <tr class="total-row"><td>Total previsto</td><td>${escapeHtml(money(s.totalCalc))}</td></tr>
+            <tr><td>Valor confirmado</td><td>${escapeHtml(money(s.confirmedAmount))}</td></tr>
+            ${Math.abs(diff) > 0.009 ? `<tr><td>Diferença</td><td>${escapeHtml(money(diff))}</td></tr>` : ''}
+          </table>
+          ${s.note ? `<div class="betel-meta-note"><b>Obs.:</b> ${escapeHtml(s.note)}</div>` : ''}
+        </div>
+      `;
+
+      pagesHtml.push(`
+        <div class="a4-page">
+          <div class="betel-top-split">
+            <div class="betel-receipt-box">${receiptHtml}</div>
+            ${summaryHtml}
           </div>
         </div>
-        <div class="prep-sublist">${rowsHtml}</div>
-      </div>`;
-    }).join('');
-  }
+      `);
+      continue;
+    }
 
-  let html = '';
-
-  // 1. BLOCO ENVIADO PARA BETEL (SEM TÍTULO NO TOPO PARA IMPRIMIR, MANTENDO DO JEITO ORIGINAL)
-  const betelGroup = groups.find(g => g.id === 'blk_betel');
-  for (const it of (betelGroup?.items || [])) {
-    if (!isPrintItemSelected(it.key)) continue;
-    if (it.tx) {
-      const betelTx = it.tx;
-      const resVal = betelTx.resolutionAmount !== undefined ? Number(betelTx.resolutionAmount) : getActiveResolutionsTotal();
-      const obraVal = betelTx.obraAmount !== undefined ? Number(betelTx.obraAmount) : getMonthObraDonations(m);
-      const totalVal = Number(betelTx.amount || (resVal + obraVal));
-      const txDescTitle = (betelTx.description || 'Enviado para Betel').trim();
-      const pages = await resolveAttachmentVisualPages(betelTx);
-      if (token !== printRenderToken) return;
-
-      const firstPage = pages[0];
-      const receiptContent = firstPage?.kind === 'image' && firstPage.src
-        ? `<img src="${firstPage.src}" alt="Comprovante enviado para Betel">`
-        : `<div class="betel-receipt-placeholder">
-             <div>
-               <b>${escapeHtml(firstPage?.fileName || 'Comprovante enviado para Betel')}</b><br>
-               <span style="font-size:11px">${firstPage?.missingAuth ? 'Conecte o Google Drive no menu superior para carregar o anexo.' : 'Nenhum arquivo anexado a este registro.'}</span>
-             </div>
-           </div>`;
-
-      html += `<div class="a4-page">
-        <div class="betel-top-split">
-          <div class="betel-receipt-box">
-            ${receiptContent}
-          </div>
-          <div class="betel-summary-box">
-            <h3>Resumo do Envio para Betel</h3>
-            <table class="betel-summary-table">
-              <tr>
-                <td>Resolução mensal</td>
-                <td>${money(resVal)}</td>
-              </tr>
-              <tr>
-                <td>Donativos Obra Mundial</td>
-                <td>${money(obraVal)}</td>
-              </tr>
-              <tr class="total-row">
-                <td>Total Enviado</td>
-                <td>${money(totalVal)}</td>
-              </tr>
-            </table>
-            <div class="betel-meta-note">
-              <b>Data da confirmação:</b> ${dateBR(betelTx.date)}<br>
-              <b>Status:</b> Enviado para Betel
-              ${betelTx.note ? `<br><b>Obs.:</b> ${escapeHtml(betelTx.note)}` : ''}
+    if (unit.kind === 'full_doc') {
+      const visualPages = await resolveAttachmentVisualPages(unit.rawItem);
+      if (!visualPages.length) {
+        pagesHtml.push(`
+          <div class="a4-page full-doc-page">
+            <div class="print-head">${escapeHtml(unit.header)}</div>
+            <div class="doc-file-placeholder">
+              <strong>${escapeHtml(unit.docTitle)}</strong>
+              <span class="muted">${escapeHtml(unit.docSub)}</span>
+              <span class="pill gray">Sem arquivo anexado</span>
             </div>
           </div>
+        `);
+      } else {
+        visualPages.forEach((vp, idx) => {
+          const pageSuffix = visualPages.length > 1 ? ` (Pág. ${idx + 1}/${visualPages.length})` : '';
+          if (vp.kind === 'image') {
+            pagesHtml.push(`
+              <div class="a4-page full-doc-page">
+                <div class="print-head">${escapeHtml(unit.header + pageSuffix)}</div>
+                <img src="${vp.src}" class="full-doc-img" alt="${escapeHtml(vp.fileName)}">
+              </div>
+            `);
+          } else {
+            pagesHtml.push(`
+              <div class="a4-page full-doc-page">
+                <div class="print-head">${escapeHtml(unit.header + pageSuffix)}</div>
+                <div class="doc-file-placeholder">
+                  <strong>${escapeHtml(vp.fileName)}</strong>
+                  <span class="muted">${escapeHtml(unit.docSub)}</span>
+                  <span class="pill ${vp.missingAuth ? 'amber' : 'blue'}">${vp.missingAuth ? 'Conecte o Google Drive para baixar e imprimir' : escapeHtml(vp.mimeType)}</span>
+                </div>
+              </div>
+            `);
+          }
+        });
+      }
+      continue;
+    }
+
+    const expandedCards = [];
+    for (const it of (unit.items || [])) {
+      const vPages = await resolveAttachmentVisualPages(it.rawItem);
+      if (!vPages.length) {
+        expandedCards.push({
+          kind: 'empty',
+          caption: it.caption
+        });
+      } else {
+        vPages.forEach((vp, pIdx) => {
+          const suffix = vPages.length > 1 ? ` · Pág. ${pIdx + 1}/${vPages.length}` : '';
+          expandedCards.push({
+            ...vp,
+            caption: it.caption + suffix
+          });
+        });
+      }
+    }
+
+    const count = Math.max(1, expandedCards.length);
+    const cols = count === 1 ? 1 : (count <= 4 ? 2 : (count <= 9 ? 3 : 4));
+    const rows = Math.ceil(count / cols);
+    const capFontSize = count <= 2 ? '10px' : (count <= 4 ? '9px' : (count <= 6 ? '8.2px' : '7.5px'));
+
+    const cardsHtml = expandedCards.map(card => {
+      if (card.kind === 'image') {
+        return `<div class="receipt-item">
+          <img src="${card.src}" alt="${escapeHtml(card.fileName || '')}">
+          <div class="caption"><span class="caption-meta">${escapeHtml(card.caption)}</span></div>
+        </div>`;
+      }
+      return `<div class="receipt-item">
+        <div class="betel-receipt-placeholder" style="flex:1;width:100%">
+          <div>
+            <b>${escapeHtml(card.fileName || 'Comprovante')}</b><br>
+            <span class="muted">${card.missingAuth ? 'Conecte o Google Drive para exibir' : 'Arquivo anexado'}</span>
+          </div>
         </div>
-        <div class="empty-page-space"></div>
+        <div class="caption"><span class="caption-meta">${escapeHtml(card.caption)}</span></div>
       </div>`;
+    }).join('');
 
-      if (pages.length > 1) {
-        html += buildDocPagesHtml(txDescTitle, pages.slice(1), betelTx.date, money(totalVal), true);
-      }
-    } else if (it.doc) {
-      const pages = await resolveAttachmentVisualPages(it.doc);
-      if (token !== printRenderToken) return;
-      html += buildDocPagesHtml(it.doc.title || it.label, pages, it.doc.date, '', true);
-    }
+    pagesHtml.push(`
+      <div class="a4-page">
+        <div class="print-head">${escapeHtml(unit.header)}</div>
+        <div class="receipts-grid-single-page" style="--cols:${cols};--rows:${rows};--cap-size:${capFontSize}">
+          ${cardsHtml}
+        </div>
+      </div>
+    `);
   }
 
-  // 2. RECIBOS S-24 — TODOS EM UMA ÚNICA FOLHA
-  const s24Group = groups.find(g => g.id === 'blk_s24');
-  const selectedS24Txs = (s24Group?.items || []).filter(it => isPrintItemSelected(it.key)).map(it => it.tx);
-  if (selectedS24Txs.length) {
-    const s24Cards = [];
-    const s24Descriptions = [];
-    for (const tx of selectedS24Txs) {
-      const sameDayItems = a.filter(r => r.type === 'recolhido' && r.date === tx.date);
-      const obraVal = sum(sameDayItems.filter(r => r.fund === 'Obra Mundial'));
-      const congVal = sum(sameDayItems.filter(r => r.fund === 'Congregação'));
-      const isEmptyDay = sameDayItems.every(r => Boolean(r.isEmptyBox)) || (obraVal + congVal === 0);
-      const descLabel = (tx.description || (isEmptyDay ? 'Recibo S-24 — Caixa vazia' : 'Recibo S-24 — Donativos recolhidos')).trim();
-      s24Descriptions.push(`${descLabel} (${dateBR(tx.date)})`);
+  return pagesHtml;
+}
 
-      const captionText = isEmptyDay
-        ? `Data: ${dateBR(tx.date)}\nCaixa vazia: R$ 0,00${tx.note ? `\nObs.: ${tx.note}` : ''}`
-        : `Data: ${dateBR(tx.date)}\nObra Mundial: ${money(obraVal)} | Congregação: ${money(congVal)}${tx.note ? `\nObs.: ${tx.note}` : ''}`;
+async function renderPrint() {
+  const token = ++printRenderToken;
+  const m = getPrintMonth();
+  syncPrintMonthUI(m);
+  const units = buildPrintUnitsForMonth(m);
+  ensurePrintSelectionInitialized(m, units);
 
-      const pages = await resolveAttachmentVisualPages(tx);
-      if (token !== printRenderToken) return;
-      if (pages.length) {
-        pages.forEach((pg, pIdx) => {
-          s24Cards.push({
-            src: pg.kind === 'image' ? pg.src : '',
-            fileName: pg.fileName,
-            missingAuth: pg.missingAuth,
-            caption: pages.length > 1 ? `${captionText}\n(Pág. ${pIdx + 1}/${pages.length})` : captionText
-          });
-        });
-      }
-    }
-    const s24HeadTitle = selectedS24Txs.length === 1
-      ? `${s24Descriptions[0]} — ${titleMonth}`
-      : `Recibos S-24 — ${titleMonth} (${selectedS24Txs.length} recibos)`;
-    html += buildSinglePageGridHtml(s24HeadTitle, s24Cards);
+  const groupMeta = [
+    { key: 'donativos', title: '🎁 Donativos (S-24, Depósitos e Eletrônicos)' },
+    { key: 'betel', title: '🟡 Envio para Betel', betel: true },
+    { key: 'despesas', title: '🧾 Comprovantes de Despesas' },
+    { key: 'entradas', title: '💵 Comprovantes de Entradas' },
+    { key: 'preparacao', title: '📋 Documentos da Preparação Mensal' },
+    { key: 'documentos', title: '📂 Documentos Correntes e Permanentes' }
+  ];
+
+  const prefs = getUiPrefs();
+  if (!prefs.printGroupsExpanded || typeof prefs.printGroupsExpanded !== 'object') {
+    prefs.printGroupsExpanded = {};
   }
 
-  // 3. DEPÓSITOS — TODOS EM UMA ÚNICA FOLHA
-  const depGroup = groups.find(g => g.id === 'blk_dep');
-  const selectedDepTxs = (depGroup?.items || []).filter(it => isPrintItemSelected(it.key)).map(it => it.tx);
-  if (selectedDepTxs.length) {
-    const depNumMap = getDepositNumberMap(a);
-    const depCards = [];
-    const depDescriptions = [];
-    for (const tx of selectedDepTxs) {
-      const depNumber = depNumMap[String(tx.id)] || '01';
-      const movTitle = tx.description ? tx.description.trim() : `Donativo depositado N.${depNumber}`;
-      depDescriptions.push(movTitle);
-      const captionText = `${movTitle}\nData: ${dateBR(tx.date)} | Valor: ${money(tx.amount)}${tx.note ? `\nObs.: ${tx.note}` : ''}`;
+  const selContainer = document.getElementById('printSelectionBlocks');
+  if (selContainer) {
+    selContainer.innerHTML = groupMeta.map(gm => {
+      const gUnits = units.filter(u => u.group === gm.key);
+      if (!gUnits.length) return '';
+      const allChecked = gUnits.every(u => Boolean(printSelectionState[m]?.[u.id]));
+      const someChecked = gUnits.some(u => Boolean(printSelectionState[m]?.[u.id]));
+      const checkedCount = gUnits.filter(u => Boolean(printSelectionState[m]?.[u.id])).length;
+      const isGroupExpanded = prefs.printGroupsExpanded[gm.key] !== false;
 
-      const pages = await resolveAttachmentVisualPages(tx);
-      if (token !== printRenderToken) return;
-      if (pages.length) {
-        pages.forEach((pg, pIdx) => {
-          depCards.push({
-            src: pg.kind === 'image' ? pg.src : '',
-            fileName: pg.fileName,
-            missingAuth: pg.missingAuth,
-            caption: pages.length > 1 ? `${captionText}\n(Pág. ${pIdx + 1}/${pages.length})` : captionText
-          });
-        });
-      }
-    }
-    const depHeadTitle = selectedDepTxs.length === 1
-      ? `${depDescriptions[0]} — ${titleMonth}`
-      : `Donativos Depositados — ${titleMonth} (${depDescriptions.join(' · ')})`;
-    html += buildSinglePageGridHtml(depHeadTitle, depCards);
+      return `<div class="prep-block-card ${isGroupExpanded ? '' : 'is-collapsed'}">
+        <div class="prep-block-head ${gm.betel ? 'betel-block-head' : ''}" onclick="togglePrintGroupCollapse('${gm.key}', event)">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1">
+            <button type="button" class="check-box-btn ${gm.betel ? '' : 'on-dark'} ${allChecked ? 'checked' : ''}" title="${allChecked ? 'Desmarcar grupo' : 'Marcar grupo'}" onclick="event.stopPropagation();togglePrintGroup('${gm.key}', ${!allChecked})">${allChecked ? '✓' : (someChecked ? '•' : '')}</button>
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(gm.title)}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+            <span class="pill ${gm.betel ? 'amber' : 'gray'}">${checkedCount}/${gUnits.length}</span>
+            <button type="button" class="print-group-toggle-btn" title="${isGroupExpanded ? 'Recolher bloco' : 'Expandir bloco'}" onclick="togglePrintGroupCollapse('${gm.key}', event)">${isGroupExpanded ? '▼' : '▶'}</button>
+          </div>
+        </div>
+        <div class="prep-sublist">
+          ${gUnits.map(u => {
+            const isChecked = Boolean(printSelectionState[m]?.[u.id]);
+            return `<div class="prep-sub-row clickable" onclick="togglePrintUnit('${u.id}')">
+              <div class="prep-sub-left">
+                <button type="button" class="check-box-btn ${isChecked ? 'checked' : ''}" aria-pressed="${isChecked}" onclick="event.stopPropagation();togglePrintUnit('${u.id}')">${isChecked ? '✓' : ''}</button>
+                <div style="min-width:0">
+                  <div class="prep-sub-title">${escapeHtml(u.title)}</div>
+                  ${u.meta ? `<div class="prep-sub-meta">${escapeHtml(u.meta)}</div>` : ''}
+                </div>
+              </div>
+              <span class="pill ${isChecked ? 'blue' : 'gray'}">${isChecked ? 'Incluído' : 'Omitido'}</span>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>`;
+    }).join('') || '<p class="muted" style="margin:0">Nenhum item disponível para impressão neste mês.</p>';
   }
 
-  // 4. DESPESAS PAGAS (TÍTULO DA PÁGINA = DESCRIÇÃO DA MOVIMENTAÇÃO)
-  const despGroup = groups.find(g => g.id === 'blk_desp');
-  const selectedDespTxs = (despGroup?.items || []).filter(it => isPrintItemSelected(it.key)).map(it => it.tx);
-  for (const tx of selectedDespTxs) {
-    const movDesc = (tx.description || 'Despesa paga').trim();
-    const gpTag = tx.isProjectExpense ? ' [GP]' : ' [G]';
-    const rawAttachments = (Array.isArray(tx.photos) && tx.photos.length) ? tx.photos : [tx];
-    const allPages = [];
-    for (const att of rawAttachments) {
-      const resolved = await resolveAttachmentVisualPages(att);
-      if (token !== printRenderToken) return;
-      allPages.push(...resolved);
-    }
-    if (allPages.length) {
-      const cards = allPages.map((pg, idx) => ({
-        src: pg.kind === 'image' ? pg.src : '',
-        fileName: pg.fileName,
-        missingAuth: pg.missingAuth,
-        caption: `${movDesc}${gpTag}\nData: ${dateBR(tx.date)} | Valor: ${money(tx.amount)}${allPages.length > 1 ? ` (${idx + 1}/${allPages.length})` : ''}${tx.note ? `\nObs.: ${tx.note}` : ''}`
-      }));
-      html += buildSinglePageGridHtml(`${movDesc}${gpTag} — ${dateBR(tx.date)}`, cards);
-    }
-  }
+  const previewPanel = document.getElementById('printPreviewPanel');
+  const isPreviewExpanded = prefs.printPreviewExpanded !== false;
+  if (previewPanel) previewPanel.classList.toggle('is-open', isPreviewExpanded);
 
-  // 5. DONATIVOS ELETRÔNICOS — TODOS NA MESMA PÁGINA INDEPENDENTE DE QUANTOS SEJAM
-  const eletGroup = groups.find(g => g.id === 'blk_elet');
-  const selectedEletTxs = (eletGroup?.items || []).filter(it => isPrintItemSelected(it.key)).map(it => it.tx);
-  if (selectedEletTxs.length) {
-    const eletCards = [];
-    for (const tx of selectedEletTxs) {
-      const movDesc = (tx.description || 'Donativo eletrônico').trim();
-      const captionText = `${movDesc}\nData: ${dateBR(tx.date)} | Valor: ${money(tx.amount)}${tx.note ? `\nObs.: ${tx.note}` : ''}`;
-      const rawAttachments = (Array.isArray(tx.photos) && tx.photos.length) ? tx.photos : [tx];
-      const allPages = [];
-      for (const att of rawAttachments) {
-        const resolved = await resolveAttachmentVisualPages(att);
-        if (token !== printRenderToken) return;
-        allPages.push(...resolved);
-      }
-      if (allPages.length) {
-        allPages.forEach((pg, idx) => {
-          eletCards.push({
-            src: pg.kind === 'image' ? pg.src : '',
-            fileName: pg.fileName,
-            missingAuth: pg.missingAuth,
-            caption: allPages.length > 1 ? `${captionText}\n(Pág. ${idx + 1}/${allPages.length})` : captionText
-          });
-        });
-      }
-    }
-    if (eletCards.length) {
-      html += buildSinglePageGridHtml(`Donativos Eletrônicos — ${titleMonth}`, eletCards);
-    }
-  }
-
-  // 6. ENTRADAS E JUROS BANCÁRIO (SEPARADOS DOS DONATIVOS ELETRÔNICOS)
-  const entJurosGroup = groups.find(g => g.id === 'blk_ent_juros');
-  const selectedEntJurosTxs = (entJurosGroup?.items || []).filter(it => isPrintItemSelected(it.key)).map(it => it.tx);
-  for (const tx of selectedEntJurosTxs) {
-    const movDesc = (tx.description || (isBankInterestTx(tx) ? 'Juros Bancário' : 'Entrada')).trim();
-    const rawAttachments = (Array.isArray(tx.photos) && tx.photos.length) ? tx.photos : [tx];
-    const allPages = [];
-    for (const att of rawAttachments) {
-      const resolved = await resolveAttachmentVisualPages(att);
-      if (token !== printRenderToken) return;
-      allPages.push(...resolved);
-    }
-    if (allPages.length) {
-      const cards = allPages.map((pg, idx) => ({
-        src: pg.kind === 'image' ? pg.src : '',
-        fileName: pg.fileName,
-        missingAuth: pg.missingAuth,
-        caption: `${movDesc}\nData: ${dateBR(tx.date)} | Valor: ${money(tx.amount)}${allPages.length > 1 ? ` (${idx + 1}/${allPages.length})` : ''}${tx.note ? `\nObs.: ${tx.note}` : ''}`
-      }));
-      html += buildSinglePageGridHtml(`${movDesc} — ${dateBR(tx.date)}`, cards);
-    }
-  }
-
-  // 7. CONTAS DA CONGREGAÇÃO E DOCUMENTOS (SEM TÍTULO NO TOPO PARA IMPRIMIR, MANTENDO DO JEITO ORIGINAL)
-  const contasGroup = groups.find(g => g.id === 'blk_contas');
-  for (const it of (contasGroup?.items || [])) {
-    if (!isPrintItemSelected(it.key) || !it.doc) continue;
-    const pages = await resolveAttachmentVisualPages(it.doc);
-    if (token !== printRenderToken) return;
-    html += buildDocPagesHtml(it.doc.title || it.label, pages, it.doc.date, it.doc.info || '', true);
-  }
-
+  const selectedUnits = units.filter(u => Boolean(printSelectionState[m]?.[u.id]));
   const previewEl = document.getElementById('printPreview');
   const printAreaEl = document.getElementById('printArea');
   const pagesPill = document.getElementById('printPreviewPagesPill');
-  if (!html) {
-    const emptyMsg = '<p class="muted" style="margin:0">Nenhum item selecionado ou nenhum comprovante/documento disponível para este mês.</p>';
-    if (previewEl) previewEl.innerHTML = emptyMsg;
-    if (printAreaEl) printAreaEl.innerHTML = '';
+
+  if (!selectedUnits.length) {
     if (pagesPill) pagesPill.textContent = '0 folhas';
-  } else {
-    if (previewEl) previewEl.innerHTML = html;
-    if (printAreaEl) printAreaEl.innerHTML = html;
-    if (pagesPill) {
-      const count = previewEl ? previewEl.querySelectorAll('.a4-page').length : 0;
-      pagesPill.textContent = `${count} ${count === 1 ? 'folha' : 'folhas'}`;
-    }
+    if (previewEl) previewEl.innerHTML = '<p class="muted" style="margin:0">Nenhum item selecionado para pré-visualização.</p>';
+    if (printAreaEl) printAreaEl.innerHTML = '';
+    return;
   }
+
+  if (previewEl && isPreviewExpanded) {
+    previewEl.innerHTML = '<p class="muted" style="margin:0">Preparando pré-visualização das folhas...</p>';
+  }
+
+  const pagesHtml = await buildPagesHtmlForUnits(selectedUnits);
+  if (token !== printRenderToken) return;
+
+  if (pagesPill) {
+    pagesPill.textContent = `${pagesHtml.length} ${pagesHtml.length === 1 ? 'folha' : 'folhas'}`;
+  }
+  const finalHtml = pagesHtml.join('');
+  if (previewEl) previewEl.innerHTML = finalHtml;
+  if (printAreaEl) printAreaEl.innerHTML = finalHtml;
 }
 
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && currentUser) {
-    if (isDriveTokenValid() || restoreDriveTokenSession(currentUser.uid)) {
-      updateDriveRingStatus('green');
-      syncDriveInBackground({ forceReorganize: false });
-    }
-  }
-});
-
-document.getElementById('printBtn').onclick = async () => {
-  await renderPrint();
-  setTimeout(() => window.print(), 200);
-};
+renderFields();
 </script>
 </body>
 </html>
