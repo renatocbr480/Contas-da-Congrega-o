@@ -630,7 +630,8 @@ button.betel-btn{background:#eab308;color:#1e293b}
   margin:0 auto;
   width:auto;
   max-width:620px;
-  max-height:calc(100vh - (var(--top-fab-top) + var(--top-fab-height) + 18px));
+  height:min(440px, calc(100dvh - (var(--top-fab-top) + var(--top-fab-height) + 18px)));
+  max-height:calc(100dvh - (var(--top-fab-top) + var(--top-fab-height) + 18px));
   background:white;
   z-index:65;
   border:1px solid var(--line);
@@ -643,6 +644,11 @@ button.betel-btn{background:#eab308;color:#1e293b}
   display:flex;
   flex-direction:column;
   overflow:hidden;
+}
+.pendencias-popover .drawer-body{
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior:contain;
 }
 .pendencias-popover.open{
   opacity:1;
@@ -6265,9 +6271,14 @@ window.toggleImpressoSubgroup = async function(subKey) {
   await saveUiPreferencesOnly();
 };
 
+function hasSolicitadoBetelDocAttached(monthStr) {
+  return (db.monthlyPrepDocs || []).some(d => d.month === monthStr && d.category === 'contas_solicitado');
+}
+
 function getUnprintedItemsFromImpressos(monthStr) {
   const printedMap = (db.monthlyPrintedItems && db.monthlyPrintedItems[monthStr]) || {};
   const isDone = (itemKey) => Object.prototype.hasOwnProperty.call(printedMap, itemKey) && Boolean(printedMap[itemKey]);
+  const hasSolicitadoDoc = hasSolicitadoBetelDocAttached(monthStr);
 
   const unprinted = [];
   const betelPrintItems = [
@@ -6281,7 +6292,7 @@ function getUnprintedItemsFromImpressos(monthStr) {
 
   const contasPrintItems = [
     { key: 'contas_extrato', label: 'Extrato bancário' },
-    { key: 'contas_solicitado', label: 'Solicitado para Betel' },
+    ...(hasSolicitadoDoc ? [{ key: 'contas_solicitado', label: 'Solicitado para Betel' }] : []),
     { key: 'contas_extrato_betel', label: 'Extrato enviado por Betel' },
     { key: 'contas_agradecimento', label: 'Carta de Agradecimento' }
   ];
@@ -6843,7 +6854,7 @@ function renderPrepMonthly() {
 
   const contasPrintItems = [
     { key: 'contas_extrato', title: 'Extrato bancário', sub: 'Para pasta de contas' },
-    { key: 'contas_solicitado', title: 'Solicitado para Betel', sub: 'Para pasta de contas' },
+    { key: 'contas_solicitado', title: 'Solicitado para Betel', sub: 'Opcional (sem anexo na Pasta de contas)' },
     { key: 'contas_extrato_betel', title: 'Extrato enviado por Betel', sub: 'Para pasta de contas' },
     { key: 'contas_agradecimento', title: 'Carta de Agradecimento', sub: 'Para pasta de contas' }
   ];
