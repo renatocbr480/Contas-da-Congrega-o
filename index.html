@@ -553,6 +553,12 @@ button.betel-btn{background:#eab308;color:#1e293b}
 .tx-col-full{
   grid-column:1 / -1;
 }
+.tx-drawer .formgrid.tx-two-col-grid .tx-span-both{
+  grid-column:1 / -1;
+}
+.tx-drawer .formgrid.tx-two-col-grid.tx-standard-flow .tx-span-both{
+  order:unset;
+}
 .tx-order-group{
   display:contents;
 }
@@ -4318,47 +4324,50 @@ function renderFields() {
           <input id="emptyBoxInput" name="emptyBox" type="checkbox" value="1">
           <label for="emptyBoxInput" style="color:#854d0e;font-weight:700">Caixa vazia (R$ 0,00)</label>
         </div>
-      </div>` +
-      `<div><label>Descrição / Observação (opcional)</label><input name="note" placeholder="Ex: Reunião de quinta / sábado"></div>` +
-      anyFileField('photo', 'Recibo S-24 (anexo)');
+      </div>`;
 
     const rightCol =
       field('amount_obra', 'Obra Mundial (R$)', 'number', 'id="recolhidoObraInput" step="0.01" min="0" placeholder="0,00"') +
       field('amount_congregacao', 'Congregação (R$)', 'number', 'id="recolhidoCongInput" step="0.01" min="0" placeholder="0,00"');
 
-    f = wrapTwoColumnLayout(leftCol, rightCol);
+    const bottomFullHtml =
+      `<div><label>Descrição / Observação (opcional)</label><input name="note" placeholder="Ex: Reunião de quinta / sábado"></div>` +
+      anyFileField('photo', 'Recibo S-24 (anexo)');
+
+    f = wrapTwoColumnLayout(leftCol, rightCol, bottomFullHtml);
   } else if (currentType === 'depositado') {
     const leftCol =
-      field('date', 'Data do depósito', 'date', 'required') +
-      `<div class="suggest-box"><div id="depositSchedule"></div><div id="depositValueSuggestion" style="margin-top:6px"></div></div>` +
-      `<div><label>Descrição / Observação (opcional)</label><input name="note"></div>` +
-      anyFileField('photo', 'Comprovante do depósito');
+      field('date', 'Data do depósito', 'date', 'required');
 
     const rightCol =
       field('amount', 'Valor total depositado (R$)', 'number', 'step="0.01" min="0" required');
 
-    f = wrapTwoColumnLayout(leftCol, rightCol);
+    const bottomFullHtml =
+      `<div class="suggest-box"><div id="depositSchedule"></div><div id="depositValueSuggestion" style="margin-top:6px"></div></div>` +
+      `<div><label>Descrição / Observação (opcional)</label><input name="note"></div>` +
+      anyFileField('photo', 'Comprovante do depósito');
+
+    f = wrapTwoColumnLayout(leftCol, rightCol, bottomFullHtml);
   } else if (currentType === 'entrada') {
     const leftCol =
       field('date', 'Data da entrada', 'date', `required value="${todayISO()}"`) +
-      `<div>
-        <label>Descrição / Tipo de entrada</label>
-        <div class="checkbox-box" style="background:#f0fdf4;border-color:#86efac">
-          <input id="isBankInterestInput" name="isBankInterest" type="checkbox" value="1" checked style="accent-color:#16a34a">
-          <label for="isBankInterestInput" style="color:#166534;font-weight:700">Juros Bancário (sigla J)</label>
-        </div>
-      </div>
-      <div id="customEntradaTitleWrap" class="hidden">
-        <label>Qual é a descrição / tipo de entrada?</label>
-        <input name="customEntradaTitle" id="customEntradaTitleInput" type="text" placeholder="Ex: Reembolso, Estorno, Rendimento...">
-      </div>` +
-      anyFileField('photos', 'Comprovante(s) / Anexo(s) — opcional', { multiple: true }) +
-      `<div><label>Observação (opcional)</label><input name="note"></div>`;
+      field('description', 'Descrição / Tipo de entrada', 'text', 'id="entradaDescInput" required placeholder="Ex: Reembolso, Estorno, Rendimento..."');
 
     const rightCol =
       field('amount', 'Valor (R$)', 'number', 'step="0.01" min="0.01" required');
 
-    f = wrapTwoColumnLayout(leftCol, rightCol);
+    const bottomFullHtml =
+      `<div class="suggest-box" style="background:#f0fdf4;border-color:#86efac">
+        <div style="font-size:12px;font-weight:750;color:#166534;margin-bottom:6px">💡 Sugestão de tipo de entrada:</div>
+        <div class="checkbox-box" style="background:#ffffff;border-color:#86efac">
+          <input id="isBankInterestInput" name="isBankInterest" type="checkbox" value="1" style="accent-color:#16a34a">
+          <label for="isBankInterestInput" style="color:#166534;font-weight:700">Juros Bancário (sigla J)</label>
+        </div>
+      </div>` +
+      anyFileField('photos', 'Comprovante(s) / Anexo(s) — opcional', { multiple: true }) +
+      `<div><label>Observação (opcional)</label><input name="note"></div>`;
+
+    f = wrapTwoColumnLayout(leftCol, rightCol, bottomFullHtml);
   } else if (currentType === 'pagamento') {
     const activeSuggestions = (db.expenseTemplates || [])
       .map(tpl => ({ tpl, label: getExpenseSuggestionLabel(tpl, m) }))
@@ -4379,75 +4388,88 @@ function renderFields() {
     const leftCol =
       field('date', 'Data do pagamento', 'date', `required value="${todayISO()}"`) +
       field('description', 'Descrição / Título da despesa', 'text', 'required') +
-      anyFileField('photos', 'Comprovante(s) — pode anexar mais de um arquivo', { multiple: true }) +
       `<div><label>Tipo de gasto</label><div class="checkbox-box"><input id="isProjectExpenseInput" name="isProjectExpense" type="checkbox" value="1"><label for="isProjectExpenseInput">Gastos com Projeto (GP)</label></div></div>`;
 
     const rightCol =
       field('amount', 'Valor (R$)', 'number', 'step="0.01" min="0.01" required');
 
-    f = wrapTwoColumnLayout(leftCol, rightCol, suggestionsBoxHtml);
+    const bottomFullHtml =
+      suggestionsBoxHtml +
+      anyFileField('photos', 'Comprovante(s) — pode anexar mais de um arquivo', { multiple: true });
+
+    f = wrapTwoColumnLayout(leftCol, rightCol, bottomFullHtml);
   } else if (currentType === 'eletronico') {
     const leftCol =
-      field('date', 'Data do donativo eletrônico', 'date', `required value="${todayISO()}"`) +
-      `<div><label>Descrição / Observação (opcional)</label><input name="note" placeholder="Ex: Donativo eletrônico"></div>` +
-      anyFileField('photo', 'Comprovante', { required: true });
+      field('date', 'Data do donativo eletrônico', 'date', `required value="${todayISO()}"`);
 
     const rightCol =
       field('amount', 'Valor (R$)', 'number', 'step="0.01" min="0.01" required');
 
-    f = wrapTwoColumnLayout(leftCol, rightCol);
+    const bottomFullHtml =
+      `<div><label>Descrição / Observação (opcional)</label><input name="note" placeholder="Ex: Donativo eletrônico"></div>` +
+      anyFileField('photo', 'Comprovante', { required: true });
+
+    f = wrapTwoColumnLayout(leftCol, rightCol, bottomFullHtml);
   } else if (currentType === 'betel_fundo') {
     const leftCol =
       field('date', 'Data (padrão: último dia do mês consultado)', 'date', `required value="${lastDayOfConsultedMonth}"`) +
       `<div><label>Movimentação em Betel</label><select name="betelMode" required>
          <option value="adicionar">Adicionar valor mantido em Betel (doação via site)</option>
          <option value="retirar">Retirar / solicitar valor de Betel para a congregação</option>
-       </select></div>` +
-      anyFileField('photo', 'Comprovante (opcional)') +
-      `<div><label>Descrição / Observação (opcional)</label><input name="note" placeholder="Ex: Donativo pelo site / Retirada solicitada"></div>`;
+       </select></div>`;
 
     const rightCol =
       field('amount', 'Valor (R$)', 'number', 'step="0.01" min="0.01" required');
 
-    f = wrapTwoColumnLayout(leftCol, rightCol);
+    const bottomFullHtml =
+      `<div><label>Descrição / Observação (opcional)</label><input name="note" placeholder="Ex: Donativo pelo site / Retirada solicitada"></div>` +
+      anyFileField('photo', 'Comprovante (opcional)');
+
+    f = wrapTwoColumnLayout(leftCol, rightCol, bottomFullHtml);
   } else if (currentType === 'transferencia_fundos') {
     const curBetel = getBetelFundsBalance();
     const curCong = calculateCongregationBalances(m, db.transactions.filter(x => x.date && x.date.startsWith(m))).saldoCongregacao;
 
-    const leftCol =
-      field('date', 'Data da transferência', 'date', `required value="${todayISO()}"`) +
+    const topFullHtml =
       `<div><label>Sentido da transferência</label><select name="transferDirection" required>
          <option value="betel_para_congregacao">Mantido em Betel → Conta da Congregação</option>
          <option value="congregacao_para_betel">Conta da Congregação → Mantido em Betel</option>
-       </select></div>` +
+       </select></div>`;
+
+    const leftCol =
+      field('date', 'Data da transferência', 'date', `required value="${todayISO()}"`);
+
+    const rightCol =
+      field('amount', 'Valor da transferência (R$)', 'number', 'step="0.01" min="0.01" required');
+
+    const bottomFullHtml =
       `<div><label>Descrição / Observação (opcional)</label><input name="note" placeholder="Ex: Transferência entre fundos"></div>` +
       `<div class="suggest-box" style="background:#f0f9ff;border-color:#7dd3fc;color:#0c4a6e">
          <b>Saldos de referência (${formatMonthLabel(m)}):</b><br>
          Fundos Mantidos em Betel: <b>${money(curBetel)}</b> · Saldo da Congregação: <b>${money(curCong)}</b>
        </div>`;
 
-    const rightCol =
-      field('amount', 'Valor da transferência (R$)', 'number', 'step="0.01" min="0.01" required');
-
-    f = wrapTwoColumnLayout(leftCol, rightCol);
+    f = `<div class="tx-col-full">${topFullHtml}</div>` + wrapTwoColumnLayout(leftCol, rightCol, bottomFullHtml);
   } else if (currentType === 'enviar_betel') {
     const resVal = getActiveResolutionsTotal();
     const obraVal = getMonthObraDonations(m);
     const totalCalc = resVal + obraVal;
 
     const leftCol =
-      field('date', 'Data da confirmação do envio (padrão: último dia do mês)', 'date', `required value="${lastDayOfConsultedMonth}"`) +
-      anyFileField('photo', 'Recibo de envio para Betel', { required: true }) +
-      `<div><label>Descrição / Observação (opcional)</label><input name="note" placeholder="Ex: Remessa mensal confirmada"></div>` +
-      `<div class="suggest-box" style="background:#fefce8;border-color:#eab308;color:#713f12">
-         <b>Composição calculada para ${formatMonthLabel(m)}:</b><br>
-         Resolução mensal: <b>${money(resVal)}</b> + Donativos para a Obra Mundial: <b>${money(obraVal)}</b> = <b>${money(totalCalc)}</b>.
-       </div>`;
+      field('date', 'Data da confirmação do envio (padrão: último dia do mês)', 'date', `required value="${lastDayOfConsultedMonth}"`);
 
     const rightCol =
       field('amount', 'Valor total confirmado (R$)', 'number', `step="0.01" min="0" required value="${totalCalc.toFixed(2)}"`);
 
-    f = wrapTwoColumnLayout(leftCol, rightCol);
+    const bottomFullHtml =
+      `<div class="suggest-box" style="background:#fefce8;border-color:#eab308;color:#713f12">
+         <b>Composição calculada para ${formatMonthLabel(m)}:</b><br>
+         Resolução mensal: <b>${money(resVal)}</b> + Donativos para a Obra Mundial: <b>${money(obraVal)}</b> = <b>${money(totalCalc)}</b>.
+       </div>` +
+      `<div><label>Descrição / Observação (opcional)</label><input name="note" placeholder="Ex: Remessa mensal confirmada"></div>` +
+      anyFileField('photo', 'Recibo de envio para Betel', { required: true });
+
+    f = wrapTwoColumnLayout(leftCol, rightCol, bottomFullHtml);
   }
 
   const dynEl = document.getElementById('dynamicFields');
@@ -4479,21 +4501,23 @@ function renderFields() {
 
   if (currentType === 'entrada') {
     const chk = document.getElementById('isBankInterestInput');
-    const customWrap = document.getElementById('customEntradaTitleWrap');
-    const customInput = document.getElementById('customEntradaTitleInput');
-    if (chk && customWrap && customInput) {
-      const syncEntradaType = () => {
+    const descInput = document.getElementById('entradaDescInput');
+    if (chk && descInput) {
+      chk.onchange = () => {
         if (chk.checked) {
-          customWrap.classList.add('hidden');
-          customInput.required = false;
-        } else {
-          customWrap.classList.remove('hidden');
-          customInput.required = true;
-          customInput.focus();
+          descInput.value = 'Juros Bancário';
+        } else if (descInput.value.trim() === 'Juros Bancário') {
+          descInput.value = '';
+          descInput.focus();
         }
       };
-      chk.onchange = syncEntradaType;
-      syncEntradaType();
+      descInput.oninput = () => {
+        if (descInput.value.trim().toLowerCase() !== 'juros bancário' && descInput.value.trim().toLowerCase() !== 'juros bancario') {
+          chk.checked = false;
+        } else {
+          chk.checked = true;
+        }
+      };
     }
   }
   if (currentType === 'depositado') renderDepositSchedule(true);
@@ -4870,18 +4894,18 @@ document.getElementById('transactionForm').onsubmit = async e => {
   }
 
   const isProjectExpense = currentType === 'pagamento' ? Boolean(fd.get('isProjectExpense')) : false;
-  const isBankInterest = currentType === 'entrada' ? Boolean(fd.get('isBankInterest')) : false;
   let description = (fd.get('description') || '').trim();
+  let isBankInterest = currentType === 'entrada' ? Boolean(fd.get('isBankInterest')) : false;
   if (currentType === 'entrada') {
-    if (isBankInterest) {
+    if (!description && isBankInterest) {
       description = 'Juros Bancário';
-    } else {
-      const customTitle = (fd.get('customEntradaTitle') || '').trim();
-      if (!customTitle) {
-        alert('Informe o tipo de entrada.');
-        return;
-      }
-      description = customTitle;
+    } else if (!description) {
+      alert('Informe a descrição / tipo de entrada.');
+      return;
+    }
+    const normDesc = description.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    if (normDesc === 'juros bancario' || normDesc === 'juros bancarios') {
+      isBankInterest = true;
     }
   }
   const defaultDescByType = {
@@ -6285,9 +6309,14 @@ function getMonthPendencias(monthStr) {
   PREP_CATEGORIES.forEach(cat => {
     if (cat.optional) return;
     if (!isCategoryCompletedInMonth(cat.key, monthStr)) {
+      const isMissingAttachmentGroup =
+        cat.block === 'betel' ||
+        (cat.block === 'contas' && cat.key !== 'contas_solicitado');
       items.push({
         id: cat.key,
-        label: `${cat.label} pendente`,
+        label: isMissingAttachmentGroup
+          ? `🖇️ Falta anexar — ${cat.label}`
+          : `${cat.label} pendente`,
         actionText: 'Anexar',
         actionType: 'attach_prep',
         categoryKey: cat.key
