@@ -392,10 +392,10 @@ button.betel-btn{background:#eab308;color:#1e293b}
 }
 .pendencias-modal-card{
   background:white;
-  width:100%;
-  max-width:760px;
-  max-height:88vh;
-  border-radius:18px;
+  width:92%;
+  max-width:540px;
+  max-height:75vh;
+  border-radius:16px;
   border:1px solid var(--line);
   box-shadow:0 20px 50px rgba(15,23,42,0.28);
   display:flex;
@@ -1341,6 +1341,28 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
   gap:7px;
   background:#ffffff;
 }
+.impresso-subgroup.is-collapsed .impresso-subgroup-body{
+  display:none;
+}
+.impresso-sub-toggle-btn{
+  padding:3px 7px;
+  font-size:11.5px;
+  border-radius:6px;
+  background:rgba(15,23,42,0.08);
+  color:#1e293b;
+  font-weight:800;
+  line-height:1.2;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+}
+.impresso-sub-toggle-btn:hover{
+  background:rgba(15,23,42,0.16);
+  filter:none;
+}
+.impresso-subgroup.is-collapsed .impresso-sub-toggle-btn{
+  transform:rotate(-90deg);
+}
 .prep-sublist{
   padding:8px 12px;
   display:flex;
@@ -1676,6 +1698,13 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
 @media(max-width:800px){
   main{padding:72px 10px 24px}
   .tx-drawer{width:70vw}
+  .pendencias-modal-card{width:70vw;max-width:70vw;height:70vh;max-height:70vh;border-radius:14px}
+  .pendencias-modal-card .modal-header{padding:10px 12px}
+  .pendencias-modal-card .modal-header h3{font-size:14.5px}
+  .pendencias-modal-card .modal-body{padding:10px 12px}
+  .pendencias-month-card{padding:9px 10px;margin-bottom:8px;border-radius:10px}
+  .pendencias-month-head{padding-bottom:6px;margin-bottom:6px}
+  .pendencias-list{font-size:12px;padding-left:15px;line-height:1.4}
   .month-center-btn{min-width:155px;padding:7px 12px;font-size:14.5px}
   .a4-page{width:100%;height:auto;min-height:900px;padding:18px}
   .betel-top-split{display:grid;grid-template-columns:minmax(0,1fr);row-gap:5mm;height:auto;max-height:none}
@@ -2369,7 +2398,8 @@ function createEmptyDb() {
       prepBetelExpanded: true,
       prepContasExpanded: true,
       prepMovExpanded: true,
-      prepImpressoExpanded: true
+      prepImpressoExpanded: true,
+      impressoSubgroupsExpanded: {}
     }
   };
 }
@@ -3029,7 +3059,8 @@ function normalizeDb(raw) {
     prepBetelExpanded: rawPrefs.prepBetelExpanded !== undefined ? Boolean(rawPrefs.prepBetelExpanded) : true,
     prepContasExpanded: rawPrefs.prepContasExpanded !== undefined ? Boolean(rawPrefs.prepContasExpanded) : true,
     prepMovExpanded: rawPrefs.prepMovExpanded !== undefined ? Boolean(rawPrefs.prepMovExpanded) : true,
-    prepImpressoExpanded: rawPrefs.prepImpressoExpanded !== undefined ? Boolean(rawPrefs.prepImpressoExpanded) : true
+    prepImpressoExpanded: rawPrefs.prepImpressoExpanded !== undefined ? Boolean(rawPrefs.prepImpressoExpanded) : true,
+    impressoSubgroupsExpanded: (rawPrefs.impressoSubgroupsExpanded && typeof rawPrefs.impressoSubgroupsExpanded === 'object') ? { ...rawPrefs.impressoSubgroupsExpanded } : {}
   };
   if (!Array.isArray(clean.plannedExpenses)) clean.plannedExpenses = [];
   clean.plannedExpenses = clean.plannedExpenses.map(g => ({
@@ -5843,6 +5874,16 @@ window.togglePrepBlock = async function(prefKey) {
   await saveUiPreferencesOnly();
 };
 
+window.toggleImpressoSubgroup = async function(subKey) {
+  const prefs = getUiPrefs();
+  if (!prefs.impressoSubgroupsExpanded || typeof prefs.impressoSubgroupsExpanded !== 'object') {
+    prefs.impressoSubgroupsExpanded = {};
+  }
+  const currentOpen = prefs.impressoSubgroupsExpanded[subKey] !== false;
+  prefs.impressoSubgroupsExpanded[subKey] = !currentOpen;
+  await saveUiPreferencesOnly();
+};
+
 function computeAllMonthsPendencias() {
   const candidateMonths = new Set();
   (db.transactions || []).forEach(tx => {
@@ -5856,27 +5897,48 @@ function computeAllMonthsPendencias() {
     if (mk && /^\d{4}-\d{2}$/.test(mk)) candidateMonths.add(mk);
   });
 
-  const sortedMonths = Array.from(candidateMonths).sort().reverse();
+  const sortedMonths = Array.from(candidateMonths).sort();
   const results = [];
 
   for (const m of sortedMonths) {
     const stats = getMonthMovementStats(m);
     const missingMovements = [];
     if (stats.collectedMissing > 0) {
-      missingMovements.push(`Donativos recolhidos: ${stats.collectedDone}/${stats.collectedTotal} (faltam ${stats.collectedMissing})`);
+      missingMovements.push('Donativos S-24');
     }
     if (stats.depositMissing > 0) {
-      missingMovements.push(`Depósitos: ${stats.depositDone}/${stats.depositTotal} (faltam ${stats.depositMissing})`);
+      missingMovements.push('Depósitos');
     }
-
+    const txMonth = db.transactions.filter(x => x.date && x.date.startsWith(m));
+    const hasEletronico = txMonth.some(x => x.type === 'eletronico');
     const printableItems = getMonthPrintableChecklist(m);
     const unprintedItems = printableItems.filter(it => !isItemMarkedPrinted(m, it.key));
+    const hasUnprintedEletronico = unprintedItems.some(it => it.subCat === 'imp_outros' && it.groupLabel === 'Donativos Eletrônicos');
+    if (hasEletronico && hasUnprintedEletronico && !missingMovements.includes('Donativos Eletrônicos')) {
+      missingMovements.push('Donativos Eletrônicos');
+    }
 
-    if (missingMovements.length > 0 || unprintedItems.length > 0) {
+    const summarizedUnprinted = [];
+    const seenPrintLabels = new Set();
+    for (const it of unprintedItems) {
+      let shortLabel = it.label || it.groupLabel || 'Item';
+      if (it.subCat === 'imp_s24') shortLabel = 'Donativos S-24';
+      else if (it.subCat === 'imp_depositos') shortLabel = 'Depósitos';
+      else if (it.subCat === 'imp_despesas') shortLabel = 'Despesas';
+      else if (it.subCat === 'imp_outros' && it.groupLabel === 'Donativos Eletrônicos') shortLabel = 'Donativos Eletrônicos';
+      else shortLabel = shortLabel.replace(/\s*\([^)]*\)/g, '').trim() || shortLabel;
+
+      if (!seenPrintLabels.has(shortLabel)) {
+        seenPrintLabels.add(shortLabel);
+        summarizedUnprinted.push(shortLabel);
+      }
+    }
+
+    if (missingMovements.length > 0 || summarizedUnprinted.length > 0) {
       results.push({
         month: m,
         missingMovements,
-        unprintedItems
+        unprintedItems: summarizedUnprinted
       });
     }
   }
@@ -5918,9 +5980,9 @@ window.openPendenciasModal = function() {
         : '';
 
       const printHtml = entry.unprintedItems.length
-        ? `<div class="pendencias-section-title">🖨️ Falta imprimir / arquivar (${entry.unprintedItems.length}):</div>
+        ? `<div class="pendencias-section-title">🖨️ Falta imprimir:</div>
            <ul class="pendencias-list">
-             ${entry.unprintedItems.map(it => `<li><b>${escapeHtml(it.label)}</b> <span class="muted">(${escapeHtml(it.groupLabel)}${it.meta ? ' · ' + escapeHtml(it.meta) : ''})</span></li>`).join('')}
+             ${entry.unprintedItems.map(lbl => `<li>${escapeHtml(lbl)}</li>`).join('')}
            </ul>`
         : '';
 
@@ -6179,13 +6241,19 @@ function renderPrepMonthly() {
           </div>`;
         }).join('');
 
-        return `<div class="impresso-subgroup">
+        const isSubExpanded = (prefs.impressoSubgroupsExpanded && prefs.impressoSubgroupsExpanded[sc.key] !== undefined)
+          ? Boolean(prefs.impressoSubgroupsExpanded[sc.key])
+          : true;
+        return `<div class="impresso-subgroup ${isSubExpanded ? '' : 'is-collapsed'}">
           <div class="impresso-subgroup-head" onclick="togglePrintedItemGroup('${m}', ${keysJson})" title="Clique para marcar ou desmarcar todos deste grupo">
-            <div style="display:flex;align-items:center;gap:9px">
+            <div style="display:flex;align-items:center;gap:9px;min-width:0;flex:1">
               <button type="button" class="check-box-btn ${allSubDone ? 'checked' : ''}" aria-label="Marcar grupo inteiro">${allSubDone ? '✔️' : ''}</button>
               <span>${sc.title}</span>
             </div>
-            <span class="pill ${allSubDone ? 'green' : 'amber'}">${doneInSub}/${subItems.length}</span>
+            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+              <span class="pill ${allSubDone ? 'green' : 'amber'}">${doneInSub}/${subItems.length}</span>
+              <button type="button" class="impresso-sub-toggle-btn" onclick="event.stopPropagation();toggleImpressoSubgroup('${sc.key}')" title="${isSubExpanded ? 'Minimizar subcategoria' : 'Maximizar subcategoria'}" aria-label="Minimizar ou maximizar subcategoria">▼</button>
+            </div>
           </div>
           <div class="impresso-subgroup-body">
             ${rowsHtml}
