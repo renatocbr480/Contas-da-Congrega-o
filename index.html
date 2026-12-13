@@ -557,6 +557,36 @@ button.betel-btn{background:#eab308;color:#1e293b}
   gap:9px;
   min-width:0;
 }
+
+/* Fundos mantidos em Betel: quadro 'Movimentação em Betel' e o campo ocupando as duas colunas */
+.tx-drawer .formgrid.tx-two-col-grid .tx-betel-move-span{
+  grid-column: 1 / -1;
+}
+
+/* Campos de data e valores consideravelmente maiores que os demais campos em todos os tipos de transações */
+.tx-drawer .formgrid.tx-two-col-grid .tx-field-featured label{
+  font-size: 13.5px;
+  font-weight: 750;
+  color: #0f172a;
+  margin-bottom: 5px;
+}
+.tx-drawer .formgrid.tx-two-col-grid .tx-field-featured input[type="date"],
+.tx-drawer .formgrid.tx-two-col-grid .tx-field-featured input[type="number"]{
+  padding: 13px 14px;
+  font-size: 16.5px;
+  font-weight: 750;
+  min-height: 48px;
+  border-width: 1.5px;
+  border-color: #64748b;
+  background: #ffffff;
+}
+.tx-drawer .formgrid.tx-two-col-grid .tx-field-featured input[type="date"]:focus,
+.tx-drawer .formgrid.tx-two-col-grid .tx-field-featured input[type="number"]:focus{
+  outline: none;
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+}
+
 /* Espaçamento um pouco maior nas caixas de sugestões e informações antes do botão Salvar transação */
 .tx-drawer .tx-bottom-notices{
   margin-top:14px;
@@ -4220,8 +4250,11 @@ document.querySelectorAll('#typeTabsBar button').forEach(b => b.onclick = () => 
   renderFields();
 });
 
-function field(name, label, type = 'text', extra = '') {
-  return `<div><label>${label}</label><input name="${name}" type="${type}" ${extra}></div>`;
+function field(name, label, type = 'text', extra = '', wrapperClass = '') {
+  const isFeatured = type === 'date' || name === 'amount' || name === 'amount_obra' || name === 'amount_congregacao';
+  const classes = [isFeatured ? 'tx-field-featured' : '', wrapperClass].filter(Boolean).join(' ');
+  const classAttr = classes ? ` class="${classes}"` : '';
+  return `<div${classAttr}><label>${label}</label><input name="${name}" type="${type}" ${extra}></div>`;
 }
 
 function anyFileField(name, label, { multiple = false, required = false } = {}) {
@@ -4428,16 +4461,16 @@ function renderFields() {
     f = wrapTwoColumnLayout(leftCol, rightCol, middleFullHtml, '');
   } else if (currentType === 'betel_fundo') {
     const leftCol =
-      field('date', 'Data (padrão: último dia do mês consultado)', 'date', `required value="${lastDayOfConsultedMonth}"`) +
-      `<div><label>Movimentação em Betel</label><select name="betelMode" required>
-         <option value="adicionar">Adicionar valor mantido em Betel (doação via site)</option>
-         <option value="retirar">Retirar / solicitar valor de Betel para a congregação</option>
-       </select></div>`;
+      field('date', 'Data', 'date', `required value="${lastDayOfConsultedMonth}"`);
 
     const rightCol =
       field('amount', 'Valor (R$)', 'number', 'step="0.01" min="0.01" required');
 
     const middleFullHtml =
+      `<div class="tx-betel-move-span"><label>Movimentação em Betel</label><select name="betelMode" required style="padding:10px 12px;font-size:14px">
+         <option value="adicionar">Adicionar valor mantido em Betel (doação via site)</option>
+         <option value="retirar">Retirar / solicitar valor de Betel para a congregação</option>
+       </select></div>` +
       `<div><label>Descrição / Observação (opcional)</label><input name="note" placeholder="Ex: Donativo pelo site / Retirada solicitada"></div>` +
       anyFileField('photo', 'Comprovante (opcional)');
 
