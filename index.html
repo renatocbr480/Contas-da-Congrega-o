@@ -1502,6 +1502,25 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
   color:#713f12;
   border-bottom:1px solid #eab308;
 }
+.prep-block-head.cyan-block-head{
+  background:#cffafe;
+  color:#155e75;
+  border-bottom:1px solid #06b6d4;
+}
+.prep-block-head.cyan-block-head .prep-block-chevron{
+  background:rgba(21,94,117,0.12);
+}
+.prep-block-head.cyan-block-head .print-group-toggle-btn{
+  background:rgba(21,94,117,0.14);
+  color:#155e75;
+}
+.prep-block-head.cyan-block-head .print-group-toggle-btn:hover{
+  background:rgba(21,94,117,0.24);
+}
+.print-head.cyan-head{
+  background:#0891b2;
+  color:#ffffff;
+}
 .prep-block-chevron{
   font-size:12px;
   font-weight:800;
@@ -7513,6 +7532,55 @@ function buildPrintCatalog(monthStr) {
     }))
   });
 
+  const entradasItems = [];
+  monthTxs
+    .filter(x => x.type === 'entrada')
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .forEach((x, txIdx) => {
+      const entryTitle = x.description || (isBankInterestTx(x) ? 'Juros Bancário' : 'Entrada');
+      const jTag = isBankInterestTx(x) ? ' [J]' : '';
+      if (Array.isArray(x.photos) && x.photos.length) {
+        x.photos.forEach((ph, idx) => {
+          entradasItems.push({
+            id: `ent_${x.id || txIdx}_${idx}`,
+            label: `${entryTitle}${jTag} · ${money(x.amount)}`,
+            sub: `${dateBR(x.date)}${ph.name ? ' · ' + ph.name : (x.note ? ' · ' + x.note : '')}`,
+            tx: x,
+            photoObj: ph
+          });
+        });
+      } else if (x.photo || x.photoDriveId) {
+        entradasItems.push({
+          id: `ent_${x.id || txIdx}_0`,
+          label: `${entryTitle}${jTag} · ${money(x.amount)}`,
+          sub: `${dateBR(x.date)}${x.photoName ? ' · ' + x.photoName : (x.note ? ' · ' + x.note : '')}`,
+          tx: x,
+          photoObj: {
+            driveFileId: x.photoDriveId || '',
+            src: x.photo || '',
+            name: x.photoName || 'comprovante',
+            mimeType: x.photoMime || 'image/jpeg',
+            ratio: x.ratio || 1
+          }
+        });
+      } else {
+        entradasItems.push({
+          id: `ent_${x.id || txIdx}_0`,
+          label: `${entryTitle}${jTag} · ${money(x.amount)}`,
+          sub: `${dateBR(x.date)}${x.note ? ' · ' + x.note : ' · Sem anexo'}`,
+          tx: x,
+          noAttachment: true
+        });
+      }
+    });
+  groups.push({
+    id: 'entradas',
+    title: 'Entradas',
+    isBetel: false,
+    isCyan: true,
+    items: entradasItems
+  });
+
   const envioBetelTxs = monthTxs
     .filter(x => x.type === 'enviar_betel')
     .sort((a, b) => a.date.localeCompare(b.date));
@@ -7742,11 +7810,13 @@ async function renderPrint() {
           }).join('')
         : '<p class="muted" style="margin:4px 0;font-size:12.5px">Nenhum item disponível neste bloco para o mês.</p>';
 
+      const headVariantClass = g.isBetel ? 'betel-block-head' : (g.isCyan ? 'cyan-block-head' : '');
+      const checkBtnVariantClass = (g.isBetel || g.isCyan) ? '' : 'on-dark';
       return `
         <div class="prep-block-card">
-          <div class="prep-block-head ${g.isBetel ? 'betel-block-head' : ''}" onclick="togglePrintGroupExpand('${escapeHtml(g.id)}')" style="cursor:pointer">
+          <div class="prep-block-head ${headVariantClass}" onclick="togglePrintGroupExpand('${escapeHtml(g.id)}')" style="cursor:pointer">
             <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1" onclick="event.stopPropagation();togglePrintGroupAll('${escapeHtml(g.id)}')">
-              <button type="button" class="check-box-btn ${g.isBetel ? '' : 'on-dark'} ${allChecked ? 'checked' : ''}" aria-pressed="${allChecked ? 'true' : 'false'}" title="Marcar ou desmarcar todos deste bloco">${groupCheckSymbol}</button>
+              <button type="button" class="check-box-btn ${checkBtnVariantClass} ${allChecked ? 'checked' : ''}" aria-pressed="${allChecked ? 'true' : 'false'}" title="Marcar ou desmarcar todos deste bloco">${groupCheckSymbol}</button>
               <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(g.title)} (${checkedCount}/${g.items.length})</span>
             </div>
             <button type="button" class="print-group-toggle-btn" title="${expanded ? 'Recolher itens' : 'Expandir itens'}" aria-expanded="${expanded ? 'true' : 'false'}">${expanded ? '▲' : '▼'}</button>
@@ -7846,14 +7916,44 @@ async function renderPrint() {
     }
   }
 
-  async function buildSinglePageGridForGroup(groupDef, headerTitle) {
+  async function buildSinglePageGridForGroup(groupDef, headerTitle, headerExtraClass = '') {
     const checkedItems = (groupDef?.items || []).filter(it => sel[it.id]);
     if (!checkedItems.length) return;
     const cards = [];
     for (const it of checkedItems) {
       let visualPages = [];
       let captionText = '';
-      if (it.photoObj) {
+      if (it.tx?.type === 'entrada') {
+        const entryTitle = it.tx.description || (isBankInterestTx(it.tx) ? 'Juros Bancário' : 'Entrada');
+        const jTag = isBankInterestTx(it.tx) ? ' [J]' : '';
+        captionText = `${entryTitle}${jTag}\n${dateBR(it.tx.date)} · ${money(it.tx.amount)}${it.tx.note ? '\n' + it.tx.note : ''}`;
+        if (it.photoObj && (it.photoObj.driveFileId || it.photoObj.src)) {
+          visualPages = await resolveAttachmentVisualPages({
+            driveFileId: it.photoObj.driveFileId || '',
+            src: it.photoObj.src || '',
+            name: it.photoObj.name || 'comprovante',
+            mimeType: it.photoObj.mimeType || ''
+          });
+        } else if (!it.noAttachment) {
+          visualPages = await resolveAttachmentVisualPages(it.tx);
+        }
+        if (token !== printRenderToken) return;
+        if (!visualPages.length) {
+          const isJ = isBankInterestTx(it.tx);
+          cards.push(`
+            <div class="receipt-item" style="background:${isJ ? '#ecfeff' : '#f0fdf4'};border-color:${isJ ? '#67e8f9' : '#86efac'};justify-content:center;padding:4mm">
+              <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;flex:1">
+                <span class="pill" style="background:${isJ ? '#cffafe' : '#dcfce7'};color:${isJ ? '#0e7490' : '#166534'}">${isJ ? 'Entrada · Juros Bancário [J]' : 'Entrada'}</span>
+                <div style="font-weight:800;font-size:13px;color:#0f172a;margin-top:2px">${escapeHtml(entryTitle)}</div>
+                <div style="font-weight:900;font-size:16px;color:${isJ ? '#0e7490' : '#15803d'}">${money(it.tx.amount)}</div>
+                <div style="font-size:10.5px;color:#475569">${escapeHtml(dateBR(it.tx.date))}</div>
+                ${it.tx.note ? `<div style="font-size:10px;color:#334155">${escapeHtml(it.tx.note)}</div>` : ''}
+              </div>
+            </div>
+          `);
+          continue;
+        }
+      } else if (it.photoObj) {
         visualPages = await resolveAttachmentVisualPages({
           driveFileId: it.photoObj.driveFileId || '',
           src: it.photoObj.src || '',
@@ -7899,7 +7999,7 @@ async function renderPrint() {
     const capSize = rows >= 4 ? '7.5px' : (rows === 3 ? '8px' : '9px');
     pages.push(`
       <div class="a4-page">
-        <div class="print-head">${escapeHtml(headerTitle)} — ${escapeHtml(formatMonthLabel(monthStr))}</div>
+        <div class="print-head ${headerExtraClass}">${escapeHtml(headerTitle)} — ${escapeHtml(formatMonthLabel(monthStr))}</div>
         <div class="receipts-grid-single-page" style="--cols:${cols};--rows:${rows};--cap-size:${capSize}">
           ${cards.join('')}
         </div>
@@ -7910,6 +8010,7 @@ async function renderPrint() {
   await buildSinglePageGridForGroup(groups.find(g => g.id === 'recolhidos'), 'RECIBOS S-24 — DONATIVOS RECOLHIDOS');
   await buildSinglePageGridForGroup(groups.find(g => g.id === 'depositos'), 'COMPROVANTES DE DEPÓSITOS');
   await buildSinglePageGridForGroup(groups.find(g => g.id === 'eletronicos'), 'COMPROVANTES DE DONATIVOS ELETRÔNICOS');
+  await buildSinglePageGridForGroup(groups.find(g => g.id === 'entradas'), 'ENTRADAS E JUROS BANCÁRIOS', 'cyan-head');
   await buildSinglePageGridForGroup(groups.find(g => g.id === 'pagamentos'), 'COMPROVANTES DE PAGAMENTOS / DESPESAS');
   if (token !== printRenderToken) return;
 
