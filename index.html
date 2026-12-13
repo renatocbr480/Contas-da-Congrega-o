@@ -2280,7 +2280,7 @@ const PREP_CATEGORIES = [
   { key: 'betel_s30', block: 'betel', label: 'Relatório mensal de contas da congregação (S-30)' },
   { key: 'betel_to62', block: 'betel', label: 'Registro de transferência de fundos (TO-62)' },
   { key: 'contas_extrato', block: 'contas', label: 'Extrato bancário' },
-  { key: 'contas_solicitado', block: 'contas', label: 'Solicitado para Betel' },
+  { key: 'contas_solicitado', block: 'contas', label: 'Solicitado para Betel', optional: true },
   { key: 'contas_extrato_betel', block: 'contas', label: 'Extrato enviado por Betel' },
   { key: 'contas_agradecimento', block: 'contas', label: 'Carta de Agradecimento' }
 ];
@@ -5586,7 +5586,7 @@ function getMonthPrintableChecklist(m) {
           meta: `${cat.label} · ${dateBR(d.date)}`
         });
       });
-    } else {
+    } else if (!cat.optional) {
       items.push({
         key: `prep_cat:${cat.key}`,
         label: cat.label,
@@ -5980,16 +5980,22 @@ function renderPrepMonthly() {
   const renderCategoryRows = blockKey => PREP_CATEGORIES.filter(c => c.block === blockKey).map(cat => {
     const items = prepMonth.filter(d => d.category === cat.key);
     const done = items.length > 0;
+    const isOpt = Boolean(cat.optional);
+    const statusClass = done ? 'green' : (isOpt ? 'blue' : 'gray');
+    const statusText = done ? '✔️ Ok' : (isOpt ? 'Opcional' : 'Pendente');
+    const emptySubMeta = isOpt
+      ? 'Opcional — anexe apenas se houver solicitação neste mês'
+      : 'Nenhum arquivo anexado neste mês';
     const pillsHtml = items.map(it =>
       `<span class="pill green" style="cursor:pointer" onclick="event.stopPropagation();openPrepDocDetail('${it.id}')" title="Clique para visualizar ou excluir">${escapeHtml(it.title || 'Anexo')} 📎</span>`
     ).join('');
 
     return `<div class="prep-sub-row clickable" onclick="openPrepAttachModal('${cat.key}', '${escapeHtml(cat.label)}')">
       <div class="prep-sub-left">
-        <span class="pill ${done ? 'green' : 'gray'}">${done ? '✔️ Ok' : 'Pendente'}</span>
+        <span class="pill ${statusClass}">${statusText}</span>
         <div>
           <div class="prep-sub-title">${escapeHtml(cat.label)}</div>
-          <div class="prep-sub-meta">${done ? `${items.length} arquivo(s) anexado(s)` : 'Nenhum arquivo anexado neste mês'}</div>
+          <div class="prep-sub-meta">${done ? `${items.length} arquivo(s) anexado(s)` : emptySubMeta}</div>
           ${pillsHtml ? `<div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap">${pillsHtml}</div>` : ''}
         </div>
       </div>
