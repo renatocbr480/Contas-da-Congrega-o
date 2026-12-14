@@ -632,6 +632,7 @@ button.betel-btn{background:#eab308;color:#1e293b}
   margin-bottom: 5px;
 }
 .tx-drawer .formgrid.tx-two-col-grid .tx-field-featured input[type="date"],
+.tx-drawer .formgrid.tx-two-col-grid .tx-field-featured input[type="datetime-local"],
 .tx-drawer .formgrid.tx-two-col-grid .tx-field-featured input[type="number"]{
   padding: 13px 14px;
   font-size: 16.5px;
@@ -642,6 +643,7 @@ button.betel-btn{background:#eab308;color:#1e293b}
   background: #ffffff;
 }
 .tx-drawer .formgrid.tx-two-col-grid .tx-field-featured input[type="date"]:focus,
+.tx-drawer .formgrid.tx-two-col-grid .tx-field-featured input[type="datetime-local"]:focus,
 .tx-drawer .formgrid.tx-two-col-grid .tx-field-featured input[type="number"]:focus{
   outline: none;
   border-color: var(--blue);
@@ -2628,12 +2630,62 @@ function showAuthError(msg) {
   }
 }
 
-const localISODate = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+function getBrasiliaDateParts(date = new Date()) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Sao_Paulo',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false
+    }).formatToParts(date);
+    const map = {};
+    parts.forEach(p => { if (p.type !== 'literal') map[p.type] = p.value; });
+    const hh = map.hour === '24' ? '00' : (map.hour || '00');
+    return {
+      date: `${map.year}-${map.month}-${map.day}`,
+      time: `${hh}:${map.minute || '00'}`
+    };
+  } catch (_) {
+    const d = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    const t = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+    return { date: d, time: t };
+  }
+}
+const localISODate = (date = new Date()) => getBrasiliaDateParts(date).date;
+const localISOTime = (date = new Date()) => getBrasiliaDateParts(date).time;
+const nowDateTimeISO = (date = new Date()) => {
+  const p = getBrasiliaDateParts(date);
+  return `${p.date}T${p.time}`;
+};
+const dateOnly = s => String(s || '').slice(0, 10);
+const timeOnly = s => {
+  const str = String(s || '');
+  const idx = str.indexOf('T');
+  return idx >= 0 ? str.slice(idx + 1, idx + 6) : '';
+};
+const toDateTimeInputVal = s => {
+  const str = String(s || '').trim();
+  if (!str) return nowDateTimeISO();
+  if (str.includes('T')) return str.slice(0, 16);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return `${str}T${localISOTime()}`;
+  return str;
+};
 const monthNow = () => localISODate().slice(0, 7);
 const todayISO = () => localISODate();
 const escapeHtml = value => String(value ?? '').replace(/[&<>\"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[ch]));
 const money = n => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const dateBR = s => s ? new Date(s + 'T12:00:00').toLocaleDateString('pt-BR') : '';
+const dateBR = s => {
+  const str = String(s || '').trim();
+  if (!str) return '';
+  const dPart = dateOnly(str);
+  const tPart = timeOnly(str);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dPart)) return str;
+  const formattedDate = new Date(dPart + 'T12:00:00').toLocaleDateString('pt-BR');
+  return tPart ? `${formattedDate} ${tPart}` : formattedDate;
+};
 const sum = arr => arr.reduce((s, x) => s + Number(x.amount || 0), 0);
 const formatMonthLabel = m => {
   if (!m || !m.includes('-')) return m || '';
@@ -2650,11 +2702,11 @@ const formatMonthFolderName = m => {
   return `${m} (${capLabel})`;
 };
 function getLastDayOfMonthISO(monthStr) {
-  if (!monthStr || !/^\d{4}-\d{2}$/.test(monthStr)) return todayISO();
+  if (!monthStr || !/^\d{4}-\d{2}$/.test(monthStr)) return nowDateTimeISO();
   const [ys, ms] = monthStr.split('-');
   const y = Number(ys), mo = Number(ms);
   const lastDay = new Date(y, mo, 0).getDate();
-  return `${ys}-${String(ms).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+  return `${ys}-${String(ms).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}T${localISOTime()}`;
 }
 function diffMonths(fromMonth, toMonth) {
   if (!/^\d{4}-\d{2}$/.test(fromMonth || '') || !/^\d{4}-\d{2}$/.test(toMonth || '')) return 0;
@@ -3186,7 +3238,8 @@ function movementDriveFileName(date, description, originalName = 'anexo', seqInd
   const original = String(originalName || 'anexo');
   const dot = original.lastIndexOf('.');
   const ext = dot > 0 && dot < original.length - 1 ? original.slice(dot).replace(/[^.a-zA-Z0-9]/g, '').slice(0, 12) : '';
-  const datePart = /^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) ? date : localISODate();
+  const cleanDate = dateOnly(date);
+  const datePart = /^\d{4}-\d{2}-\d{2}$/.test(cleanDate) ? cleanDate : localISODate();
   const suffix = seqIndex && Number(seqIndex) > 1 ? ` (${seqIndex})` : '';
   return `${datePart} - ${safeDriveNamePart(description)}${suffix}${ext}`;
 }
@@ -4345,7 +4398,7 @@ document.querySelectorAll('#typeTabsBar button').forEach(b => b.onclick = () => 
 });
 
 function field(name, label, type = 'text', extra = '', wrapperClass = '') {
-  const isFeatured = type === 'date' || name === 'amount' || name === 'amount_obra' || name === 'amount_congregacao';
+  const isFeatured = type === 'date' || type === 'datetime-local' || name === 'amount' || name === 'amount_obra' || name === 'amount_congregacao';
   const classes = [isFeatured ? 'tx-field-featured' : '', wrapperClass].filter(Boolean).join(' ');
   const classAttr = classes ? ` class="${classes}"` : '';
   return `<div${classAttr}><label>${label}</label><input name="${name}" type="${type}" ${extra}></div>`;
@@ -4379,7 +4432,7 @@ function getSuggestedDepositDate(m) {
   if (!dates.length) return '';
   const pending = db.transactions.filter(x => x.type === 'recolhido' && !x.depositId && x.date.startsWith(m)).sort((a, b) => a.date.localeCompare(b.date));
   if (pending.length) {
-    const firstPending = pending[0].date;
+    const firstPending = dateOnly(pending[0].date);
     const match = dates.find(d => d >= firstPending);
     if (match) return match;
   }
@@ -4394,11 +4447,12 @@ function updateDepositSuggestion(updateAmount = true) {
   const amountInput = form.querySelector('input[name="amount"]');
   const box = document.getElementById('depositValueSuggestion');
   if (!dateInput || !amountInput || !box) return;
-  const selDate = dateInput.value;
+  const selDateFull = dateInput.value;
+  const selDate = dateOnly(selDateFull);
   document.querySelectorAll('#depositSchedule .chip-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.date === selDate));
   if (!selDate) { box.innerHTML = 'Selecione uma data para calcular a sugestão dos donativos recolhidos da semana.'; return; }
   const monthPrefix = selDate.slice(0, 7);
-  const items = db.transactions.filter(x => x.type === 'recolhido' && !x.depositId && x.date.slice(0, 7) === monthPrefix && x.date <= selDate).sort((a, b) => a.date.localeCompare(b.date));
+  const items = db.transactions.filter(x => x.type === 'recolhido' && !x.depositId && x.date.slice(0, 7) === monthPrefix && dateOnly(x.date) <= selDate).sort((a, b) => a.date.localeCompare(b.date));
   const obra = sum(items.filter(x => x.fund === 'Obra Mundial'));
   const cong = sum(items.filter(x => x.fund === 'Congregação'));
   const total = obra + cong;
@@ -4457,7 +4511,7 @@ function renderFields() {
 
   if (currentType === 'recolhido') {
     const leftCol =
-      field('date', 'Data', 'date', `required value="${todayISO()}"`) +
+      field('date', 'Data', 'datetime-local', `required value="${nowDateTimeISO()}"` ) +
       `<div>
         <label>Situação da caixa</label>
         <div class="checkbox-box">
@@ -4477,7 +4531,7 @@ function renderFields() {
     f = wrapTwoColumnLayout(leftCol, rightCol, middleFullHtml, '');
   } else if (currentType === 'depositado') {
     const leftCol =
-      field('date', 'Data do depósito', 'date', 'required');
+      field('date', 'Data do depósito', 'datetime-local', `required value="${nowDateTimeISO()}"` );
 
     const rightCol =
       field('amount', 'Valor total depositado (R$)', 'number', 'step="0.01" min="0" required');
@@ -4492,7 +4546,7 @@ function renderFields() {
     f = wrapTwoColumnLayout(leftCol, rightCol, middleFullHtml, bottomNoticesHtml);
   } else if (currentType === 'entrada') {
     const leftCol =
-      field('date', 'Data da entrada', 'date', `required value="${todayISO()}"`);
+      field('date', 'Data da entrada', 'datetime-local', `required value="${nowDateTimeISO()}"` );
 
     const rightCol =
       field('amount', 'Valor (R$)', 'number', 'step="0.01" min="0.01" required');
@@ -4530,7 +4584,7 @@ function renderFields() {
       : '';
 
     const leftCol =
-      field('date', 'Data do pagamento', 'date', `required value="${todayISO()}"`);
+      field('date', 'Data do pagamento', 'datetime-local', `required value="${nowDateTimeISO()}"` );
 
     const rightCol =
       field('amount', 'Valor (R$)', 'number', 'step="0.01" min="0.01" required');
@@ -4543,7 +4597,7 @@ function renderFields() {
     f = wrapTwoColumnLayout(leftCol, rightCol, middleFullHtml, suggestionsBoxHtml);
   } else if (currentType === 'eletronico') {
     const leftCol =
-      field('date', 'Data do donativo eletrônico', 'date', `required value="${todayISO()}"`);
+      field('date', 'Data do donativo eletrônico', 'datetime-local', `required value="${nowDateTimeISO()}"` );
 
     const rightCol =
       field('amount', 'Valor (R$)', 'number', 'step="0.01" min="0.01" required');
@@ -4555,7 +4609,7 @@ function renderFields() {
     f = wrapTwoColumnLayout(leftCol, rightCol, middleFullHtml, '');
   } else if (currentType === 'betel_fundo') {
     const leftCol =
-      field('date', 'Data', 'date', `required value="${lastDayOfConsultedMonth}"`);
+      field('date', 'Data', 'datetime-local', `required value="${lastDayOfConsultedMonth}"` );
 
     const rightCol =
       field('amount', 'Valor (R$)', 'number', 'step="0.01" min="0.01" required');
@@ -4580,7 +4634,7 @@ function renderFields() {
        </select></div>`;
 
     const leftCol =
-      field('date', 'Data da transferência', 'date', `required value="${todayISO()}"`);
+      field('date', 'Data da transferência', 'datetime-local', `required value="${nowDateTimeISO()}"` );
 
     const rightCol =
       field('amount', 'Valor da transferência (R$)', 'number', 'step="0.01" min="0.01" required');
@@ -4601,7 +4655,7 @@ function renderFields() {
     const totalCalc = resVal + obraVal;
 
     const leftCol =
-      field('date', 'Data da confirmação', 'date', `required value="${lastDayOfConsultedMonth}"`);
+      field('date', 'Data da confirmação', 'datetime-local', `required value="${lastDayOfConsultedMonth}"` );
 
     const rightCol =
       field('amount', 'Valor total confirmado (R$)', 'number', `step="0.01" min="0" required value="${totalCalc.toFixed(2)}"`);
@@ -4677,7 +4731,10 @@ function renderDepositSchedule(autoSelect = false) {
   const form = document.getElementById('transactionForm');
   const dateInput = form?.querySelector('input[name="date"]');
   if (dateInput) {
-    if (autoSelect && suggested) dateInput.value = suggested;
+    if (autoSelect && suggested) {
+      const keepTime = timeOnly(dateInput.value) || localISOTime();
+      dateInput.value = `${suggested}T${keepTime}`;
+    }
     dateInput.onchange = () => updateDepositSuggestion(true);
   }
   const el = document.getElementById('depositSchedule');
@@ -4689,7 +4746,11 @@ function renderDepositSchedule(autoSelect = false) {
     }).join('') : '<span class="muted">nenhuma</span>';
     el.innerHTML = `<b>Sugestão de sábado / depósito do mês:</b> ${buttons}`;
     el.querySelectorAll('.chip-btn').forEach(btn => btn.onclick = () => {
-      if (dateInput) { dateInput.value = btn.dataset.date; updateDepositSuggestion(true); }
+      if (dateInput) {
+        const keepTime = timeOnly(dateInput.value) || localISOTime();
+        dateInput.value = `${btn.dataset.date}T${keepTime}`;
+        updateDepositSuggestion(true);
+      }
     });
   }
   updateDepositSuggestion(autoSelect);
@@ -5113,7 +5174,7 @@ document.getElementById('transactionForm').onsubmit = async e => {
     photos
   };
   if (currentType === 'depositado') {
-    t.linked = db.transactions.filter(x => x.type === 'recolhido' && !x.depositId && !x.isEmptyBox && Number(x.amount || 0) > 0 && x.date.slice(0, 7) === t.date.slice(0, 7) && x.date <= t.date).map(x => x.id);
+    t.linked = db.transactions.filter(x => x.type === 'recolhido' && !x.depositId && !x.isEmptyBox && Number(x.amount || 0) > 0 && x.date.slice(0, 7) === t.date.slice(0, 7) && dateOnly(x.date) <= dateOnly(t.date)).map(x => x.id);
     t.linked.forEach(id => { let x = db.transactions.find(y => y.id === id); if (x) x.depositId = t.id; });
   }
   markMonthDirty(txMonth);
@@ -5216,6 +5277,8 @@ function renderSingleTransactionCard(x, depNumMap) {
 }
 
 function renderGroupedRecolhidoDayCard(dateStr, dayRecolhidos) {
+  const dayKey = dateOnly(dateStr);
+  const displayDateStr = dayRecolhidos[0]?.date || dateStr;
   const obraVal = sum(dayRecolhidos.filter(x => x.fund === 'Obra Mundial'));
   const congVal = sum(dayRecolhidos.filter(x => x.fund === 'Congregação'));
   const outrosVal = sum(dayRecolhidos.filter(x => x.fund !== 'Obra Mundial' && x.fund !== 'Congregação' && !x.isEmptyBox));
@@ -5242,9 +5305,9 @@ function renderGroupedRecolhidoDayCard(dateStr, dayRecolhidos) {
   const clipBadge = receiptCount > 0 ? `<span class="clip-badge" title="${receiptCount} comprovante(s) anexado(s)">${receiptCount} 📎</span>` : '';
   const notes = [...new Set(dayRecolhidos.map(x => (x.note || '').trim()).filter(Boolean))];
 
-  return `<div class="tx-card type-recolhido" onclick="openEditRecolhidoGroup('${escapeHtml(dateStr)}')" title="Clique para ver, editar ou excluir">
+  return `<div class="tx-card type-recolhido" onclick="openEditRecolhidoGroup('${escapeHtml(dayKey)}')" title="Clique para ver, editar ou excluir">
     <div class="tx-card-left">
-      <div class="tx-card-title">Donativos recolhidos — ${dateBR(dateStr)}</div>
+      <div class="tx-card-title">Donativos recolhidos — ${dateBR(displayDateStr)}</div>
       <div class="tx-card-sub">${breakdownParts.join(' · ')}${notes.length ? ` · Obs.: ${escapeHtml(notes.join(' | '))}` : ''}</div>
     </div>
     <div class="tx-card-right">
@@ -5436,7 +5499,7 @@ function renderAll() {
   const recolhidoByDate = new Map();
   sortedAsc.forEach(item => {
     if (item.type === 'recolhido') {
-      const dKey = item.date || '';
+      const dKey = dateOnly(item.date || '');
       if (!recolhidoByDate.has(dKey)) recolhidoByDate.set(dKey, []);
       recolhidoByDate.get(dKey).push(item);
     }
@@ -5446,15 +5509,17 @@ function renderAll() {
   const emittedRecolhidoDates = new Set();
   for (const item of orderedList) {
     if (item.type === 'recolhido') {
-      const dKey = item.date || '';
+      const dKey = dateOnly(item.date || '');
       if (!emittedRecolhidoDates.has(dKey)) {
         emittedRecolhidoDates.add(dKey);
         const groupItems = recolhidoByDate.get(dKey) || [item];
         const totalGroupAmt = sum(groupItems);
+        const groupFullDate = groupItems[0]?.date || dKey;
         displayEntries.push({
           kind: 'recolhido_group',
           bucket: 'recolhido',
-          date: dKey,
+          date: groupFullDate,
+          dayKey: dKey,
           amount: totalGroupAmt,
           items: groupItems
         });
@@ -5537,7 +5602,7 @@ function getCurrentAttachmentsForEdit(tx) {
 
 window.markEditAttachmentForRemoval = function(key) {
   if (editingRecolhidoGroupDate) {
-    const groupItems = db.transactions.filter(x => x.type === 'recolhido' && x.date === editingRecolhidoGroupDate);
+    const groupItems = db.transactions.filter(x => x.type === 'recolhido' && dateOnly(x.date) === dateOnly(editingRecolhidoGroupDate));
     groupItems.forEach(item => {
       if (item.photoDriveId && !editingRemovedDriveIds.includes(item.photoDriveId)) {
         editingRemovedDriveIds.push(item.photoDriveId);
@@ -5602,10 +5667,11 @@ function renderEditAttachmentsUI(tx) {
 }
 
 window.openEditRecolhidoGroup = function(dateStr) {
-  const groupItems = db.transactions.filter(x => x.type === 'recolhido' && x.date === dateStr);
+  const dayKey = dateOnly(dateStr);
+  const groupItems = db.transactions.filter(x => x.type === 'recolhido' && dateOnly(x.date) === dayKey);
   if (!groupItems.length) return;
   editingTxId = null;
-  editingRecolhidoGroupDate = dateStr;
+  editingRecolhidoGroupDate = dayKey;
   editingRemovedDriveIds = [];
 
   const isEmpty = groupItems.every(x => Boolean(x.isEmptyBox));
@@ -5613,10 +5679,11 @@ window.openEditRecolhidoGroup = function(dateStr) {
   const congVal = sum(groupItems.filter(x => x.fund === 'Congregação'));
   const noteVal = [...new Set(groupItems.map(x => (x.note || '').trim()).filter(Boolean))].join(' | ');
   const firstWithPhoto = groupItems.find(x => x.photo || x.photoDriveId) || groupItems[0];
+  const initialDateTimeVal = toDateTimeInputVal(groupItems[0]?.date || dayKey);
 
   document.getElementById('editTxModalTitle').textContent = 'Editar donativos recolhidos do dia';
   document.getElementById('editTxFields').innerHTML =
-    field('date', 'Data do recolhimento', 'date', `required value="${escapeHtml(dateStr)}"`) +
+    field('date', 'Data do recolhimento', 'datetime-local', `required value="${escapeHtml(initialDateTimeVal)}"`) +
     field('amount_obra', 'Obra Mundial (R$)', 'number', `id="editRecObraInput" step="0.01" min="0" value="${obraVal > 0 ? obraVal.toFixed(2) : (isEmpty ? '0.00' : '')}" placeholder="0,00"`) +
     field('amount_congregacao', 'Congregação (R$)', 'number', `id="editRecCongInput" step="0.01" min="0" value="${congVal > 0 ? congVal.toFixed(2) : (isEmpty ? '0.00' : '')}" placeholder="0,00"`) +
     `<div>
@@ -5654,7 +5721,8 @@ window.openEditRecolhidoGroup = function(dateStr) {
 };
 
 window.removeRecolhidoGroup = async function(dateStr) {
-  const groupItems = db.transactions.filter(x => x.type === 'recolhido' && x.date === dateStr);
+  const dayKey = dateOnly(dateStr);
+  const groupItems = db.transactions.filter(x => x.type === 'recolhido' && dateOnly(x.date) === dayKey);
   if (!groupItems.length) return;
   const idsToRemove = new Set(groupItems.map(x => String(x.id)));
 
@@ -5670,9 +5738,9 @@ window.removeRecolhidoGroup = async function(dateStr) {
     }
   });
 
-  const remMonth = dateStr ? dateStr.slice(0, 7) : (document.getElementById('monthView')?.value || monthNow());
+  const remMonth = dayKey ? dayKey.slice(0, 7) : (document.getElementById('monthView')?.value || monthNow());
   markMonthDirty(remMonth);
-  db.transactions = db.transactions.filter(x => !(x.type === 'recolhido' && x.date === dateStr));
+  db.transactions = db.transactions.filter(x => !(x.type === 'recolhido' && dateOnly(x.date) === dayKey));
   await save(remMonth);
   if (currentType === 'depositado') updateDepositSuggestion(true);
 };
@@ -5685,7 +5753,7 @@ window.openEditTx = function(id) {
   editingRemovedDriveIds = [];
 
   document.getElementById('editTxModalTitle').textContent = 'Editar movimentação';
-  let fieldsHtml = field('date', 'Data', 'date', `required value="${escapeHtml(tx.date || '')}"`);
+  let fieldsHtml = field('date', 'Data', 'datetime-local', `required value="${escapeHtml(toDateTimeInputVal(tx.date || ''))}"`);
 
   if (tx.type === 'recolhido') {
     const isEmpty = Boolean(tx.isEmptyBox);
@@ -5782,7 +5850,7 @@ document.getElementById('editTxForm').onsubmit = async e => {
   if (editingRecolhidoGroupDate) {
     const oldDate = editingRecolhidoGroupDate;
     const oldMonth = oldDate.slice(0, 7);
-    const groupItems = db.transactions.filter(x => x.type === 'recolhido' && x.date === oldDate);
+    const groupItems = db.transactions.filter(x => x.type === 'recolhido' && dateOnly(x.date) === dateOnly(oldDate));
     if (!groupItems.length) { closeEditTxModal(); return; }
 
     const isEmpty = Boolean(fd.get('emptyBox'));
@@ -6558,10 +6626,12 @@ function getMovementAttachmentsForPrep(monthStr, mode) {
   if (mode === 'recolhidos') {
     const byDate = new Map();
     txs.filter(x => x.type === 'recolhido').forEach(x => {
-      if (!byDate.has(x.date)) byDate.set(x.date, []);
-      byDate.get(x.date).push(x);
+      const dKey = dateOnly(x.date);
+      if (!byDate.has(dKey)) byDate.set(dKey, []);
+      byDate.get(dKey).push(x);
     });
     [...byDate.entries()].sort((a, b) => a[0].localeCompare(b[0])).forEach(([dStr, items]) => {
+      const displayDt = items[0]?.date || dStr;
       const total = sum(items);
       const isEmpty = items.every(i => Boolean(i.isEmptyBox));
       const atts = [];
@@ -6578,7 +6648,7 @@ function getMovementAttachmentsForPrep(monthStr, mode) {
       });
       out.push({
         id: `rec-${dStr}`,
-        title: `Donativos recolhidos — ${dateBR(dStr)}`,
+        title: `Donativos recolhidos — ${dateBR(displayDt)}`,
         subtitle: isEmpty ? 'Caixa vazia' : `Total: ${money(total)}`,
         date: dStr,
         attachments: atts,
