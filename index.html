@@ -1113,6 +1113,9 @@ input[type=file]{padding:7px}
 }
 .formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;align-items:end}
 .hidden{display:none!important}
+.reconnect-bar{display:flex;gap:10px;align-items:center;background:#fff8e1;border:1.5px solid #f2d492;color:#7a5200;border-radius:14px;padding:10px 12px;margin:0 0 12px;font-size:14px;font-weight:650}
+.reconnect-bar span{flex:1}
+.reconnect-bar button{flex:none;width:auto;padding:9px 14px;border-radius:10px}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 
 .tabs{
@@ -2228,6 +2231,7 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
   </div>
 
   <main>
+    <div id="reconnectBar" class="reconnect-bar hidden"><span>Você está vendo os dados salvos neste aparelho. Toque para reconectar ao Google Drive e sincronizar os anexos.</span><button type="button" id="reconnectDriveBtn">Reconectar</button></div>
     <!-- ABA CONTAS -->
     <section id="contas" class="view active">
       <h1 class="page-title">Contas</h1>
@@ -3010,35 +3014,97 @@ const idbAssetCache = (() => {
           tx.onerror = () => resolve();
         } catch (_) { resolve(); }
       });
+    },
+    async clear() {
+      const d = await openDB();
+      if (!d) return;
+      return new Promise((resolve) => {
+        try {
+          const tx = d.transaction('assets', 'readwrite');
+          tx.objectStore('assets').clear();
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch (_) { resolve(); }
+      });
     }
   };
 })();
 
-function saveDriveTokenSession(uid, token, expiresInSec = 3500) {
-  if (!uid || !token) return;
-  driveAccessToken = token;
-  driveTokenExpiresAt = Date.now() + Math.max(300, Number(expiresInSec || 3500)) * 1000;
+/* Abertura direta com cache (mesmo padrão do JOART Marcenaria):
+   acesso do Drive e dados ficam guardados no aparelho, vinculados ao uid. */
+const BOOT_CACHE_KEY = 'contasCongregacao_bootCache_v1';
+let bootCacheUid = '';
+let bootCacheActive = false;
+let explicitLogout = false;
+
+function saveBootCache(user) {
+  if (!user?.uid) return;
   try {
-    sessionStorage.setItem(`cc_drive_token_${uid}`, JSON.stringify({
-      token: driveAccessToken,
-      expiresAt: driveTokenExpiresAt
+    localStorage.setItem(BOOT_CACHE_KEY, JSON.stringify({
+      uid: user.uid,
+      email: user.email || '',
+      displayName: user.displayName || '',
+      photoURL: user.photoURL || '',
+      savedAt: Date.now()
     }));
   } catch (_) {}
+}
+
+function clearLocalCacheForUid(uid) {
+  if (!uid) return;
+  try {
+    const prefixes = [
+      `contasCongregacao_backup_${uid}`,
+      `cc_drive_token_${uid}`,
+      `contasCongregacao_driveFolder_${uid}`,
+      `contasCongregacao_driveMonthFolder_${uid}_`
+    ];
+    Object.keys(localStorage)
+      .filter(k => prefixes.some(pre => k === pre || k.startsWith(pre)))
+      .forEach(k => localStorage.removeItem(k));
+    sessionStorage.removeItem(`cc_drive_token_${uid}`);
+    const boot = JSON.parse(localStorage.getItem(BOOT_CACHE_KEY) || 'null');
+    if (boot?.uid === uid) localStorage.removeItem(BOOT_CACHE_KEY);
+  } catch (_) {}
+}
+
+function syncReconnectBar() {
+  const bar = document.getElementById('reconnectBar');
+  if (!bar) return;
+  const logged = Boolean(currentUser || bootCacheActive);
+  bar.classList.toggle('hidden', !(logged && !isDriveTokenValid()));
+}
+
+function saveDriveTokenSession(uid, token, expiresInSec = 3500) {
+  if (!uid || !token) return;
+  const validSec = Math.min(3000, Math.max(0, Number(expiresInSec || 3500)));
+  if (!validSec) return;
+  driveAccessToken = token;
+  driveTokenExpiresAt = Date.now() + validSec * 1000;
+  try {
+    localStorage.setItem(`cc_drive_token_${uid}`, JSON.stringify({
+      token: token,
+      expiresAt: driveTokenExpiresAt
+    }));
+    sessionStorage.removeItem(`cc_drive_token_${uid}`);
+  } catch (_) {}
   scheduleSilentTokenRefresh();
+  syncReconnectBar();
 }
 
 function restoreDriveTokenSession(uid) {
   if (!uid) return false;
   try {
-    const raw = sessionStorage.getItem(`cc_drive_token_${uid}`);
+    const raw = localStorage.getItem(`cc_drive_token_${uid}`) || sessionStorage.getItem(`cc_drive_token_${uid}`);
     if (!raw) return false;
     const parsed = JSON.parse(raw);
     if (parsed?.token && parsed?.expiresAt && Date.now() < parsed.expiresAt - 60000) {
-      driveAccessToken = parsed.token;
-      driveTokenExpiresAt = parsed.expiresAt;
-      scheduleSilentTokenRefresh();
-      return true;
+      // Migra acesso antigo da sessão para o aparelho, sem estender a validade real.
+      saveDriveTokenSession(uid, parsed.token, (parsed.expiresAt - Date.now()) / 1000);
+      return isDriveTokenValid();
     }
+    localStorage.removeItem(`cc_drive_token_${uid}`);
+    sessionStorage.removeItem(`cc_drive_token_${uid}`);
   } catch (_) {}
   return false;
 }
@@ -3051,8 +3117,12 @@ function clearDriveTokenSession(uid = null) {
     driveAutoRefreshTimer = null;
   }
   try {
-    if (uid) sessionStorage.removeItem(`cc_drive_token_${uid}`);
+    if (uid) {
+      localStorage.removeItem(`cc_drive_token_${uid}`);
+      sessionStorage.removeItem(`cc_drive_token_${uid}`);
+    }
   } catch (_) {}
+  syncReconnectBar();
 }
 
 function initSilentGisClient() {
@@ -3211,8 +3281,7 @@ async function driveApi(path, options = {}) {
   });
   if (!response.ok) {
     if (response.status === 401 || response.status === 403) {
-      driveAccessToken = '';
-      driveTokenExpiresAt = 0;
+      clearDriveTokenSession(currentUser?.uid || bootCacheUid || null);
       updateDriveRingStatus('red');
     }
     const detail = await response.text().catch(() => '');
@@ -3628,14 +3697,17 @@ async function syncDriveInBackground({ forceReorganize = false } = {}) {
     const token = await ensureDriveAccess({ interactive: false });
     if (!token && !isDriveTokenValid()) {
       updateDriveRingStatus('yellow', 'Google Drive: clique no ícone para conectar');
+      syncReconnectBar();
       return;
     }
     await getDriveFolderId();
     await migrateLegacyAttachmentsToDrive();
     await hydrateDriveAssets({ forceReorganize });
     updateDriveRingStatus('green');
+    syncReconnectBar();
   } catch (err) {
     console.warn('Sincronização automática em segundo plano:', err);
+    syncReconnectBar();
   }
 }
 
@@ -4054,12 +4126,15 @@ async function loadCloudData(user) {
   } catch (err) {
     console.error('Erro ao carregar do Firestore:', err);
     const cached = localStorage.getItem(getLocalBackupKey(user.uid));
+    let usedCache = false;
     if (cached) {
-      try { db = normalizeDb(JSON.parse(cached)); } catch (e) {}
+      try { db = normalizeDb(JSON.parse(cached)); usedCache = true; } catch (e) {}
     }
     syncMonthUI(db.lastActiveMonth || monthNow());
     updateDriveRingStatus('red', 'Erro ao carregar dados');
-    alert('Não foi possível carregar os dados do Firestore. Verifique se o Firestore Database foi criado e se as regras permitem acesso ao usuário autenticado.');
+    if (!usedCache) {
+      alert('Não foi possível carregar os dados do Firestore. Verifique se o Firestore Database foi criado e se as regras permitem acesso ao usuário autenticado.');
+    }
   }
   refreshUI();
 }
@@ -4130,6 +4205,40 @@ function refreshUI() {
   }
 }
 
+/* Abertura direta: mostra a tela inicial com os dados em cache enquanto
+   o Firebase confirma a sessão e sincroniza em segundo plano. O cache é
+   vinculado ao uid; se outro usuário entrar, ele é descartado (ver abaixo). */
+(function bootFromCache() {
+  try {
+    const boot = JSON.parse(localStorage.getItem(BOOT_CACHE_KEY) || 'null');
+    if (!boot?.uid) return;
+    const cached = localStorage.getItem(getLocalBackupKey(boot.uid));
+    if (!cached) return;
+    db = normalizeDb(JSON.parse(cached));
+    bootCacheUid = boot.uid;
+    bootCacheActive = true;
+    document.getElementById('userName').textContent = boot.displayName || 'Conta Google';
+    document.getElementById('userEmail').textContent = boot.email || '';
+    const avatar = document.getElementById('userAvatar');
+    if (boot.photoURL) {
+      avatar.src = boot.photoURL;
+      avatar.style.display = 'block';
+    } else {
+      avatar.style.display = 'none';
+    }
+    authScreen.classList.add('hidden');
+    appShell.classList.remove('hidden');
+    restoreDriveTokenSession(boot.uid);
+    updateDriveRingStatus(
+      isDriveTokenValid() ? 'green' : 'yellow',
+      isDriveTokenValid() ? 'Google Drive: conectado e sincronizado automaticamente' : 'Google Drive: verificando conexão...'
+    );
+    syncMonthUI(db.lastActiveMonth || monthNow());
+    refreshUI();
+    syncReconnectBar();
+  } catch (_) {}
+})();
+
 if (!isFirebaseConfigured) {
   authStatus.textContent = 'Configuração do Firebase pendente no código.';
   showAuthError('Abra o arquivo HTML e cole o objeto firebaseConfig do seu projeto Firebase para ativar o login com Google.');
@@ -4171,7 +4280,20 @@ if (!isFirebaseConfigured) {
 
     onAuthStateChanged(auth, async (user) => {
       if (user) {
+        if (bootCacheActive && bootCacheUid && bootCacheUid !== user.uid) {
+          // Outro usuário neste aparelho: nunca mostrar dados do anterior.
+          clearDriveTokenSession(bootCacheUid);
+          clearLocalCacheForUid(bootCacheUid);
+          driveFolderId = '';
+          driveMonthFolderCache.clear();
+          driveAssetCache.clear();
+          pdfRenderedPagesCache.clear();
+          db = createEmptyDb();
+        }
+        bootCacheActive = false;
+        bootCacheUid = user.uid;
         currentUser = user;
+        saveBootCache(user);
         provider.setCustomParameters({ login_hint: user.email || '' });
         restoreDriveTokenSession(user.uid);
         updateDriveRingStatus(
@@ -4189,11 +4311,33 @@ if (!isFirebaseConfigured) {
         }
         authScreen.classList.add('hidden');
         appShell.classList.remove('hidden');
+        if (!db.transactions?.length && !db.currentDocs?.length) {
+          // Sem boot em cache: mostra o backup local deste usuário de imediato,
+          // enquanto os dados da nuvem carregam em segundo plano.
+          try {
+            const cached = localStorage.getItem(getLocalBackupKey(user.uid));
+            if (cached) {
+              db = normalizeDb(JSON.parse(cached));
+              syncMonthUI(db.lastActiveMonth || monthNow());
+              refreshUI();
+            }
+          } catch (_) {}
+        }
+        syncReconnectBar();
         await loadCloudData(user);
+        saveBootCache(user);
+        syncReconnectBar();
         syncDriveInBackground({ forceReorganize: false });
       } else {
         const prevUid = currentUser?.uid || null;
         currentUser = null;
+        if (explicitLogout || prevUid) {
+          clearLocalCacheForUid(prevUid || bootCacheUid);
+          idbAssetCache.clear();
+        }
+        explicitLogout = false;
+        bootCacheActive = false;
+        bootCacheUid = '';
         clearDriveTokenSession(prevUid);
         driveFolderId = '';
         driveMonthFolderCache.clear();
@@ -4205,6 +4349,7 @@ if (!isFirebaseConfigured) {
         googleLoginBtn.disabled = false;
         authStatus.textContent = 'Faça login para acessar as contas.';
         updateDriveRingStatus('red');
+        syncReconnectBar();
       }
     });
   } catch (initErr) {
@@ -4236,9 +4381,16 @@ document.getElementById('driveStatusBtn').onclick = async () => {
   }
 };
 
+document.getElementById('reconnectDriveBtn').onclick = () => {
+  document.getElementById('driveStatusBtn')?.click();
+};
+
 document.getElementById('logoutBtn').onclick = async () => {
   if (!auth) return;
   document.getElementById('menuDropdown')?.classList.remove('open');
+  explicitLogout = true;
+  clearLocalCacheForUid(currentUser?.uid || bootCacheUid);
+  idbAssetCache.clear();
   await signOut(auth);
 };
 
