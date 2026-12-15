@@ -1876,6 +1876,71 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
   line-height:1.28;
 }
 
+/* Quadro de parcelas da despesa parcelada (mesmo padrão do Composição do Envio) */
+.installments-box{
+  width:100%;
+  border:1.5px solid #93c5fd;
+  background:#eff6ff;
+  border-radius:8px;
+  padding:2mm 2.5mm;
+  color:#1e293b;
+  margin-bottom:3mm;
+  flex-shrink:0;
+}
+.installments-box h3{
+  margin:0 0 2mm;
+  font-size:10pt;
+  color:#1e3a8a;
+  border-bottom:1px solid #bfdbfe;
+  padding-bottom:1.5mm;
+}
+.installments-table{
+  width:100%;
+  border-collapse:collapse;
+  font-size:8.5pt;
+}
+.installments-table td{
+  padding:1.1mm 0.5mm;
+  border-bottom:1px solid #dbeafe;
+  line-height:1.2;
+}
+.installments-table td.inst-check{
+  width:7mm;
+  text-align:center;
+  font-size:11pt;
+  line-height:1;
+}
+.installments-table td.inst-amount{
+  text-align:right;
+  font-weight:700;
+  white-space:nowrap;
+}
+.installments-table tr.inst-paid td{color:#475569}
+.installments-table tr.inst-paid td.inst-check{color:#16a34a}
+.installments-table tr.inst-current td{
+  background:#dbeafe;
+  font-weight:900;
+  color:#1e3a8a;
+  border-bottom:1px solid #93c5fd;
+}
+.installments-table tr.inst-current td.inst-check{color:#16a34a}
+.installments-table tr.inst-future td{color:#64748b}
+.installments-table tr.inst-summary td{
+  border-bottom:0;
+  border-top:1.5px solid #2563eb;
+  padding-top:1.8mm;
+  font-size:9pt;
+  font-weight:900;
+  color:#1e3a8a;
+}
+.print-head .print-head-sub{
+  display:block;
+  font-size:10px;
+  font-weight:600;
+  opacity:.85;
+  margin-top:1px;
+}
+
 .receipts-container{
   flex:1;
   min-height:0;
@@ -2020,14 +2085,18 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
   .betel-receipt-box{height:110mm;max-height:110mm}
 }
 @media print{
+  @page{size:A4;margin:0}
   .betel-top-split{display:grid!important;grid-template-columns:minmax(0,2.05fr) minmax(0,1fr)!important;column-gap:5mm!important;row-gap:0!important;align-items:start!important;width:100%!important;height:278mm!important;max-height:278mm!important}
   .betel-receipt-box{width:100%!important;min-width:0!important;height:276mm!important;max-height:276mm!important}
   .betel-summary-box{width:100%!important;min-width:0!important;max-width:100%!important}
   body{background:white}
   .auth-screen,.fab-tx,.menu-wrapper,.pendencias-wrapper,.tx-drawer,.drawer-backdrop,.modal-backdrop,main{display:none!important}
   .print-area{display:block!important}
-  .a4-page{margin:0;width:210mm;height:297mm;box-shadow:none}
-  .print-head,.betel-summary-box,.group-badge{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  /* 296mm (não 297mm) + margem zerada: a folha não transborda pra página seguinte */
+  .a4-page{margin:0;width:210mm;height:296mm;box-shadow:none}
+  /* Sem quebra depois da última folha: era isso que gerava a folha em branco no final */
+  .a4-page:last-child{break-after:auto;page-break-after:auto}
+  .print-head,.betel-summary-box,.installments-box,.group-badge{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
 </head>
@@ -7849,6 +7918,92 @@ function renderAttachmentVisualHtml(pageObj, imgStyle = 'max-width:100%;max-heig
   `;
 }
 
+function addMonthsToKey(monthStr, offset) {
+  if (!/^\d{4}-\d{2}$/.test(monthStr || '')) return monthStr || '';
+  const [y, m] = monthStr.split('-').map(Number);
+  const total = (y * 12 + (m - 1)) + offset;
+  const ny = Math.floor(total / 12);
+  const nm = (total % 12) + 1;
+  return `${ny}-${String(nm).padStart(2, '0')}`;
+}
+
+// Descobre se a despesa é parcelada e em qual parcela ela está.
+// A parcela vem da descrição ("TV do Salão 4/8") e/ou do modelo de
+// despesa parcelada cadastrado (startMonth/startInstallment/totalInstallments).
+function getInstallmentInfoForTx(tx, monthStr) {
+  if (!tx || tx.type !== 'pagamento') return null;
+  const desc = String(tx.description || '').trim();
+  const parsed = desc.match(/^(.*?)\s+(\d+)\s*\/\s*(\d+)\s*$/);
+  const baseTitle = parsed ? parsed[1].trim() : desc;
+  const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const tpl = (db.expenseTemplates || []).find(t =>
+    t.isInstallment && norm(t.title) && (norm(t.title) === norm(baseTitle) || norm(desc).startsWith(norm(t.title)))
+  );
+  if (!parsed && !tpl) return null;
+
+  const total = parsed ? Number(parsed[3]) : Number(tpl.totalInstallments || 0);
+  if (!total || total < 2) return null;
+
+  let current = parsed ? Number(parsed[2]) : null;
+  if (!current && tpl) {
+    current = Number(tpl.startInstallment || 1) + diffMonths(tpl.startMonth || monthStr, monthStr);
+  }
+  if (!current || current < 1 || current > total) return null;
+
+  // Mês de cada parcela: pelo modelo cadastrado, se houver; senão,
+  // contando a partir do mês da folha (parcela atual = mês impresso).
+  const monthOfInstallment = (k) => tpl
+    ? addMonthsToKey(tpl.startMonth || monthStr, k - Number(tpl.startInstallment || 1))
+    : addMonthsToKey(monthStr, k - current);
+
+  return {
+    title: (tpl && tpl.title) || baseTitle || desc,
+    current,
+    total,
+    amount: Number(tx.amount || (tpl && tpl.defaultAmount) || 0),
+    monthOfInstallment
+  };
+}
+
+// Quadro de parcelas no mesmo padrão visual do "Composição do Envio":
+// anteriores pagas com check, parcela deste mês em destaque, futuras sem check.
+function buildInstallmentsBoxHtml(info) {
+  if (!info) return '';
+  const rows = [];
+  for (let k = 1; k <= info.total; k++) {
+    const isCurrent = k === info.current;
+    const isPaid = k < info.current;
+    const rowClass = isCurrent ? 'inst-current' : (isPaid ? 'inst-paid' : 'inst-future');
+    const check = (isPaid || isCurrent) ? '☑' : '☐';
+    const monthLabel = formatMonthLabel(info.monthOfInstallment(k));
+    rows.push(`
+      <tr class="${rowClass}">
+        <td class="inst-check">${check}</td>
+        <td>Parcela ${k}/${info.total}${isCurrent ? ' — paga neste mês' : ''}</td>
+        <td>${escapeHtml(monthLabel)}</td>
+        <td class="inst-amount">${info.amount ? money(info.amount) : ''}</td>
+      </tr>
+    `);
+  }
+  const remaining = info.total - info.current;
+  const summary = remaining > 0
+    ? `Parcela ${info.current} de ${info.total} · faltam ${remaining}`
+    : `Parcela ${info.current} de ${info.total} · última parcela`;
+  return `
+    <div class="installments-box">
+      <h3>Parcelas — ${escapeHtml(info.title)}</h3>
+      <table class="installments-table">
+        ${rows.join('')}
+        <tr class="inst-summary">
+          <td></td>
+          <td colspan="2">${escapeHtml(summary)}</td>
+          <td class="inst-amount">${info.amount ? money(info.amount * info.total) : ''}</td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
 async function renderPrint() {
   const token = ++printRenderToken;
   const monthStr = document.getElementById('printMonth')?.value || document.getElementById('monthView')?.value || db.lastActiveMonth || monthNow();
@@ -8017,7 +8172,7 @@ async function renderPrint() {
         if (token !== printRenderToken) return;
         if (!visualPages.length) {
           const isJ = isBankInterestTx(it.tx);
-          cards.push({ txKey: String(it.tx?.id || it.id), html: `
+          cards.push({ txKey: String(it.tx?.id || it.id), tx: it.tx, html: `
             <div class="receipt-item" style="background:${isJ ? '#ecfeff' : '#f0fdf4'};border-color:${isJ ? '#67e8f9' : '#86efac'};justify-content:center;padding:4mm">
               <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;flex:1">
                 <span class="pill" style="background:${isJ ? '#cffafe' : '#dcfce7'};color:${isJ ? '#0e7490' : '#166534'}">${isJ ? 'Entrada · Juros Bancário [J]' : 'Entrada'}</span>
@@ -8061,7 +8216,7 @@ async function renderPrint() {
       }
       visualPages.forEach((vp, pIdx) => {
         const pgSuffix = visualPages.length > 1 ? ` (${pIdx + 1}/${visualPages.length})` : '';
-        cards.push({ txKey: String(it.tx?.id || it.id), html: `
+        cards.push({ txKey: String(it.tx?.id || it.id), tx: it.tx, html: `
           <div class="receipt-item">
             ${renderAttachmentVisualHtml(vp, 'width:100%;flex:1;min-height:0;object-fit:contain;object-position:center;display:block')}
             <div class="caption"><div class="caption-meta">${escapeHtml(captionText)}${escapeHtml(pgSuffix)}</div></div>
@@ -8070,14 +8225,17 @@ async function renderPrint() {
       });
     }
     if (!cards.length) return;
-    const pushGridPage = (pageCards) => {
+    const pushGridPage = (pageCards, pageOpts = {}) => {
       const count = pageCards.length;
       const cols = count === 1 ? 1 : (count <= 4 ? 2 : (count <= 9 ? 3 : 4));
       const rows = Math.max(1, Math.ceil(count / cols));
       const capSize = rows >= 4 ? '7.5px' : (rows === 3 ? '8px' : '9px');
+      const headHtml = pageOpts.headHtml
+        || `${escapeHtml(headerTitle)} — ${escapeHtml(formatMonthLabel(monthStr))}`;
       pages.push(`
         <div class="a4-page">
-          <div class="print-head ${headerExtraClass}">${escapeHtml(headerTitle)} — ${escapeHtml(formatMonthLabel(monthStr))}</div>
+          <div class="print-head ${headerExtraClass}"><div>${headHtml}</div></div>
+          ${pageOpts.extraHtml || ''}
           <div class="receipts-grid-single-page" style="--cols:${cols};--rows:${rows};--cap-size:${capSize}">
             ${pageCards.map(c => c.html).join('')}
           </div>
@@ -8087,12 +8245,26 @@ async function renderPrint() {
     if (groupDef?.id === 'pagamentos') {
       // Despesas: cada despesa em uma folha separada; os anexos da mesma
       // despesa (2 ou mais) ficam juntos na folha dela.
+      // O título da folha é a descrição daquela despesa específica, e
+      // despesa parcelada ganha o quadro de parcelas.
       const cardsByExpense = new Map();
       cards.forEach(c => {
         if (!cardsByExpense.has(c.txKey)) cardsByExpense.set(c.txKey, []);
         cardsByExpense.get(c.txKey).push(c);
       });
-      cardsByExpense.forEach(expenseCards => pushGridPage(expenseCards));
+      cardsByExpense.forEach(expenseCards => {
+        const tx = expenseCards[0]?.tx;
+        const desc = (tx?.description || 'Despesa') + (tx?.isProjectExpense ? ' [GP]' : '');
+        const subParts = [
+          'Comprovante de pagamento',
+          tx?.date ? dateBR(tx.date) : '',
+          tx ? money(tx.amount) : '',
+          formatMonthLabel(monthStr)
+        ].filter(Boolean);
+        const headHtml = `${escapeHtml(desc)}<span class="print-head-sub">${escapeHtml(subParts.join(' · '))}</span>`;
+        const installmentsHtml = buildInstallmentsBoxHtml(getInstallmentInfoForTx(tx, monthStr));
+        pushGridPage(expenseCards, { headHtml, extraHtml: installmentsHtml });
+      });
     } else {
       // Recibos S-24, depósitos, donativos eletrônicos (e entradas):
       // todos juntos na mesma folha, como sempre foi.
