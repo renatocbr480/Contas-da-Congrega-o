@@ -8017,7 +8017,7 @@ async function renderPrint() {
         if (token !== printRenderToken) return;
         if (!visualPages.length) {
           const isJ = isBankInterestTx(it.tx);
-          cards.push(`
+          cards.push({ txKey: String(it.tx?.id || it.id), html: `
             <div class="receipt-item" style="background:${isJ ? '#ecfeff' : '#f0fdf4'};border-color:${isJ ? '#67e8f9' : '#86efac'};justify-content:center;padding:4mm">
               <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;flex:1">
                 <span class="pill" style="background:${isJ ? '#cffafe' : '#dcfce7'};color:${isJ ? '#0e7490' : '#166534'}">${isJ ? 'Entrada · Juros Bancário [J]' : 'Entrada'}</span>
@@ -8027,7 +8027,7 @@ async function renderPrint() {
                 ${it.tx.note ? `<div style="font-size:10px;color:#334155">${escapeHtml(it.tx.note)}</div>` : ''}
               </div>
             </div>
-          `);
+          ` });
           continue;
         }
       } else if (it.photoObj) {
@@ -8061,27 +8061,43 @@ async function renderPrint() {
       }
       visualPages.forEach((vp, pIdx) => {
         const pgSuffix = visualPages.length > 1 ? ` (${pIdx + 1}/${visualPages.length})` : '';
-        cards.push(`
+        cards.push({ txKey: String(it.tx?.id || it.id), html: `
           <div class="receipt-item">
             ${renderAttachmentVisualHtml(vp, 'width:100%;flex:1;min-height:0;object-fit:contain;object-position:center;display:block')}
             <div class="caption"><div class="caption-meta">${escapeHtml(captionText)}${escapeHtml(pgSuffix)}</div></div>
           </div>
-        `);
+        ` });
       });
     }
     if (!cards.length) return;
-    const count = cards.length;
-    const cols = count === 1 ? 1 : (count <= 4 ? 2 : (count <= 9 ? 3 : 4));
-    const rows = Math.max(1, Math.ceil(count / cols));
-    const capSize = rows >= 4 ? '7.5px' : (rows === 3 ? '8px' : '9px');
-    pages.push(`
-      <div class="a4-page">
-        <div class="print-head ${headerExtraClass}">${escapeHtml(headerTitle)} — ${escapeHtml(formatMonthLabel(monthStr))}</div>
-        <div class="receipts-grid-single-page" style="--cols:${cols};--rows:${rows};--cap-size:${capSize}">
-          ${cards.join('')}
+    const pushGridPage = (pageCards) => {
+      const count = pageCards.length;
+      const cols = count === 1 ? 1 : (count <= 4 ? 2 : (count <= 9 ? 3 : 4));
+      const rows = Math.max(1, Math.ceil(count / cols));
+      const capSize = rows >= 4 ? '7.5px' : (rows === 3 ? '8px' : '9px');
+      pages.push(`
+        <div class="a4-page">
+          <div class="print-head ${headerExtraClass}">${escapeHtml(headerTitle)} — ${escapeHtml(formatMonthLabel(monthStr))}</div>
+          <div class="receipts-grid-single-page" style="--cols:${cols};--rows:${rows};--cap-size:${capSize}">
+            ${pageCards.map(c => c.html).join('')}
+          </div>
         </div>
-      </div>
-    `);
+      `);
+    };
+    if (groupDef?.id === 'pagamentos') {
+      // Despesas: cada despesa em uma folha separada; os anexos da mesma
+      // despesa (2 ou mais) ficam juntos na folha dela.
+      const cardsByExpense = new Map();
+      cards.forEach(c => {
+        if (!cardsByExpense.has(c.txKey)) cardsByExpense.set(c.txKey, []);
+        cardsByExpense.get(c.txKey).push(c);
+      });
+      cardsByExpense.forEach(expenseCards => pushGridPage(expenseCards));
+    } else {
+      // Recibos S-24, depósitos, donativos eletrônicos (e entradas):
+      // todos juntos na mesma folha, como sempre foi.
+      pushGridPage(cards);
+    }
   }
 
   await buildSinglePageGridForGroup(groups.find(g => g.id === 'recolhidos'), 'RECIBOS S-24 — DONATIVOS RECOLHIDOS');
