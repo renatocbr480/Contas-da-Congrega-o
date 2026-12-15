@@ -1945,6 +1945,34 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
   margin-top:1px;
 }
 
+/* Folha de despesa parcelada em duas colunas:
+   comprovante(s) à esquerda, quadro de parcelas à direita */
+.expense-installment-split{
+  flex:1;
+  min-height:0;
+  width:100%;
+  display:grid;
+  grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);
+  column-gap:4mm;
+  align-items:stretch;
+  break-inside:avoid;
+  page-break-inside:avoid;
+}
+.expense-installment-split .receipts-grid-single-page{
+  height:100%;
+  min-height:0;
+  padding:0;
+}
+.expense-installment-split .installments-box{
+  margin-bottom:0;
+  align-self:start;
+  max-height:100%;
+  overflow:hidden;
+}
+.expense-installment-split .installments-table{font-size:8pt}
+.expense-installment-split .installments-table td{padding:1mm 0.4mm}
+.expense-installment-split .installments-table td.inst-check{width:6mm}
+
 .receipts-container{
   flex:1;
   min-height:0;
@@ -2077,6 +2105,7 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
   .betel-top-split{display:grid!important;grid-template-columns:minmax(0,2.05fr) minmax(0,1fr)!important;column-gap:5mm!important;row-gap:0!important;align-items:start!important;width:100%!important;height:278mm!important;max-height:278mm!important}
   .betel-receipt-box{width:100%!important;min-width:0!important;height:276mm!important;max-height:276mm!important}
   .betel-summary-box{width:100%!important;min-width:0!important;max-width:100%!important}
+  .expense-installment-split{display:grid!important;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)!important;column-gap:4mm!important;width:100%!important;break-inside:avoid!important;page-break-inside:avoid!important}
   body{background:white}
   .auth-screen,.bottom-nav,.tx-drawer,.drawer-backdrop,.modal-backdrop,main{display:none!important}
   .print-area{display:block!important}
@@ -8374,13 +8403,19 @@ async function renderPrint() {
       const capSize = rows >= 4 ? '7.5px' : (rows === 3 ? '8px' : '9px');
       const headHtml = pageOpts.headHtml
         || `${escapeHtml(headerTitle)} — ${escapeHtml(formatMonthLabel(monthStr))}`;
+      const gridHtml = `
+          <div class="receipts-grid-single-page" style="--cols:${cols};--rows:${rows};--cap-size:${capSize}">
+            ${pageCards.map(c => c.html).join('')}
+          </div>`;
+      // Despesa parcelada: comprovante à esquerda e quadro de parcelas
+      // à direita, em duas colunas. Sem quadro, a folha fica como antes.
+      const bodyHtml = pageOpts.sideHtml
+        ? `<div class="expense-installment-split">${gridHtml}${pageOpts.sideHtml}</div>`
+        : `${pageOpts.extraHtml || ''}${gridHtml}`;
       pages.push(`
         <div class="a4-page">
           <div class="print-head ${headerExtraClass}"><div>${headHtml}</div></div>
-          ${pageOpts.extraHtml || ''}
-          <div class="receipts-grid-single-page" style="--cols:${cols};--rows:${rows};--cap-size:${capSize}">
-            ${pageCards.map(c => c.html).join('')}
-          </div>
+          ${bodyHtml}
         </div>
       `);
     };
@@ -8405,7 +8440,7 @@ async function renderPrint() {
         ].filter(Boolean);
         const headHtml = `${escapeHtml(desc)}<span class="print-head-sub">${escapeHtml(subParts.join(' · '))}</span>`;
         const installmentsHtml = buildInstallmentsBoxHtml(getInstallmentInfoForTx(tx, monthStr));
-        pushGridPage(expenseCards, { headHtml, extraHtml: installmentsHtml });
+        pushGridPage(expenseCards, { headHtml, sideHtml: installmentsHtml });
       });
     } else {
       // Recibos S-24, depósitos, donativos eletrônicos (e entradas):
