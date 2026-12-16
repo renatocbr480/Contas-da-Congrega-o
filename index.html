@@ -2981,6 +2981,8 @@ let driveHydratePromise = null;
 let driveTokenClient = null;
 let driveAutoRefreshTimer = null;
 let driveSilentLastFailAt = 0;
+let driveSilentLastOkAt = 0;
+let driveGisScriptRequested = false;
 let driveSilentPromise = null;
 const driveMonthFolderCache = new Map();
 const driveAssetCache = new Map();
@@ -3169,6 +3171,13 @@ function initSilentGisClient() {
 }
 
 function waitForGisClient(timeoutMs = 8000) {
+  if (!window.google?.accounts?.oauth2 && !driveGisScriptRequested) {
+    driveGisScriptRequested = true;
+    const sc = document.createElement('script');
+    sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.defer = true;
+    sc.onerror = () => { driveGisScriptRequested = false; };
+    document.head.appendChild(sc);
+  }
   return new Promise((resolve) => {
     const started = Date.now();
     const check = () => {
@@ -3186,9 +3195,12 @@ function requestSilentGisToken(loginHint = '') {
   if (isDriveTokenValid() && driveTokenExpiresAt - Date.now() > 5 * 60 * 1000) return Promise.resolve(driveAccessToken);
   if (driveSilentPromise) return driveSilentPromise;
   if (Date.now() - driveSilentLastFailAt < 10 * 60 * 1000) return Promise.resolve(null);
+  if (!isDriveTokenValid() && Date.now() - driveSilentLastOkAt < 120000) return Promise.resolve(null);
   const uid = currentUser.uid;
-  const email = (loginHint || currentUser.email || '').toLowerCase();
-  if (!email) return Promise.resolve(null);
+  // O dono conferido é sempre o usuário logado; login_hint é só uma dica
+  // para o Google e nunca pode trocar a conta esperada.
+  const email = (currentUser.email || '').toLowerCase();
+  if (!email || (loginHint && loginHint.toLowerCase() !== email)) return Promise.resolve(null);
   driveSilentPromise = (async () => {
     try {
       if (!(await waitForGisClient())) throw new Error('gis indisponível');
@@ -3210,13 +3222,28 @@ function requestSilentGisToken(loginHint = '') {
       });
       if (!resp) throw new Error('renovação silenciosa não autorizada');
       if (!currentUser || currentUser.uid !== uid) return null;
+      // login_hint é só uma dica: confere escopo e dono do token antes de
+      // aceitar, para nunca usar o Drive de outra conta logada no aparelho.
+      if (resp.scope && !resp.scope.split(/\s+/).includes(DRIVE_SCOPE)) throw new Error('renovação sem o escopo do Drive');
+      const aboutRes = await fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', { headers: { Authorization: 'Bearer ' + resp.access_token } });
+      if (!aboutRes.ok) throw new Error('não consegui conferir o dono do token renovado');
+      const about = await aboutRes.json();
+      if (((about.user && about.user.emailAddress) || '').toLowerCase() !== email) throw new Error('token renovado é de outra conta');
+      if (!currentUser || currentUser.uid !== uid) return null;
       driveSilentLastFailAt = 0;
+      driveSilentLastOkAt = Date.now();
       saveDriveTokenSession(uid, resp.access_token, resp.expires_in || 3500);
       syncReconnectBar();
       return resp.access_token;
     } catch (_) {
       driveSilentLastFailAt = Date.now();
       syncReconnectBar();
+      // Nova tentativa automática quando o cooldown acabar, mesmo com o
+      // aplicativo aberto na mesma tela.
+      if (driveAutoRefreshTimer) clearTimeout(driveAutoRefreshTimer);
+      driveAutoRefreshTimer = setTimeout(() => {
+        if (currentUser && !isDriveTokenValid()) requestSilentGisToken(currentUser.email || '');
+      }, 10 * 60 * 1000 + 5000);
       return null;
     } finally {
       driveSilentPromise = null;
