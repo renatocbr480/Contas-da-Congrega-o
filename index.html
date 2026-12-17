@@ -1453,6 +1453,11 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
 .pill.red{background:#fee2e2;color:#991b1b}
 .pill.gray{background:#f1f5f9;color:#475569}
 .suggest-box{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.45}
+/* Reconhecimento do recibo pela foto (OCR no aparelho): campo preenchido automaticamente */
+input.ocr-filled{background:#fff7ed !important;border-color:#f59e0b !important;box-shadow:0 0 0 3px rgba(245,158,11,.25) !important}
+.ocr-status{margin-top:10px;background:#fff7ed;border:1px solid #fdba74;color:#7c2d12;border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.5}
+.ocr-status.ok{background:#f0fdf4;border-color:#86efac;color:#14532d}
+.ocr-status.warn{background:#fef2f2;border-color:#fca5a5;color:#7f1d1d}
 .chip-btn{padding:4px 9px;font-size:12px;border-radius:999px;background:#dbeafe;color:#1d4ed8;margin:2px 4px 2px 0;font-weight:600}
 .chip-btn.active{background:#1d4ed8;color:white}
 
@@ -2200,6 +2205,7 @@ th{color:#64748b;font-size:12px;text-transform:uppercase}
       </div>
       <form id="transactionForm" style="margin-top:12px">
         <div id="dynamicFields" class="formgrid tx-two-col-grid tx-standard-flow"></div>
+        <div id="ocrStatus" class="ocr-status" style="display:none"></div>
         <div class="actions" style="margin-top:14px">
           <button type="submit">Salvar transação</button>
           <button type="reset" class="secondary">Limpar</button>
@@ -4821,6 +4827,243 @@ function wrapTwoColumnLayout(leftHtml, rightHtml, middleFullHtml = '', bottomNot
           ${bottomNoticesHtml ? `<div class="tx-col-full tx-bottom-notices">${bottomNoticesHtml}</div>` : ''}`;
 }
 
+/* OCR-RECIBO-INICIO */
+/* ---------- Reconhecimento do recibo pela foto (OCR no próprio aparelho) ----------
+   Ao anexar uma foto em nova transação, lê o recibo no celular (Tesseract.js
+   carregado sob demanda) e preenche data/valores destacados pra conferir.
+   A foto NÃO é enviada pra nenhum servidor de reconhecimento. Se a leitura
+   falhar ou não achar nada, o preenchimento segue manual como sempre. */
+let ocrTesseractLoading = null;
+function loadOcrTesseract() {
+  if (window.Tesseract) return Promise.resolve(window.Tesseract);
+  if (!ocrTesseractLoading) {
+    ocrTesseractLoading = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+      s.onload = () => window.Tesseract ? resolve(window.Tesseract) : reject(new Error('leitor não carregou'));
+      s.onerror = () => { ocrTesseractLoading = null; reject(new Error('sem conexão para baixar o leitor de foto')); };
+      document.head.appendChild(s);
+    });
+  }
+  return ocrTesseractLoading;
+}
+const ocrNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function ocrMoneyValue(text) {
+  const m = String(text || '').match(/(\d{1,3}(?:\.\d{3})+|\d+)[,.](\d{2})(?!\d)/);
+  if (!m) return null;
+  const v = Number(m[1].replace(/\./g, '') + '.' + m[2]);
+  return Number.isFinite(v) && v > 0 ? v : null;
+}
+function ocrValidDate(d, mo, y) {
+  if (y < 100) y += 2000;
+  if (d < 1 || d > 31 || mo < 1 || mo > 12 || y < 2000 || y > 2100) return null;
+  const dt = new Date(y, mo - 1, d);
+  if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
+  return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+function ocrFindDate(text) {
+  const re = /(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/g;
+  let m;
+  while ((m = re.exec(String(text || '')))) {
+    const iso = ocrValidDate(Number(m[1]), Number(m[2]), Number(m[3]));
+    if (iso) return iso;
+  }
+  return null;
+}
+/* Junta tokens vizinhos na mesma linha ("260," + "10" -> "260,10") e
+   devolve os tokens de valor com posição. */
+function ocrMoneyTokens(words) {
+  const ws = (words || []).filter(w => w && w.bbox && String(w.text || '').trim());
+  const tokens = [];
+  for (let i = 0; i < ws.length; i++) {
+    const w = ws[i];
+    let value = ocrMoneyValue(w.text);
+    let bbox = w.bbox;
+    if (value === null && /^\d+[,.]$/.test(String(w.text).trim()) && ws[i + 1] && /^\d{2}$/.test(String(ws[i + 1].text).trim())) {
+      const n = ws[i + 1];
+      const sameLine = Math.abs(((w.bbox.y0 + w.bbox.y1) / 2) - ((n.bbox.y0 + n.bbox.y1) / 2)) < Math.max(10, (w.bbox.y1 - w.bbox.y0) * 0.8);
+      if (sameLine) {
+        value = ocrMoneyValue(String(w.text).trim() + String(n.text).trim());
+        bbox = { x0: w.bbox.x0, y0: Math.min(w.bbox.y0, n.bbox.y0), x1: n.bbox.x1, y1: Math.max(w.bbox.y1, n.bbox.y1) };
+        i++;
+      }
+    }
+    if (value !== null) tokens.push({ value, bbox, cy: (bbox.y0 + bbox.y1) / 2, cx: (bbox.x0 + bbox.x1) / 2 });
+  }
+  return tokens;
+}
+function ocrPickNearLabel(tokens, labelWord, used) {
+  if (!labelWord) return null;
+  const cy = (labelWord.bbox.y0 + labelWord.bbox.y1) / 2;
+  const lineH = Math.max(18, labelWord.bbox.y1 - labelWord.bbox.y0);
+  let best = null, bestScore = Infinity;
+  for (const t of tokens) {
+    if (used.has(t) || t.bbox.x0 < labelWord.bbox.x0) continue;
+    const dy = Math.abs(t.cy - cy);
+    if (dy > lineH * 2.2) continue;
+    const score = dy + Math.max(0, labelWord.bbox.x1 - t.bbox.x0) * 0.01;
+    if (score < bestScore) { bestScore = score; best = t; }
+  }
+  if (best) used.add(best);
+  return best;
+}
+/* Interpreta a leitura: recibo S-24 (valores por posição ao lado dos rótulos)
+   ou recibo/comprovante comum (valor perto de total/valor/R$, senão o maior). */
+function parseReceiptOcr(words, text) {
+  const ws = (words || []).filter(w => w && w.bbox);
+  const normText = ocrNorm(text);
+  const findWord = (...names) => ws.find(w => names.includes(ocrNorm(w.text).replace(/[^a-z0-9]/g, '')));
+  const tokens = ocrMoneyTokens(ws);
+  const isS24 = (normText.includes('obra mundial') && normText.includes('congrega')) || /s[\s\-]?24/.test(normText);
+  const result = { isS24, date: ocrFindDate(text), obra: null, congregacao: null, total: null, amount: null, dataLabel: null };
+  const dataWord = ws.find(w => ocrNorm(w.text).startsWith('data'));
+  if (dataWord) result.dataLabel = dataWord.bbox;
+  if (isS24) {
+    const used = new Set();
+    const obraTok = ocrPickNearLabel(tokens, findWord('mundial'), used);
+    const congTok = ocrPickNearLabel(tokens, findWord('local', 'congregacao'), used);
+    const totalTok = ocrPickNearLabel(tokens, findWord('total', 'tomar', 'torta'), used)
+      || tokens.filter(t => !used.has(t)).sort((a, b) => b.cy - a.cy)[0] || null;
+    if (obraTok) result.obra = obraTok.value;
+    if (congTok) result.congregacao = congTok.value;
+    if (totalTok && totalTok !== obraTok && totalTok !== congTok) result.total = totalTok.value;
+    return result;
+  }
+  if (tokens.length) {
+    const anchor = findWord('total', 'valor', 'r$') || ws.find(w => /r\$/i.test(w.text || ''));
+    let pick = anchor ? ocrPickNearLabel(tokens, anchor, new Set()) : null;
+    if (!pick) pick = tokens.slice().sort((a, b) => b.value - a.value)[0];
+    result.amount = pick ? pick.value : null;
+  }
+  return result;
+}
+/* OCR-RECIBO-FIM */
+
+function ocrSetStatus(msg, kind = '') {
+  const el = document.getElementById('ocrStatus');
+  if (!el) return;
+  if (!msg) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  el.className = 'ocr-status' + (kind ? ' ' + kind : '');
+  el.style.display = 'block';
+  el.innerHTML = msg;
+}
+function ocrMarkFilled(input) {
+  if (!input) return;
+  input.classList.add('ocr-filled');
+  input.title = 'Preenchido pela foto — confira';
+  const clear = () => { input.classList.remove('ocr-filled'); input.removeAttribute('title'); };
+  input.addEventListener('input', clear, { once: true });
+  input.addEventListener('change', clear, { once: true });
+}
+/* Segunda leitura focada só na data manuscrita do S-24 (recorte ao lado do
+   rótulo "Data:", só dígitos) — a leitura da página inteira costuma tropeçar nela. */
+async function ocrReadS24DateCrop(worker, file, dataLabel) {
+  try {
+    const bmp = await createImageBitmap(file);
+    const x0 = Math.max(0, Math.floor(dataLabel.x1 - 15));
+    const y0 = Math.max(0, Math.floor(dataLabel.y0 - (dataLabel.y1 - dataLabel.y0) * 0.45));
+    const w = Math.floor(bmp.width * 0.97) - x0;
+    const h = Math.min(bmp.height - y0, Math.ceil((dataLabel.y1 - dataLabel.y0) * 1.4));
+    if (w < 40 || h < 20) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = w * 2; canvas.height = h * 2;
+    canvas.getContext('2d').drawImage(bmp, x0, y0, w, h, 0, 0, canvas.width, canvas.height);
+    await worker.setParameters({ tessedit_pageseg_mode: '7', tessedit_char_whitelist: '0123456789/.,' });
+    const { data } = await worker.recognize(canvas);
+    await worker.setParameters({ tessedit_pageseg_mode: '3', tessedit_char_whitelist: '' });
+    let iso = ocrFindDate(data && data.text);
+    if (!iso) return null;
+    /* Ano manuscrito é o dígito que mais confunde: se sair um ano improvável
+       pra um recibo recente, usa o ano atual — o campo fica destacado pra conferir. */
+    const year = Number(iso.slice(0, 4));
+    const nowYear = new Date().getFullYear();
+    let adjusted = false;
+    if (year < nowYear - 1 || year > nowYear) { iso = nowYear + iso.slice(4); adjusted = true; }
+    return { iso, adjusted };
+  } catch (e) {
+    return null;
+  }
+}
+async function ocrHandleAttachment(file) {
+  const form = document.getElementById('transactionForm');
+  if (!form || !file || !(file.type || '').startsWith('image/')) return;
+  const typeAtStart = currentType;
+  ocrSetStatus('📷 Lendo o recibo da foto… (na primeira vez baixa o leitor; depois fica guardado no aparelho)');
+  let worker = null;
+  try {
+    const Tesseract = await loadOcrTesseract();
+    worker = await Tesseract.createWorker('por', 1, {
+      logger: m => { if (m.status === 'recognizing text') ocrSetStatus('📷 Lendo o recibo da foto… ' + Math.round((m.progress || 0) * 100) + '%'); }
+    });
+    const { data } = await worker.recognize(file);
+    const words = (data && data.words) || ((data && data.blocks) || []).flatMap(b => (b.paragraphs || []).flatMap(p => (p.lines || []).flatMap(l => l.words || [])));
+    const parsed = parseReceiptOcr(words, (data && data.text) || '');
+    let dateAdjusted = false;
+    if (parsed.isS24 && !parsed.date && parsed.dataLabel) {
+      const crop = await ocrReadS24DateCrop(worker, file, parsed.dataLabel);
+      if (crop) { parsed.date = crop.iso; dateAdjusted = crop.adjusted; }
+    }
+    if (currentType !== typeAtStart) { ocrSetStatus(''); return; }
+    const filled = [];
+    const warnings = [];
+    const dateInput = form.querySelector('input[name="date"]');
+    if (parsed.date && dateInput) {
+      const keepTime = timeOnly(dateInput.value) || localISOTime();
+      dateInput.value = dateInput.type === 'datetime-local' ? `${parsed.date}T${keepTime}` : parsed.date;
+      ocrMarkFilled(dateInput);
+      filled.push('data ' + dateBR(parsed.date));
+      if (dateAdjusted) warnings.push('o ano da data foi ajustado para o ano atual');
+      dateInput.dispatchEvent(new Event('change', { bubbles: true }));
+      ocrMarkFilled(dateInput);
+    }
+    const fillAmount = (name, value, label) => {
+      const input = form.querySelector(`input[name="${name}"]`);
+      if (!input || value === null || value === undefined) return false;
+      if (input.value && Number(input.value) > 0 && Number(input.value) !== value) {
+        warnings.push(`o campo ${label} já tinha ${money(Number(input.value))} e foi mantido (a foto leu ${money(value)})`);
+        return false;
+      }
+      input.value = value.toFixed(2);
+      ocrMarkFilled(input);
+      filled.push(`${label} ${money(value)}`);
+      return true;
+    };
+    if (parsed.isS24 && (parsed.obra !== null || parsed.congregacao !== null)) {
+      const emptyChk = document.getElementById('emptyBoxInput');
+      if (emptyChk && emptyChk.checked) { emptyChk.checked = false; emptyChk.dispatchEvent(new Event('change', { bubbles: true })); }
+      fillAmount('amount_obra', parsed.obra, 'Obra Mundial');
+      fillAmount('amount_congregacao', parsed.congregacao, 'Congregação');
+      if (parsed.obra === null) warnings.push('não achei o valor da Obra Mundial na foto');
+      if (parsed.congregacao === null) warnings.push('não achei o valor da congregação na foto');
+      if (parsed.total !== null && parsed.obra !== null && parsed.congregacao !== null) {
+        const sum = parsed.obra + parsed.congregacao;
+        if (Math.abs(sum - parsed.total) > 0.005) warnings.push(`⚠️ Obra + Congregação (${money(sum)}) não bate com o TOTAL lido (${money(parsed.total)}) — confira os valores`);
+      }
+    } else if (parsed.amount !== null) {
+      fillAmount('amount', parsed.amount, 'valor');
+    }
+    if (!filled.length) {
+      ocrSetStatus('📷 Não consegui identificar data/valores nessa foto. Preencha manualmente, ou tente outra foto mais nítida e reta.', 'warn');
+      return;
+    }
+    const kind = warnings.length ? '' : 'ok';
+    ocrSetStatus(`📷 Preenchido pela foto: <b>${filled.map(escapeHtml).join(' · ')}</b>. Confira os campos destacados antes de salvar.${warnings.length ? '<br>' + warnings.map(escapeHtml).join('<br>') : ''}`, kind);
+  } catch (e) {
+    ocrSetStatus('📷 Não consegui ler a foto (' + escapeHtml(e.message || 'erro') + '). Preencha manualmente — o anexo continua valendo.', 'warn');
+  } finally {
+    if (worker) { try { await worker.terminate(); } catch (e) {} }
+  }
+}
+function wireOcrOnAttachments() {
+  ocrSetStatus('');
+  document.querySelectorAll('#dynamicFields input[type="file"]').forEach(input => {
+    input.addEventListener('change', () => {
+      const file = [...(input.files || [])].find(f => (f.type || '').startsWith('image/'));
+      if (file) ocrHandleAttachment(file);
+    });
+  });
+}
+
 function renderFields() {
   const m = document.getElementById('monthView').value || db.lastActiveMonth || monthNow();
   const lastDayOfConsultedMonth = getLastDayOfMonthISO(m);
@@ -5039,6 +5282,7 @@ function renderFields() {
     }
   }
   if (currentType === 'depositado') renderDepositSchedule(true);
+  wireOcrOnAttachments();
 }
 
 function renderDepositSchedule(autoSelect = false) {
