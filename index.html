@@ -24,6 +24,8 @@
   --betel-border:#facc15;
   --betel-soft:#fef08a;
   --betel-text:#854d0e;
+  --print-title-size:16px;
+  --print-caption-size:12px;
 }
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:#172033}
@@ -1117,6 +1119,10 @@ input[type=file]{padding:7px}
 .reconnect-bar span{flex:1}
 .reconnect-bar button{flex:none;width:auto;padding:9px 14px;border-radius:10px}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.print-font-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.print-font-control{display:inline-flex;align-items:center;gap:4px;background:#f1f5f9;border:1px solid var(--line);border-radius:9px;padding:3px 4px 3px 9px;font-size:12.5px;font-weight:650;color:#334155}
+.print-font-control button{padding:4px 8px;border-radius:7px;font-size:12.5px;line-height:1.2}
+.print-font-value{min-width:20px;text-align:center;font-variant-numeric:tabular-nums}
 
 .tabs{
   display:grid;
@@ -1774,7 +1780,7 @@ input.ocr-filled{background:#fff7ed !important;border-color:#f59e0b !important;b
   border-radius:6px;
   text-align:center;
   font-weight:bold;
-  font-size:13px;
+  font-size:var(--print-title-size,16px);
   line-height:1.25;
   margin-bottom:3.5mm;
   min-height:13mm;
@@ -1944,7 +1950,7 @@ input.ocr-filled{background:#fff7ed !important;border-color:#f59e0b !important;b
 }
 .print-head .print-head-sub{
   display:block;
-  font-size:10px;
+  font-size:calc(var(--print-title-size,16px) * 0.75);
   font-weight:600;
   opacity:.85;
   margin-top:1px;
@@ -2024,7 +2030,7 @@ input.ocr-filled{background:#fff7ed !important;border-color:#f59e0b !important;b
   display:block;
 }
 .receipt-item .caption{
-  font-size:9.5px;
+  font-size:var(--print-caption-size,12px);
   line-height:1.25;
   text-align:center;
   width:100%;
@@ -2038,7 +2044,7 @@ input.ocr-filled{background:#fff7ed !important;border-color:#f59e0b !important;b
 }
 .caption-meta{
   white-space:pre-line;
-  font-size:9.5px;
+  font-size:var(--print-caption-size,12px);
   line-height:1.25;
 }
 
@@ -2061,7 +2067,7 @@ input.ocr-filled{background:#fff7ed !important;border-color:#f59e0b !important;b
   margin-top:1mm;
 }
 .receipts-grid-single-page .caption-meta{
-  font-size:var(--cap-size, 8.5px);
+  font-size:var(--cap-size, var(--print-caption-size,12px));
   line-height:1.18;
 }
 
@@ -2461,6 +2467,18 @@ input.ocr-filled{background:#fff7ed !important;border-color:#f59e0b !important;b
             <button id="selectAllPrintBtn" class="secondary" type="button">✔️ Marcar tudo</button>
             <button id="unselectAllPrintBtn" class="secondary" type="button">☐ Desmarcar tudo</button>
             <button id="refreshPrint" class="secondary" type="button">Atualizar folhas</button>
+            <span class="print-font-controls" aria-label="Tamanho das fontes da impressão">
+              <span class="print-font-control">Título
+                <button type="button" class="secondary" onclick="adjustPrintFontSize('title',-1)" title="Diminuir a fonte dos títulos das folhas" aria-label="Diminuir a fonte dos títulos das folhas">A−</button>
+                <span class="print-font-value" id="printTitleFontValue">16</span>
+                <button type="button" class="secondary" onclick="adjustPrintFontSize('title',1)" title="Aumentar a fonte dos títulos das folhas" aria-label="Aumentar a fonte dos títulos das folhas">A+</button>
+              </span>
+              <span class="print-font-control">Descrição
+                <button type="button" class="secondary" onclick="adjustPrintFontSize('caption',-1)" title="Diminuir a fonte da descrição embaixo dos recibos" aria-label="Diminuir a fonte da descrição embaixo dos recibos">A−</button>
+                <span class="print-font-value" id="printCaptionFontValue">12</span>
+                <button type="button" class="secondary" onclick="adjustPrintFontSize('caption',1)" title="Aumentar a fonte da descrição embaixo dos recibos" aria-label="Aumentar a fonte da descrição embaixo dos recibos">A+</button>
+              </span>
+            </span>
             <button id="printBtn" type="button">🖨️ Imprimir / Salvar PDF</button>
           </div>
         </div>
@@ -2862,7 +2880,9 @@ function createEmptyDb() {
       prepImpressoExpanded: true,
       impressoSubgroupsExpanded: {},
       printGroupsExpanded: {},
-      printPreviewExpanded: true
+      printPreviewExpanded: true,
+      printTitleFontSize: 16,
+      printCaptionFontSize: 12
     }
   };
 }
@@ -2887,7 +2907,9 @@ function getDefaultUiPreferences() {
     prepImpressoExpanded: true,
     impressoSubgroupsExpanded: {},
     printGroupsExpanded: {},
-    printPreviewExpanded: true
+    printPreviewExpanded: true,
+    printTitleFontSize: 16,
+    printCaptionFontSize: 12
   };
 }
 
@@ -2897,6 +2919,40 @@ function getUiPrefs() {
   }
   return db.uiPreferences;
 }
+
+/* Tamanhos de fonte da impressão (título da folha e descrição embaixo
+   do recibo), ajustáveis na aba Folha de impressão com A−/A+. */
+function clampPrintFontSize(value, fallback, min, max) {
+  if (value === null || value === undefined || value === '') return fallback;
+  const n = Math.round(Number(value));
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+}
+function getPrintTitleFontSize() {
+  return clampPrintFontSize(getUiPrefs().printTitleFontSize, 16, 12, 22);
+}
+function getPrintCaptionFontSize() {
+  return clampPrintFontSize(getUiPrefs().printCaptionFontSize, 12, 9, 16);
+}
+function applyPrintFontSizes() {
+  const titleSize = getPrintTitleFontSize();
+  const captionSize = getPrintCaptionFontSize();
+  document.documentElement.style.setProperty('--print-title-size', titleSize + 'px');
+  document.documentElement.style.setProperty('--print-caption-size', captionSize + 'px');
+  const titleValue = document.getElementById('printTitleFontValue');
+  if (titleValue) titleValue.textContent = String(titleSize);
+  const captionValue = document.getElementById('printCaptionFontValue');
+  if (captionValue) captionValue.textContent = String(captionSize);
+}
+window.adjustPrintFontSize = async function(kind, delta) {
+  const prefs = getUiPrefs();
+  if (kind === 'title') {
+    prefs.printTitleFontSize = clampPrintFontSize(getPrintTitleFontSize() + delta, 16, 12, 22);
+  } else {
+    prefs.printCaptionFontSize = clampPrintFontSize(getPrintCaptionFontSize() + delta, 12, 9, 16);
+  }
+  applyPrintFontSizes();
+  await saveUiPreferencesOnly();
+};
 
 const homeBlocksExpanded = {
   get donations() { return getUiPrefs().donationsExpanded !== false; },
@@ -3948,7 +4004,9 @@ function normalizeDb(raw) {
     prepImpressoExpanded: rawPrefs.prepImpressoExpanded !== undefined ? Boolean(rawPrefs.prepImpressoExpanded) : true,
     impressoSubgroupsExpanded: (rawPrefs.impressoSubgroupsExpanded && typeof rawPrefs.impressoSubgroupsExpanded === 'object') ? { ...rawPrefs.impressoSubgroupsExpanded } : {},
     printGroupsExpanded: (rawPrefs.printGroupsExpanded && typeof rawPrefs.printGroupsExpanded === 'object') ? { ...rawPrefs.printGroupsExpanded } : {},
-    printPreviewExpanded: rawPrefs.printPreviewExpanded !== undefined ? Boolean(rawPrefs.printPreviewExpanded) : true
+    printPreviewExpanded: rawPrefs.printPreviewExpanded !== undefined ? Boolean(rawPrefs.printPreviewExpanded) : true,
+    printTitleFontSize: clampPrintFontSize(rawPrefs.printTitleFontSize, 16, 12, 22),
+    printCaptionFontSize: clampPrintFontSize(rawPrefs.printCaptionFontSize, 12, 9, 16)
   };
   if (!Array.isArray(clean.plannedExpenses)) clean.plannedExpenses = [];
   clean.plannedExpenses = clean.plannedExpenses.map(g => ({
@@ -8491,6 +8549,7 @@ function buildInstallmentsBoxHtml(info) {
 }
 
 async function renderPrint() {
+  applyPrintFontSizes();
   const token = ++printRenderToken;
   const monthStr = document.getElementById('printMonth')?.value || document.getElementById('monthView')?.value || db.lastActiveMonth || monthNow();
   syncPrintMonthUI(monthStr);
@@ -8715,7 +8774,8 @@ async function renderPrint() {
       const count = pageCards.length;
       const cols = count === 1 ? 1 : (count <= 4 ? 2 : (count <= 9 ? 3 : 4));
       const rows = Math.max(1, Math.ceil(count / cols));
-      const capSize = rows >= 4 ? '7.5px' : (rows === 3 ? '8px' : '9px');
+      const captionBase = getPrintCaptionFontSize();
+      const capSize = Math.max(8, captionBase - (rows >= 4 ? 2 : (rows === 3 ? 1 : 0))) + 'px';
       const headHtml = pageOpts.headHtml
         || `${escapeHtml(headerTitle)} — ${escapeHtml(formatMonthLabel(monthStr))}`;
       const gridHtml = `
