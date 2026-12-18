@@ -1124,6 +1124,25 @@ input[type=file]{padding:7px}
 .print-font-control button{padding:4px 8px;border-radius:7px;font-size:12.5px;line-height:1.2}
 .print-font-value{min-width:20px;text-align:center;font-variant-numeric:tabular-nums}
 
+/* Grupo compacto de categorias da impressão: caixinha + Título/Descrição
+   com chavinha, como tabela mas sem linhas nem colunas visíveis */
+.print-category-controls{margin-top:16px;border:1px solid var(--line);border-radius:13px;background:#fafcff;padding:8px 12px}
+.print-cat-row{display:grid;grid-template-columns:28px minmax(0,1fr) 58px 72px;align-items:center;gap:8px;padding:5px 0}
+.print-cat-head{font-size:11.5px;font-weight:750;color:var(--muted)}
+.print-cat-head .print-cat-col{text-align:center}
+.print-cat-name{font-size:13px;font-weight:650;color:#1e293b;min-width:0;line-height:1.25}
+.print-cat-count{color:var(--muted);font-weight:500;font-size:11.5px;white-space:nowrap}
+.print-switch{justify-self:center;width:40px;height:23px;border-radius:999px;border:1px solid #cbd5e1;background:#e2e8f0;padding:2px;display:inline-flex;align-items:center;cursor:pointer;transition:background .15s,border-color .15s}
+.print-switch .print-switch-knob{width:17px;height:17px;border-radius:50%;background:#ffffff;box-shadow:0 1px 3px rgba(15,23,42,.25);transition:transform .15s}
+.print-switch.on{background:#2563eb;border-color:#2563eb}
+.print-switch.on .print-switch-knob{transform:translateX(17px)}
+.check-box-btn.partial{border-color:#2563eb;background:#eff6ff;color:#2563eb}
+.check-box-btn:disabled{opacity:.45;cursor:default}
+
+/* Grande grupo "Escolha o que Imprimir" */
+.print-choice-group{margin-top:14px;border:1px solid var(--line);border-radius:13px;background:#ffffff;padding:12px 14px}
+.print-choice-group .prep-blocks-grid{margin-top:2px}
+
 .tabs{
   display:grid;
   grid-template-columns:repeat(auto-fit,minmax(145px,1fr));
@@ -2483,7 +2502,19 @@ input.ocr-filled{background:#fff7ed !important;border-color:#f59e0b !important;b
           </div>
         </div>
 
-        <div id="printSelectionBlocks" class="prep-blocks-grid" style="margin-top:16px"></div>
+        <div id="printCategoryControls" class="print-category-controls" aria-label="Categorias de impressão"></div>
+        <div class="panel-collapsible print-choice-group is-open" id="printChoiceGroup">
+          <div class="panel-collapsible-head" onclick="togglePrintChoiceExpanded()">
+            <h2>🖨️ Escolha o que Imprimir</h2>
+            <div class="summary-header-right">
+              <span class="pill blue" id="printChoiceCountPill"></span>
+              <span class="block-chevron">▼</span>
+            </div>
+          </div>
+          <div class="panel-collapsible-body">
+            <div id="printSelectionBlocks" class="prep-blocks-grid"></div>
+          </div>
+        </div>
       </div>
       <div class="panel panel-collapsible is-open" id="printPreviewPanel">
         <div class="panel-collapsible-head" onclick="togglePrintPreviewPanel()">
@@ -2882,7 +2913,10 @@ function createEmptyDb() {
       printGroupsExpanded: {},
       printPreviewExpanded: true,
       printTitleFontSize: 16,
-      printCaptionFontSize: 12
+      printCaptionFontSize: 12,
+      printChoiceExpanded: true,
+      printShowTitle: {},
+      printShowCaption: {}
     }
   };
 }
@@ -2891,6 +2925,11 @@ let db = createEmptyDb();
 let currentType = 'recolhido';
 let printSelectionState = {};
 let printRenderToken = 0;
+/* Mês escolhido só na Folha de impressão. Enquanto vazio, a impressão
+   segue o mês consultado; depois que a pessoa escolhe um mês na
+   impressão, nenhum refresh (mostrar/ocultar grupo, fonte, preferência)
+   pode trocar esse mês pelo mês consultado/atual. */
+let printSelectedMonth = '';
 
 function getDefaultUiPreferences() {
   return {
@@ -2909,7 +2948,10 @@ function getDefaultUiPreferences() {
     printGroupsExpanded: {},
     printPreviewExpanded: true,
     printTitleFontSize: 16,
-    printCaptionFontSize: 12
+    printCaptionFontSize: 12,
+    printChoiceExpanded: true,
+    printShowTitle: {},
+    printShowCaption: {}
   };
 }
 
@@ -2953,6 +2995,41 @@ window.adjustPrintFontSize = async function(kind, delta) {
   applyPrintFontSizes();
   await saveUiPreferencesOnly();
 };
+
+/* Título e descrição da impressão por categoria (chavinhas do grupo
+   compacto): padrão ligado; só desliga se estiver gravado false. */
+function isPrintTitleShown(groupId) {
+  const map = getUiPrefs().printShowTitle;
+  return !map || typeof map !== 'object' || map[groupId] !== false;
+}
+function isPrintCaptionShown(groupId) {
+  const map = getUiPrefs().printShowCaption;
+  return !map || typeof map !== 'object' || map[groupId] !== false;
+}
+async function togglePrintShowPref(prefKey, groupId) {
+  const prefs = getUiPrefs();
+  if (!prefs[prefKey] || typeof prefs[prefKey] !== 'object') prefs[prefKey] = {};
+  prefs[prefKey][groupId] = prefs[prefKey][groupId] === false ? true : false;
+  await saveUiPreferencesOnly();
+}
+window.togglePrintShowTitle = groupId => togglePrintShowPref('printShowTitle', groupId);
+window.togglePrintShowCaption = groupId => togglePrintShowPref('printShowCaption', groupId);
+
+/* Grande grupo "Escolha o que Imprimir": mostrar/ocultar todos de uma vez. */
+window.togglePrintChoiceExpanded = async function() {
+  const prefs = getUiPrefs();
+  prefs.printChoiceExpanded = prefs.printChoiceExpanded === false ? true : false;
+  const group = document.getElementById('printChoiceGroup');
+  if (group) group.classList.toggle('is-open', Boolean(prefs.printChoiceExpanded));
+  await saveUiPreferencesOnly();
+};
+
+/* Barra de título da folha: desligada na categoria, não sai nem o texto
+   nem a barra colorida (fica vazio naquele lugar). */
+function printHeadHtml(groupId, innerHtml, extraClass = '') {
+  if (!isPrintTitleShown(groupId)) return '';
+  return `<div class="print-head ${extraClass}">${innerHtml}</div>`;
+}
 
 const homeBlocksExpanded = {
   get donations() { return getUiPrefs().donationsExpanded !== false; },
@@ -4006,7 +4083,10 @@ function normalizeDb(raw) {
     printGroupsExpanded: (rawPrefs.printGroupsExpanded && typeof rawPrefs.printGroupsExpanded === 'object') ? { ...rawPrefs.printGroupsExpanded } : {},
     printPreviewExpanded: rawPrefs.printPreviewExpanded !== undefined ? Boolean(rawPrefs.printPreviewExpanded) : true,
     printTitleFontSize: clampPrintFontSize(rawPrefs.printTitleFontSize, 16, 12, 22),
-    printCaptionFontSize: clampPrintFontSize(rawPrefs.printCaptionFontSize, 12, 9, 16)
+    printCaptionFontSize: clampPrintFontSize(rawPrefs.printCaptionFontSize, 12, 9, 16),
+    printChoiceExpanded: rawPrefs.printChoiceExpanded !== undefined ? Boolean(rawPrefs.printChoiceExpanded) : true,
+    printShowTitle: (rawPrefs.printShowTitle && typeof rawPrefs.printShowTitle === 'object') ? { ...rawPrefs.printShowTitle } : {},
+    printShowCaption: (rawPrefs.printShowCaption && typeof rawPrefs.printShowCaption === 'object') ? { ...rawPrefs.printShowCaption } : {}
   };
   if (!Array.isArray(clean.plannedExpenses)) clean.plannedExpenses = [];
   clean.plannedExpenses = clean.plannedExpenses.map(g => ({
@@ -4071,7 +4151,10 @@ function syncMonthUI(m) {
   const tplStartIn = document.getElementById('tplStartMonthInput');
   if (tplStartIn && !tplStartIn.value) tplStartIn.value = validMonth;
 
-  syncPrintMonthUI(validMonth);
+  /* O mês da impressão só segue o mês consultado enquanto a pessoa não
+     escolher um mês na própria Folha de impressão; depois disso, este
+     sync (chamado em todo refresh) não pode apagar a escolha dela. */
+  syncPrintMonthUI(printSelectedMonth || validMonth);
 }
 
 function syncPrintMonthUI(m) {
@@ -4107,9 +4190,18 @@ async function setConsultedMonth(newMonth, { persistCloud = true } = {}) {
 
 async function setPrintSelectedMonth(newMonth) {
   if (!/^\d{4}-\d{2}$/.test(newMonth || '')) return;
+  printSelectedMonth = newMonth;
   await ensureMonthLoaded(newMonth);
   syncPrintMonthUI(newMonth);
   renderPrint();
+}
+
+function getPrintMonthStr() {
+  return printSelectedMonth
+    || document.getElementById('printMonth')?.value
+    || document.getElementById('monthView')?.value
+    || db.lastActiveMonth
+    || monthNow();
 }
 
 let dirtyMonths = new Set();
@@ -4507,6 +4599,7 @@ if (!isFirebaseConfigured) {
         driveMonthFolderCache.clear();
         driveAssetCache.clear();
         pdfRenderedPagesCache.clear();
+        printSelectedMonth = '';
         db = createEmptyDb();
         appShell.classList.add('hidden');
         authScreen.classList.remove('hidden');
@@ -4704,8 +4797,9 @@ document.querySelectorAll('.navbtn[data-view]').forEach(b => b.onclick = async (
       renderDocs();
     }
     if (b.dataset.view === 'imprimir') {
-      syncPrintMonthUI(activeM);
-      await ensureMonthLoaded(activeM);
+      const printM = printSelectedMonth || activeM;
+      syncPrintMonthUI(printM);
+      await ensureMonthLoaded(printM);
       renderPrint();
     }
     if (b.dataset.view === 'configuracoes') {
@@ -4767,7 +4861,7 @@ wireMonthSwitcher('printMonth', 'printMonthPickerTrigger', 'prevPrintMonthBtn', 
 syncMonthUI(monthNow());
 
 document.getElementById('refreshPrint').onclick = async () => {
-  const pmVal = document.getElementById('printMonth')?.value;
+  const pmVal = getPrintMonthStr();
   if (pmVal) await ensureMonthLoaded(pmVal);
   renderPrint();
 };
@@ -8129,6 +8223,29 @@ function getPrintSelectionKey(monthStr) {
   return `printSel_${monthStr}`;
 }
 
+/* Um recibo S-24 com os dois donativos vira duas transações 'recolhido'
+   na mesma data (Obra Mundial e Congregação) e a foto fica só numa delas.
+   O aplicativo trata os recolhidos do mesmo dia como um recibo só (a
+   edição é por data), então os totais do dia são os do recibo. */
+function recolhidoDayTotals(tx) {
+  const day = dateOnly(tx?.date);
+  const sameDay = (db.transactions || []).filter(x => x.type === 'recolhido' && dateOnly(x.date) === day);
+  return {
+    obra: sum(sameDay.filter(x => x.fund === 'Obra Mundial')),
+    cong: sum(sameDay.filter(x => x.fund === 'Congregação'))
+  };
+}
+
+/* Descrição impressa embaixo do recibo S-24: com os dois donativos,
+   mostra os dois fundos, os valores e o total. */
+function recolhidoCaptionText(tx) {
+  const { obra, cong } = recolhidoDayTotals(tx);
+  if (obra > 0 && cong > 0) {
+    return `Obra Mundial · ${money(obra)}\nCongregação · ${money(cong)}\n${dateBR(tx.date)} · Total ${money(obra + cong)}`;
+  }
+  return `${tx.fund || 'Recibo S-24'}\n${dateBR(tx.date)} · ${money(tx.amount)}`;
+}
+
 function buildPrintCatalog(monthStr) {
   const monthTxs = db.transactions.filter(x => x.date && x.date.startsWith(monthStr));
   const prepDocs = (db.monthlyPrepDocs || []).filter(d => d.month === monthStr);
@@ -8183,12 +8300,18 @@ function buildPrintCatalog(monthStr) {
     id: 'recolhidos',
     title: 'Recibos S-24 Donativos Recolhidos',
     isBetel: false,
-    items: recolhidosWithPhoto.map((x, idx) => ({
-      id: `rec_${x.id || idx}`,
-      label: `${dateBR(x.date)} · ${x.fund || 'Geral'} (${money(x.amount)})`,
-      sub: x.note || 'Recibo S-24',
-      tx: x
-    }))
+    items: recolhidosWithPhoto.map((x, idx) => {
+      const { obra, cong } = recolhidoDayTotals(x);
+      const bothFunds = obra > 0 && cong > 0;
+      return {
+        id: `rec_${x.id || idx}`,
+        label: bothFunds
+          ? `${dateBR(x.date)} · Obra Mundial + Congregação (${money(obra + cong)})`
+          : `${dateBR(x.date)} · ${x.fund || 'Geral'} (${money(x.amount)})`,
+        sub: x.note || (bothFunds ? `Obra ${money(obra)} · Congregação ${money(cong)}` : 'Recibo S-24'),
+        tx: x
+      };
+    })
   });
 
   const depMap = getDepositNumberMap(monthTxs);
@@ -8407,7 +8530,7 @@ window.togglePrintPreviewPanel = async function() {
 };
 
 window.togglePrintItem = function(itemId) {
-  const monthStr = document.getElementById('printMonth')?.value || document.getElementById('monthView')?.value || monthNow();
+  const monthStr = getPrintMonthStr();
   const sel = printSelectionState[getPrintSelectionKey(monthStr)] || {};
   sel[itemId] = !Boolean(sel[itemId]);
   printSelectionState[getPrintSelectionKey(monthStr)] = sel;
@@ -8415,7 +8538,7 @@ window.togglePrintItem = function(itemId) {
 };
 
 window.togglePrintGroupAll = function(groupId, forceState = null) {
-  const monthStr = document.getElementById('printMonth')?.value || document.getElementById('monthView')?.value || monthNow();
+  const monthStr = getPrintMonthStr();
   const groups = buildPrintCatalog(monthStr);
   const group = groups.find(g => g.id === groupId);
   if (!group || !group.items.length) return;
@@ -8430,7 +8553,7 @@ window.togglePrintGroupAll = function(groupId, forceState = null) {
 };
 
 document.getElementById('selectAllPrintBtn').onclick = () => {
-  const monthStr = document.getElementById('printMonth')?.value || document.getElementById('monthView')?.value || monthNow();
+  const monthStr = getPrintMonthStr();
   const groups = buildPrintCatalog(monthStr);
   const sel = ensurePrintSelectionForMonth(monthStr, groups);
   groups.forEach(g => g.items.forEach(it => { sel[it.id] = true; }));
@@ -8438,7 +8561,7 @@ document.getElementById('selectAllPrintBtn').onclick = () => {
 };
 
 document.getElementById('unselectAllPrintBtn').onclick = () => {
-  const monthStr = document.getElementById('printMonth')?.value || document.getElementById('monthView')?.value || monthNow();
+  const monthStr = getPrintMonthStr();
   const groups = buildPrintCatalog(monthStr);
   const sel = ensurePrintSelectionForMonth(monthStr, groups);
   groups.forEach(g => g.items.forEach(it => { sel[it.id] = false; }));
@@ -8551,7 +8674,7 @@ function buildInstallmentsBoxHtml(info) {
 async function renderPrint() {
   applyPrintFontSizes();
   const token = ++printRenderToken;
-  const monthStr = document.getElementById('printMonth')?.value || document.getElementById('monthView')?.value || db.lastActiveMonth || monthNow();
+  const monthStr = getPrintMonthStr();
   syncPrintMonthUI(monthStr);
 
   const previewPanel = document.getElementById('printPreviewPanel');
@@ -8562,12 +8685,53 @@ async function renderPrint() {
   const groups = buildPrintCatalog(monthStr);
   const sel = ensurePrintSelectionForMonth(monthStr, groups);
 
+  /* Grupo compacto acima do "Escolha o que Imprimir": uma linha por
+     categoria, com caixinha (marcar/desmarcar todos dela) e chavinhas
+     de Título e Descrição. Sem linhas/colunas visíveis. */
+  const catContainer = document.getElementById('printCategoryControls');
+  if (catContainer) {
+    const switchHtml = (on, onclick, label) => `
+      <button type="button" class="print-switch ${on ? 'on' : ''}" role="switch" aria-checked="${on ? 'true' : 'false'}" aria-pressed="${on ? 'true' : 'false'}" title="${label}" aria-label="${label}" onclick="${onclick}"><span class="print-switch-knob"></span></button>`;
+    catContainer.innerHTML = `
+      <div class="print-cat-row print-cat-head">
+        <span></span><span></span>
+        <span class="print-cat-col">Título</span>
+        <span class="print-cat-col">Descrição</span>
+      </div>
+      ${groups.map(g => {
+        const checkedCount = g.items.filter(it => Boolean(sel[it.id])).length;
+        const allChecked = g.items.length > 0 && checkedCount === g.items.length;
+        const partial = checkedCount > 0 && !allChecked;
+        const titleOn = isPrintTitleShown(g.id);
+        const captionOn = isPrintCaptionShown(g.id);
+        return `
+          <div class="print-cat-row">
+            <button type="button" class="check-box-btn ${allChecked ? 'checked' : (partial ? 'partial' : '')}" ${g.items.length ? '' : 'disabled'} aria-pressed="${allChecked ? 'true' : 'false'}" title="Marcar ou desmarcar todos de ${escapeHtml(g.title)}" aria-label="Marcar ou desmarcar todos de ${escapeHtml(g.title)}" onclick="togglePrintGroupAll('${escapeHtml(g.id)}')">${allChecked ? '✓' : (partial ? '–' : '')}</button>
+            <div class="print-cat-name">${escapeHtml(g.title)} <span class="print-cat-count">(${checkedCount}/${g.items.length})</span></div>
+            ${switchHtml(titleOn, `togglePrintShowTitle('${escapeHtml(g.id)}')`, `Mostrar o título nas folhas de ${escapeHtml(g.title)}`)}
+            ${switchHtml(captionOn, `togglePrintShowCaption('${escapeHtml(g.id)}')`, `Mostrar a descrição nas folhas de ${escapeHtml(g.title)}`)}
+          </div>`;
+      }).join('')}`;
+  }
+
+  const choiceGroup = document.getElementById('printChoiceGroup');
+  if (choiceGroup) {
+    choiceGroup.classList.toggle('is-open', getUiPrefs().printChoiceExpanded !== false);
+  }
+  const choicePill = document.getElementById('printChoiceCountPill');
+  if (choicePill) {
+    const totalItems = groups.reduce((n, g) => n + g.items.length, 0);
+    const totalChecked = groups.reduce((n, g) => n + g.items.filter(it => Boolean(sel[it.id])).length, 0);
+    choicePill.textContent = `${totalChecked}/${totalItems} itens`;
+  }
+
   const selContainer = document.getElementById('printSelectionBlocks');
   if (selContainer) {
     selContainer.innerHTML = groups.map(g => {
       const checkedCount = g.items.filter(it => Boolean(sel[it.id])).length;
       const allChecked = g.items.length > 0 && checkedCount === g.items.length;
-      const groupCheckSymbol = allChecked ? '✓' : '';
+      const partialChecked = checkedCount > 0 && !allChecked;
+      const groupCheckSymbol = allChecked ? '✓' : (partialChecked ? '–' : '');
       const expanded = isPrintGroupExpanded(g.id);
       const rowsHtml = g.items.length
         ? g.items.map(it => {
@@ -8593,7 +8757,7 @@ async function renderPrint() {
         <div class="prep-block-card">
           <div class="prep-block-head ${headVariantClass}" onclick="togglePrintGroupExpand('${escapeHtml(g.id)}')" style="cursor:pointer">
             <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1" onclick="event.stopPropagation();togglePrintGroupAll('${escapeHtml(g.id)}')">
-              <button type="button" class="check-box-btn ${checkBtnVariantClass} ${allChecked ? 'checked' : ''}" aria-pressed="${allChecked ? 'true' : 'false'}" title="Marcar ou desmarcar todos deste bloco">${groupCheckSymbol}</button>
+              <button type="button" class="check-box-btn ${checkBtnVariantClass} ${allChecked ? 'checked' : (partialChecked ? 'partial' : '')}" aria-pressed="${allChecked ? 'true' : 'false'}" title="Marcar ou desmarcar todos deste bloco">${groupCheckSymbol}</button>
               <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(g.title)} (${checkedCount}/${g.items.length})</span>
             </div>
             <button type="button" class="print-group-toggle-btn" title="${expanded ? 'Recolher itens' : 'Expandir itens'}" aria-expanded="${expanded ? 'true' : 'false'}">${expanded ? '▲' : '▼'}</button>
@@ -8628,7 +8792,7 @@ async function renderPrint() {
         const suffix = visualPages.length > 1 ? ` (Pág. ${pIdx + 1}/${visualPages.length})` : '';
         pages.push(`
           <div class="a4-page full-doc-page">
-            <div class="print-head betel-head">${escapeHtml(bg.title)} — ${escapeHtml(formatMonthLabel(monthStr))}${escapeHtml(suffix)}</div>
+            ${printHeadHtml(bg.id, `${escapeHtml(bg.title)} — ${escapeHtml(formatMonthLabel(monthStr))}${escapeHtml(suffix)}`, 'betel-head')}
             ${renderAttachmentVisualHtml(vp, 'width:100%;flex:1;min-height:0;object-fit:contain;display:block')}
           </div>
         `);
@@ -8653,7 +8817,7 @@ async function renderPrint() {
 
     pages.push(`
       <div class="a4-page">
-        <div class="print-head betel-head">ENVIADO PARA BETEL — ${escapeHtml(formatMonthLabel(monthStr))}</div>
+        ${printHeadHtml('enviar_betel', `ENVIADO PARA BETEL — ${escapeHtml(formatMonthLabel(monthStr))}`, 'betel-head')}
         <div class="betel-top-split">
           <div class="betel-receipt-box">
             ${renderAttachmentVisualHtml(firstPage, 'display:block;width:auto;height:auto;max-width:100%;max-height:270mm;object-fit:contain;object-position:center;border-radius:4px')}
@@ -8686,7 +8850,7 @@ async function renderPrint() {
     for (let extraIdx = 1; extraIdx < visualPages.length; extraIdx++) {
       pages.push(`
         <div class="a4-page full-doc-page">
-          <div class="print-head betel-head">ENVIADO PARA BETEL (Pág. ${extraIdx + 1}/${visualPages.length}) — ${escapeHtml(formatMonthLabel(monthStr))}</div>
+          ${printHeadHtml('enviar_betel', `ENVIADO PARA BETEL (Pág. ${extraIdx + 1}/${visualPages.length}) — ${escapeHtml(formatMonthLabel(monthStr))}`, 'betel-head')}
           ${renderAttachmentVisualHtml(visualPages[extraIdx], 'width:100%;flex:1;min-height:0;object-fit:contain;display:block')}
         </div>
       `);
@@ -8747,7 +8911,7 @@ async function renderPrint() {
         } else if (it.tx.type === 'eletronico') {
           captionText = `Donativo eletrônico\n${dateBR(it.tx.date)} · ${money(it.tx.amount)}`;
         } else {
-          captionText = `${it.tx.fund || 'Recibo S-24'}\n${dateBR(it.tx.date)} · ${money(it.tx.amount)}`;
+          captionText = recolhidoCaptionText(it.tx);
         }
       }
       if (token !== printRenderToken) return;
@@ -8764,7 +8928,7 @@ async function renderPrint() {
         cards.push({ txKey: String(it.tx?.id || it.id), tx: it.tx, html: `
           <div class="receipt-item">
             ${renderAttachmentVisualHtml(vp, 'width:100%;flex:1;min-height:0;object-fit:contain;object-position:center;display:block')}
-            <div class="caption"><div class="caption-meta">${escapeHtml(captionText)}${escapeHtml(pgSuffix)}</div></div>
+            ${isPrintCaptionShown(groupDef.id) ? `<div class="caption"><div class="caption-meta">${escapeHtml(captionText)}${escapeHtml(pgSuffix)}</div></div>` : ''}
           </div>
         ` });
       });
@@ -8789,7 +8953,7 @@ async function renderPrint() {
         : `${pageOpts.extraHtml || ''}${gridHtml}`;
       pages.push(`
         <div class="a4-page">
-          <div class="print-head ${headerExtraClass}"><div>${headHtml}</div></div>
+          ${printHeadHtml(groupDef.id, `<div>${headHtml}</div>`, headerExtraClass)}
           ${bodyHtml}
         </div>
       `);
@@ -8849,7 +9013,7 @@ async function renderPrint() {
         const suffix = visualPages.length > 1 ? ` (Pág. ${pIdx + 1}/${visualPages.length})` : '';
         pages.push(`
           <div class="a4-page full-doc-page">
-            <div class="print-head">${escapeHtml(it.label)}${escapeHtml(suffix)}</div>
+            ${printHeadHtml(eg.id, `${escapeHtml(it.label)}${escapeHtml(suffix)}`)}
             ${renderAttachmentVisualHtml(vp, 'width:100%;flex:1;min-height:0;object-fit:contain;display:block')}
           </div>
         `);
@@ -8870,7 +9034,7 @@ async function renderPrint() {
 }
 
 document.getElementById('printBtn').onclick = async () => {
-  const pmVal = document.getElementById('printMonth')?.value;
+  const pmVal = getPrintMonthStr();
   if (pmVal) await ensureMonthLoaded(pmVal);
   await renderPrint();
   window.print();
