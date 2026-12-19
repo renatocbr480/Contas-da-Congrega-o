@@ -1118,6 +1118,9 @@ input[type=file]{padding:7px}
 .reconnect-bar{display:flex;gap:10px;align-items:center;background:#fff8e1;border:1.5px solid #f2d492;color:#7a5200;border-radius:14px;padding:10px 12px;margin:0 0 12px;font-size:14px;font-weight:650}
 .reconnect-bar span{flex:1}
 .reconnect-bar button{flex:none;width:auto;padding:9px 14px;border-radius:10px}
+.save-error-bar{display:flex;gap:10px;align-items:center;background:#fff8e1;border:1.5px solid #f2d492;color:#7a5200;border-radius:14px;padding:10px 12px;margin:0 0 12px;font-size:13.5px;font-weight:600}
+.save-error-bar span{flex:1}
+.save-error-bar button{flex:none;width:auto;padding:7px 12px;border-radius:10px}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .print-font-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .print-font-control{display:inline-flex;align-items:center;gap:4px;background:#f1f5f9;border:1px solid var(--line);border-radius:9px;padding:3px 4px 3px 9px;font-size:12.5px;font-weight:650;color:#334155}
@@ -1139,9 +1142,8 @@ input[type=file]{padding:7px}
 .check-box-btn.partial{border-color:#2563eb;background:#eff6ff;color:#2563eb}
 .check-box-btn:disabled{opacity:.45;cursor:default}
 
-/* Grande grupo "Escolha o que Imprimir" */
-.print-choice-group{margin-top:14px;border:1px solid var(--line);border-radius:13px;background:#ffffff;padding:12px 14px}
-.print-choice-group .prep-blocks-grid{margin-top:2px}
+.print-choice-title{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:2px 0 4px}
+.print-choice-title h2{margin:0;font-size:16px;color:#1e293b}
 
 .tabs{
   display:grid;
@@ -1726,6 +1728,28 @@ input.ocr-filled{background:#fff7ed !important;border-color:#f59e0b !important;b
   filter:none;
 }
 
+/* Preparação Mensal compacta: um item por tema, caixinha de impresso
+   na própria linha; clicar na linha abre o pop-up de detalhes. */
+.prep-compact-card{grid-column:1/-1}
+.prep-compact-progress{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.prep-compact-section{padding:8px 12px 4px}
+.prep-compact-section + .prep-compact-section{border-top:1px solid var(--line)}
+.prep-compact-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 2px 6px;font-weight:750;font-size:13.5px;color:#1e293b;cursor:pointer;user-select:none}
+.prep-compact-section-head .block-chevron{background:rgba(15,23,42,0.08);color:#1e293b}
+.prep-compact-section.is-collapsed .block-chevron{transform:rotate(-90deg)}
+.prep-compact-section.is-collapsed .prep-compact-rows{display:none}
+.prep-compact-rows{display:flex;flex-direction:column;gap:6px;padding-bottom:8px}
+.prep-compact-row{display:grid;grid-template-columns:28px minmax(0,1fr) auto 16px;align-items:center;gap:9px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#ffffff;cursor:pointer}
+.prep-compact-row:hover{background:#f0f7ff;border-color:#93c5fd}
+.prep-compact-row .prep-sub-meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prep-compact-chevron{color:var(--muted);font-weight:800;text-align:center}
+.prep-attach-view{text-align:center}
+.prep-attach-view img{max-width:100%;max-height:68vh;border-radius:10px;border:1px solid var(--line)}
+.prep-attach-view iframe{width:100%;height:68vh;border:1px solid var(--line);border-radius:10px;background:#ffffff}
+.prep-entry-atts{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.prep-entry-att{display:flex;align-items:center;gap:10px;min-width:0}
+.prep-entry-att .doc-preview,.prep-entry-att .doc-badge{width:52px;height:52px;cursor:pointer}
+
 /* Caixinha de confirmação visual na Folha de Impressão */
 .check-box-btn{
   display:inline-flex;
@@ -2292,6 +2316,7 @@ input.ocr-filled{background:#fff7ed !important;border-color:#f59e0b !important;b
 
   <main>
     <div id="reconnectBar" class="reconnect-bar hidden"><span>Você está vendo os dados salvos neste aparelho. Toque para reconectar ao Google Drive e sincronizar os anexos.</span><button type="button" id="reconnectDriveBtn">Reconectar</button></div>
+    <div id="saveErrorBar" class="save-error-bar hidden" role="status"><span id="saveErrorText"></span><button type="button" class="secondary" onclick="document.getElementById('saveErrorBar').classList.add('hidden')">Fechar</button></div>
     <!-- ABA CONTAS -->
     <section id="contas" class="view active">
       <h1 class="page-title">Contas</h1>
@@ -2358,7 +2383,7 @@ input.ocr-filled{background:#fff7ed !important;border-color:#f59e0b !important;b
     <!-- ABA PREPARAÇÃO MENSAL -->
     <section id="preparacao" class="view">
       <h1 class="page-title">Preparação Mensal</h1>
-      <p class="sub">Acompanhe o fechamento do mês, anexe os relatórios e recibos e confira o que ainda falta completar.</p>
+      <p class="sub">Acompanhe o fechamento do mês num item só por tema: anexo, impresso e comprovantes no mesmo lugar.</p>
 
       <div class="panel">
         <div class="month-switcher-wrap">
@@ -2375,7 +2400,7 @@ input.ocr-filled{background:#fff7ed !important;border-color:#f59e0b !important;b
             </div>
           </div>
           <div class="muted" style="font-size:12.5px">
-            Clique em qualquer item para ver detalhes, editar, excluir ou compartilhar os anexos.
+            Um item por tema: a caixinha marca o que já foi impresso e clicar na linha abre os detalhes e os comprovantes.
           </div>
         </div>
       </div>
@@ -2467,7 +2492,7 @@ input.ocr-filled{background:#fff7ed !important;border-color:#f59e0b !important;b
     <!-- ABA FOLHA DE IMPRESSÃO -->
     <section id="imprimir" class="view">
       <h1 class="page-title">Folha de impressão</h1>
-      <p class="sub">Selecione os blocos ou itens individuais que deseja incluir na impressão.</p>
+      <p class="sub">Escolha as categorias que deseja incluir na impressão e se o título e a descrição aparecem em cada uma.</p>
       <div class="panel">
         <div class="month-switcher-wrap">
           <div>
@@ -2502,18 +2527,12 @@ input.ocr-filled{background:#fff7ed !important;border-color:#f59e0b !important;b
           </div>
         </div>
 
-        <div id="printCategoryControls" class="print-category-controls" aria-label="Categorias de impressão"></div>
-        <div class="panel-collapsible print-choice-group is-open" id="printChoiceGroup">
-          <div class="panel-collapsible-head" onclick="togglePrintChoiceExpanded()">
-            <h2>🖨️ Escolha o que Imprimir</h2>
-            <div class="summary-header-right">
-              <span class="pill blue" id="printChoiceCountPill"></span>
-              <span class="block-chevron">▼</span>
-            </div>
+        <div class="print-category-controls">
+          <div class="print-choice-title">
+            <h2>🖨️ Escolha o que imprimir</h2>
+            <span class="pill blue" id="printChoiceCountPill"></span>
           </div>
-          <div class="panel-collapsible-body">
-            <div id="printSelectionBlocks" class="prep-blocks-grid"></div>
-          </div>
+          <div id="printCategoryControls" aria-label="Categorias de impressão"></div>
         </div>
       </div>
       <div class="panel panel-collapsible is-open" id="printPreviewPanel">
@@ -3015,15 +3034,6 @@ async function togglePrintShowPref(prefKey, groupId) {
 window.togglePrintShowTitle = groupId => togglePrintShowPref('printShowTitle', groupId);
 window.togglePrintShowCaption = groupId => togglePrintShowPref('printShowCaption', groupId);
 
-/* Grande grupo "Escolha o que Imprimir": mostrar/ocultar todos de uma vez. */
-window.togglePrintChoiceExpanded = async function() {
-  const prefs = getUiPrefs();
-  prefs.printChoiceExpanded = prefs.printChoiceExpanded === false ? true : false;
-  const group = document.getElementById('printChoiceGroup');
-  if (group) group.classList.toggle('is-open', Boolean(prefs.printChoiceExpanded));
-  await saveUiPreferencesOnly();
-};
-
 /* Barra de título da folha: desligada na categoria, não sai nem o texto
    nem a barra colorida (fica vazio naquele lugar). */
 function printHeadHtml(groupId, innerHtml, extraClass = '') {
@@ -3044,6 +3054,66 @@ const homeBlocksExpanded = {
   set transactions(v) { getUiPrefs().transactionsExpanded = Boolean(v); }
 };
 
+/* Salvamento resiliente: o Firestore rejeita o documento inteiro se
+   houver campo undefined/NaN/Infinity ou função escondida nos dados.
+   Antes de enviar, limpamos esses valores (undefined some, número
+   inválido vira 0) pra um campo ruim não derrubar o salvamento todo. */
+function sanitizeForFirestore(value) {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+  if (Array.isArray(value)) {
+    return value.map(item => {
+      const clean = sanitizeForFirestore(item);
+      return clean === undefined ? null : clean;
+    });
+  }
+  if (typeof value === 'object') {
+    const out = {};
+    Object.entries(value).forEach(([k, v]) => {
+      const clean = sanitizeForFirestore(v);
+      if (clean !== undefined && typeof clean !== 'function') out[k] = clean;
+    });
+    return out;
+  }
+  return value;
+}
+
+let generalDataDirty = false;
+
+function describeSaveError(err) {
+  const code = (err && (err.code || err.name)) || 'erro';
+  const message = String((err && err.message) || err || '').replace(/\s+/g, ' ').slice(0, 160);
+  return message ? `${code}: ${message}` : String(code);
+}
+
+/* Aviso discreto (sem alert a cada salvamento) com o motivo real,
+   pra dar pra diagnosticar. Some sozinho quando tudo salva. */
+function showSaveErrorBar(text) {
+  const bar = document.getElementById('saveErrorBar');
+  const label = document.getElementById('saveErrorText');
+  if (!bar || !label) return;
+  if (!text) {
+    bar.classList.add('hidden');
+    label.textContent = '';
+    return;
+  }
+  label.textContent = text;
+  bar.classList.remove('hidden');
+}
+
+async function setDocWithRetry(ref, data, options) {
+  try {
+    await setDoc(ref, data, options);
+  } catch (err) {
+    const code = String((err && err.code) || '');
+    const transient = /unavailable|deadline-exceeded|aborted|internal|resource-exhausted/.test(code);
+    if (!transient) throw err;
+    await new Promise(resolve => setTimeout(resolve, 1200));
+    await setDoc(ref, data, options);
+  }
+}
+
 async function saveUiPreferencesOnly() {
   if (!currentUser) {
     refreshUI();
@@ -3054,14 +3124,17 @@ async function saveUiPreferencesOnly() {
   if (!firestore) return;
   try {
     const userDocRef = doc(firestore, 'contas_congregacao', currentUser.uid);
-    await setDoc(userDocRef, {
+    await setDocWithRetry(userDocRef, sanitizeForFirestore({
       email: currentUser.email || '',
       displayName: currentUser.displayName || '',
       updatedAt: new Date().toISOString(),
       general: buildGeneralPayload()
-    }, { merge: true });
+    }), { merge: true });
+    generalDataDirty = false;
   } catch (err) {
+    generalDataDirty = true;
     console.warn('Não foi possível salvar preferências de visualização na nuvem:', err);
+    showSaveErrorBar(`⚠️ Uma parte dos dados ainda não sincronizou (dados gerais/preferências — ${describeSaveError(err)}). O restante salvou; vou tentar de novo no próximo salvamento.`);
   }
 }
 
@@ -4397,17 +4470,25 @@ async function save(targetMonths = null) {
   if (isDriveTokenValid()) {
     updateDriveRingStatus('yellow', 'Sincronizando dados...');
   }
-  try {
-    const monthsToSave = new Set(dirtyMonths);
-    if (Array.isArray(targetMonths)) targetMonths.forEach(mk => monthsToSave.add(mk));
-    else if (typeof targetMonths === 'string' && targetMonths) monthsToSave.add(targetMonths);
-    if (!monthsToSave.size) {
-      monthsToSave.add(document.getElementById('monthView')?.value || db.lastActiveMonth || monthNow());
-    }
 
-    for (const mk of monthsToSave) {
-      if (!/^\d{4}-\d{2}$/.test(mk)) continue;
-      const monthPayload = buildMonthPayload(mk);
+  /* Cada documento (mês e dados gerais) salva separado: se um falhar,
+     os outros continuam, o que falhou fica marcado como pendente pra
+     tentar de novo no próximo salvamento, e o aviso mostra o motivo
+     real em vez de um alerta genérico de conexão. */
+  const failures = [];
+  let savedSomething = false;
+
+  const monthsToSave = new Set(dirtyMonths);
+  if (Array.isArray(targetMonths)) targetMonths.forEach(mk => monthsToSave.add(mk));
+  else if (typeof targetMonths === 'string' && targetMonths) monthsToSave.add(targetMonths);
+  if (!monthsToSave.size) {
+    monthsToSave.add(document.getElementById('monthView')?.value || db.lastActiveMonth || monthNow());
+  }
+
+  for (const mk of monthsToSave) {
+    if (!/^\d{4}-\d{2}$/.test(mk)) continue;
+    try {
+      const monthPayload = sanitizeForFirestore(buildMonthPayload(mk));
       const hasAnyItem = monthPayload.transactions.length > 0 || monthPayload.currentDocs.length > 0 || monthPayload.monthlyPrepDocs.length > 0 || Object.keys(monthPayload.monthlyPrintedItems || {}).length > 0;
       const mDocRef = doc(firestore, 'contas_congregacao', currentUser.uid, 'anexos_por_mes', mk);
       if (!hasAnyItem && deletedMonths.has(mk)) {
@@ -4415,29 +4496,53 @@ async function save(targetMonths = null) {
       } else {
         const serializedMonthSize = new TextEncoder().encode(JSON.stringify(monthPayload)).length;
         if (serializedMonthSize > 950000) {
-          updateDriveRingStatus('yellow', `Limite de 1 MB próximo em ${mk}`);
-          alert(`Atenção: os dados e anexos do mês ${formatMonthLabel(mk)} estão próximos do limite de 1 MB do banco gratuito. Use "Apagar anexos do mês" após imprimir as folhas para liberar espaço neste mês.`);
-          return;
+          failures.push(`mês ${formatMonthLabel(mk)} perto do limite de 1 MB do banco — use "Apagar anexos do mês" após imprimir`);
+          continue;
         }
-        await setDoc(mDocRef, monthPayload);
+        await setDocWithRetry(mDocRef, monthPayload);
       }
       dirtyMonths.delete(mk);
       deletedMonths.delete(mk);
+      savedSomething = true;
+    } catch (err) {
+      console.error(`Erro ao salvar o mês ${mk} no Firestore:`, err);
+      failures.push(`mês ${formatMonthLabel(mk)} (${describeSaveError(err)})`);
+      /* dirtyMonths mantém o mês: tenta de novo no próximo salvamento. */
     }
+  }
 
+  try {
     const userDocRef = doc(firestore, 'contas_congregacao', currentUser.uid);
-    await setDoc(userDocRef, {
+    const generalPayload = sanitizeForFirestore({
       email: currentUser.email || '',
       displayName: currentUser.displayName || '',
       updatedAt: new Date().toISOString(),
       general: buildGeneralPayload()
-    }, { merge: true });
-
-    updateDriveRingStatus(isDriveTokenValid() ? 'green' : 'red');
+    });
+    const serializedGeneralSize = new TextEncoder().encode(JSON.stringify(generalPayload)).length;
+    if (serializedGeneralSize > 950000) {
+      generalDataDirty = true;
+      failures.push('dados gerais perto do limite de 1 MB do banco');
+    } else {
+      await setDocWithRetry(userDocRef, generalPayload, { merge: true });
+      generalDataDirty = false;
+      savedSomething = true;
+    }
   } catch (err) {
-    console.error('Erro ao salvar no Firestore:', err);
+    generalDataDirty = true;
+    console.error('Erro ao salvar os dados gerais no Firestore:', err);
+    failures.push(`dados gerais (${describeSaveError(err)})`);
+  }
+
+  if (!failures.length) {
+    showSaveErrorBar('');
+    updateDriveRingStatus(isDriveTokenValid() ? 'green' : 'red');
+  } else if (savedSomething) {
+    updateDriveRingStatus('yellow', 'Parte dos dados não sincronizou');
+    showSaveErrorBar(`⚠️ Quase tudo salvou, mas uma parte ainda não sincronizou: ${failures.join('; ')}. Vou tentar de novo no próximo salvamento — se continuar, me manda esta mensagem.`);
+  } else {
     updateDriveRingStatus('red', 'Falha ao salvar dados');
-    alert('Erro ao salvar na sua conta do Google. Verifique sua conexão.');
+    showSaveErrorBar(`⚠️ Não consegui salvar na nuvem agora: ${failures.join('; ')}. Os dados estão guardados neste aparelho e tento de novo no próximo salvamento — se continuar, me manda esta mensagem.`);
   }
 }
 
@@ -7129,16 +7234,6 @@ window.togglePrepSection = async function(key) {
   await saveUiPreferencesOnly();
 };
 
-window.toggleImpressoSubgroup = async function(subKey) {
-  const prefs = getUiPrefs();
-  if (!prefs.impressoSubgroupsExpanded || typeof prefs.impressoSubgroupsExpanded !== 'object') {
-    prefs.impressoSubgroupsExpanded = {};
-  }
-  const current = prefs.impressoSubgroupsExpanded[subKey] !== false;
-  prefs.impressoSubgroupsExpanded[subKey] = !current;
-  await saveUiPreferencesOnly();
-};
-
 function hasSolicitadoBetelDocAttached(monthStr) {
   return (db.monthlyPrepDocs || []).some(d => d.month === monthStr && d.category === 'contas_solicitado');
 }
@@ -7511,28 +7606,44 @@ window.openPrepCategoryModal = async function(catKey) {
   const monthStr = document.getElementById('prepMonth')?.value || document.getElementById('monthView')?.value || monthNow();
   const catObj = PREP_CATEGORIES.find(c => c.key === catKey);
   const docs = getPrepAttachmentsForCategory(monthStr, catKey);
+  const done = isPrepPrintedDone(monthStr, catKey);
+  currentPrepModal = { kind: 'cat', catKey };
 
   document.getElementById('prepDetailModalTitle').textContent = `${catObj ? catObj.label : catKey} (${formatMonthLabel(monthStr)})`;
   const body = document.getElementById('prepDetailBody');
+  prepDetailModal.classList.add('open');
+  prepDetailModal.setAttribute('aria-hidden', 'false');
+
+  const printedRowHtml = `
+    <div class="prep-compact-row ${done ? 'impresso-row-done' : ''}" style="margin-bottom:12px" onclick="toggleMonthlyPrintedItem('${catKey}')">
+      <button type="button" class="check-box-btn ${done ? 'checked' : ''}" aria-pressed="${done ? 'true' : 'false'}" title="Marcar como impresso" aria-label="Marcar como impresso" onclick="event.stopPropagation();toggleMonthlyPrintedItem('${catKey}')">${done ? '✓' : ''}</button>
+      <div style="min-width:0">
+        <div class="prep-sub-title">Impresso</div>
+        <div class="prep-sub-meta">${done ? 'Já foi impresso ✔' : 'Ainda falta imprimir'}</div>
+      </div>
+      <span class="pill ${done ? 'green' : 'gray'}">${done ? 'Concluído' : 'Pendente'}</span>
+      <span></span>
+    </div>
+  `;
 
   if (!docs.length) {
     body.innerHTML = `
+      ${printedRowHtml}
       <p class="muted">Nenhum documento anexado para este item em ${escapeHtml(formatMonthLabel(monthStr))}.</p>
       <div class="actions">
         <button type="button" onclick="closePrepDetailModal();triggerPrepCategoryUpload('${catKey}')">+ Anexar arquivo</button>
       </div>
     `;
   } else {
+    body.innerHTML = printedRowHtml + '<p class="muted">Carregando comprovantes…</p>';
     const cards = await Promise.all(docs.map(async d => {
-      let src = assetSrc(d);
-      if (!src && d.driveFileId && isDriveTokenValid()) {
-        try { src = await downloadDriveFile(d.driveFileId); } catch (_) {}
-      }
+      const att = { ...d, name: d.fileName || d.title, src: assetSrc(d) };
+      const viewKey = registerPrepAttachmentView(att);
+      const src = await resolvePrepAttachmentSrc(att);
       const isImg = isImageAsset(d, src);
       const thumb = (src && isImg)
-        ? `<img src="${src}" class="doc-preview" alt="">`
-        : `<div class="doc-badge">${isPdfAsset(d, src) ? 'PDF' : 'DOC'}</div>`;
-      const safeHref = src || '#';
+        ? `<img src="${src}" class="doc-preview" alt="" onclick="viewPrepAttachment('${viewKey}')" title="Ver comprovante">`
+        : `<div class="doc-badge" onclick="viewPrepAttachment('${viewKey}')" title="Ver comprovante">${isPdfAsset(d, src) ? 'PDF' : 'DOC'}</div>`;
       return `
         <div class="doc-item" style="cursor:default">
           <div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1">
@@ -7543,24 +7654,23 @@ window.openPrepCategoryModal = async function(catKey) {
             </div>
           </div>
           <div class="doc-actions">
-            ${src ? `<a class="btn-link" href="${safeHref}" download="${escapeHtml(d.fileName || 'documento')}">Baixar</a>` : ''}
+            <button type="button" class="secondary" style="padding:6px 10px;font-size:12.5px" onclick="viewPrepAttachment('${viewKey}')">👁️ Ver</button>
+            ${src ? `<a class="btn-link" href="${src}" download="${escapeHtml(d.fileName || 'documento')}">Baixar</a>` : ''}
             <button type="button" class="secondary" style="padding:6px 10px;font-size:12.5px" onclick="shareSingleAttachment('${d.driveFileId || ''}', '${escapeHtml(d.fileName || 'documento')}')">Compartilhar</button>
             <button type="button" class="danger" style="padding:6px 10px;font-size:12.5px" onclick="deletePrepDocItem('${d.id}', '${catKey}')">Excluir</button>
           </div>
         </div>
       `;
     }));
-
+    if (!currentPrepModal || currentPrepModal.kind !== 'cat' || currentPrepModal.catKey !== catKey) return;
     body.innerHTML = `
+      ${printedRowHtml}
       <div>${cards.join('')}</div>
       <div class="actions" style="margin-top:14px">
         <button type="button" onclick="closePrepDetailModal();triggerPrepCategoryUpload('${catKey}')">+ Adicionar mais arquivo</button>
       </div>
     `;
   }
-
-  prepDetailModal.classList.add('open');
-  prepDetailModal.setAttribute('aria-hidden', 'false');
 };
 
 window.deletePrepDocItem = async function(docId, catKey) {
@@ -7619,6 +7729,74 @@ window.shareSingleAttachment = async function(driveFileId, fileName) {
   }
 };
 
+/* Preparação Mensal compacta: um item por tema (sem repetir anexo x
+   impresso), caixinha de impresso na linha e pop-up de detalhes com
+   opção de ver os comprovantes anexados. As chaves de impresso são as
+   mesmas de antes (monthlyPrintedItems), pra não perder marcações. */
+let currentPrepModal = null;
+const prepAttachmentViewCache = new Map();
+let prepAttachmentViewSeq = 0;
+
+function prepMovementPrintedKey(mode, entry) {
+  if (mode === 'recolhidos') return `mov_recolhido_${entry.date}`;
+  if (mode === 'depositos') return `mov_deposito_${entry.id}`;
+  if (mode === 'eletronicos') return `mov_eletronico_${entry.id}`;
+  if (mode === 'pagamentos') return `mov_pagamento_${entry.id}`;
+  return `mov_betel_${entry.id}`;
+}
+
+function isPrepPrintedDone(monthStr, itemKey) {
+  const printedMap = (db.monthlyPrintedItems && db.monthlyPrintedItems[monthStr]) || {};
+  return Boolean(printedMap[itemKey]);
+}
+
+function registerPrepAttachmentView(att) {
+  const key = 'att' + (++prepAttachmentViewSeq);
+  prepAttachmentViewCache.set(key, att);
+  return key;
+}
+
+async function resolvePrepAttachmentSrc(att) {
+  let src = att.src || assetSrc(att);
+  if (!src && att.driveFileId && isDriveTokenValid()) {
+    try { src = await downloadDriveFile(att.driveFileId); } catch (_) {}
+  }
+  return src || '';
+}
+
+/* Ver o comprovante dentro do próprio pop-up (imagem grande ou PDF),
+   com voltar pra lista de onde veio. */
+window.viewPrepAttachment = async function(viewKey) {
+  const att = prepAttachmentViewCache.get(viewKey);
+  if (!att) return;
+  const back = currentPrepModal;
+  const body = document.getElementById('prepDetailBody');
+  document.getElementById('prepDetailModalTitle').textContent = att.name || 'Comprovante';
+  body.innerHTML = '<p class="muted">Carregando comprovante…</p>';
+  const src = await resolvePrepAttachmentSrc(att);
+  const backOnclick = back && back.kind === 'cat'
+    ? `openPrepCategoryModal('${back.catKey}')`
+    : (back && back.kind === 'mode' ? `openPrepMovementListModal('${back.mode}')` : 'closePrepDetailModal()');
+  let previewHtml;
+  if (src && isImageAsset(att, src)) {
+    previewHtml = `<img src="${src}" alt="${escapeHtml(att.name || 'Comprovante')}">`;
+  } else if (src && isPdfAsset(att, src)) {
+    previewHtml = `<iframe src="${src}" title="${escapeHtml(att.name || 'Documento')}"></iframe>`;
+  } else if (src) {
+    previewHtml = `<div class="doc-badge" style="width:84px;height:84px;margin:0 auto">DOC</div><p class="muted" style="font-size:12.5px">Este formato não tem prévia aqui; use Baixar ou Compartilhar.</p>`;
+  } else {
+    previewHtml = '<p class="muted">Não foi possível carregar este comprovante agora. Confira a conexão com o Google Drive e tente de novo.</p>';
+  }
+  body.innerHTML = `
+    <div class="prep-attach-view">${previewHtml}</div>
+    <div class="actions" style="margin-top:14px">
+      <button type="button" class="secondary" onclick="${backOnclick}">‹ Voltar</button>
+      ${src ? `<a class="btn-link" href="${src}" download="${escapeHtml(att.name || 'comprovante')}">Baixar</a>` : ''}
+      <button type="button" class="secondary" onclick="shareSingleAttachment('${att.driveFileId || ''}', '${escapeHtml(att.name || 'comprovante')}')">Compartilhar</button>
+    </div>
+  `;
+};
+
 function renderPrepMonthly() {
   const monthStr = document.getElementById('prepMonth')?.value || document.getElementById('monthView')?.value || monthNow();
   const st = getPrepMonthStatus(monthStr);
@@ -7626,37 +7804,47 @@ function renderPrepMonthly() {
   const betelOpen = prefs.prepBetelExpanded !== false;
   const contasOpen = prefs.prepContasExpanded !== false;
   const movOpen = prefs.prepMovExpanded !== false;
-  const impressoOpen = prefs.prepImpressoExpanded !== false;
 
-  const renderChecklistRow = cat => {
+  const checkBtnHtml = (state, onclick, label) => {
+    const symbol = state === 'done' ? '✓' : (state === 'partial' ? '–' : '');
+    const cls = state === 'done' ? 'checked' : (state === 'partial' ? 'partial' : '');
+    return `<button type="button" class="check-box-btn ${cls}" ${state === 'disabled' ? 'disabled' : ''} aria-pressed="${state === 'done' ? 'true' : 'false'}" title="${label}" aria-label="${label}" onclick="event.stopPropagation();${onclick}">${symbol}</button>`;
+  };
+
+  let totalImpressoItens = 0;
+  let totalImpressoConcluidos = 0;
+
+  const renderCategoryRow = cat => {
     const docs = getPrepAttachmentsForCategory(monthStr, cat.key);
     const hasDoc = docs.length > 0;
     const isOptional = Boolean(cat.optional);
+    const done = isPrepPrintedDone(monthStr, cat.key);
+    totalImpressoItens += 1;
+    if (done) totalImpressoConcluidos += 1;
     const statusBadge = hasDoc
-      ? `<span class="pill green">${docs.length} anexo(s)</span>`
+      ? `<span class="pill green">✔ ${docs.length} anexo(s)</span>`
       : (isOptional ? '<span class="pill gray">Opcional</span>' : '<span class="pill red">Pendente</span>');
-
+    const meta = hasDoc
+      ? docs.map(d => d.fileName || 'Arquivo').join(', ')
+      : (isOptional ? 'Opcional · nenhum arquivo anexado' : 'Nenhum arquivo anexado');
     return `
-      <div class="prep-sub-row">
-        <div class="prep-sub-left">
-          <span class="pill ${hasDoc ? 'green' : (isOptional ? 'gray' : 'red')}">${hasDoc ? '✔' : (isOptional ? '—' : '!')}</span>
-          <div>
-            <div class="prep-sub-title">${escapeHtml(cat.label)}</div>
-            <div class="prep-sub-meta">${hasDoc ? docs.map(d => escapeHtml(d.fileName || 'Arquivo')).join(', ') : 'Nenhum arquivo anexado'}</div>
-          </div>
+      <div class="prep-compact-row ${done ? 'impresso-row-done' : ''}" onclick="openPrepCategoryModal('${cat.key}')" title="Ver detalhes e comprovantes">
+        ${checkBtnHtml(done ? 'done' : 'todo', `toggleMonthlyPrintedItem('${cat.key}')`, `Marcar ${cat.label} como impresso`)}
+        <div style="min-width:0">
+          <div class="prep-sub-title">${escapeHtml(cat.label)}</div>
+          <div class="prep-sub-meta">${escapeHtml(meta)}</div>
         </div>
-        <div class="prep-sub-right">
-          ${statusBadge}
-          <button type="button" class="attach-mini-btn" onclick="triggerPrepCategoryUpload('${cat.key}')">+ Anexar</button>
-          ${hasDoc ? `<button type="button" class="secondary" style="padding:5px 9px;font-size:12px" onclick="openPrepCategoryModal('${cat.key}')">Ver (${docs.length})</button>` : ''}
-          <input id="prepUploadInput-${cat.key}" type="file" multiple class="hidden" onchange="handlePrepCategoryUpload('${cat.key}', this)">
-        </div>
+        ${statusBadge}
+        <span class="prep-compact-chevron">›</span>
+        <input id="prepUploadInput-${cat.key}" type="file" multiple class="hidden" onclick="event.stopPropagation()" onchange="handlePrepCategoryUpload('${cat.key}', this)">
       </div>
     `;
   };
 
   const betelCats = PREP_CATEGORIES.filter(c => c.block === 'betel');
   const contasCats = PREP_CATEGORIES.filter(c => c.block === 'contas');
+  const betelRowsHtml = betelCats.map(renderCategoryRow).join('');
+  const contasRowsHtml = contasCats.map(renderCategoryRow).join('');
 
   const movModes = [
     { mode: 'recolhidos', label: 'Recibos S-24 (Donativos recolhidos)' },
@@ -7669,240 +7857,60 @@ function renderPrepMonthly() {
   const movRowsHtml = movModes.map(mObj => {
     const entries = getMovementAttachmentsForPrep(monthStr, mObj.mode);
     const totalAtts = entries.reduce((acc, e) => acc + e.attachments.length, 0);
+    const doneCount = entries.filter(e => isPrepPrintedDone(monthStr, prepMovementPrintedKey(mObj.mode, e))).length;
+    totalImpressoItens += entries.length;
+    totalImpressoConcluidos += doneCount;
+    const state = !entries.length ? 'disabled'
+      : (doneCount === entries.length ? 'done' : (doneCount > 0 ? 'partial' : 'todo'));
+    const statusBadge = totalAtts > 0
+      ? `<span class="pill blue">📎 ${totalAtts}</span>`
+      : (entries.length ? '<span class="pill gray">Sem comprovante</span>' : '<span class="pill gray">—</span>');
+    const meta = entries.length
+      ? `${entries.length} lançamento(s) · ${totalAtts} comprovante(s) · impressos ${doneCount}/${entries.length}`
+      : 'Nenhum lançamento neste mês';
     return `
-      <div class="prep-sub-row">
-        <div class="prep-sub-left">
-          <span class="pill ${totalAtts > 0 ? 'blue' : 'gray'}">${totalAtts}</span>
-          <div>
-            <div class="prep-sub-title">${escapeHtml(mObj.label)}</div>
-            <div class="prep-sub-meta">${entries.length} lançamento(s) no mês · ${totalAtts} comprovante(s)</div>
-          </div>
+      <div class="prep-compact-row ${state === 'done' ? 'impresso-row-done' : ''}" onclick="openPrepMovementListModal('${mObj.mode}')" title="Ver detalhes e comprovantes">
+        ${checkBtnHtml(state, `togglePrepMovementPrinted('${mObj.mode}')`, `Marcar todos de ${mObj.label} como impressos`)}
+        <div style="min-width:0">
+          <div class="prep-sub-title">${escapeHtml(mObj.label)}</div>
+          <div class="prep-sub-meta">${escapeHtml(meta)}</div>
         </div>
-        <div class="prep-sub-right">
-          <button type="button" class="secondary" style="padding:5px 10px;font-size:12px" onclick="openPrepMovementListModal('${mObj.mode}')">Gerenciar</button>
-        </div>
+        ${statusBadge}
+        <span class="prep-compact-chevron">›</span>
       </div>
     `;
   }).join('');
 
-  const printedMap = (db.monthlyPrintedItems && db.monthlyPrintedItems[monthStr]) || {};
-  const subExpandedMap = (prefs.impressoSubgroupsExpanded && typeof prefs.impressoSubgroupsExpanded === 'object')
-    ? prefs.impressoSubgroupsExpanded
-    : {};
-
-  const isImpressoItemDone = (itemKey, defaultDone = false) => {
-    if (Object.prototype.hasOwnProperty.call(printedMap, itemKey)) {
-      return Boolean(printedMap[itemKey]);
-    }
-    return Boolean(defaultDone);
-  };
-
-  const renderImpressoCheckRow = (itemKey, title, subtitle, isDone) => {
-    const checkSymbol = isDone ? '✓' : '';
-    return `
-      <div class="prep-sub-row clickable ${isDone ? 'impresso-row-done' : ''}" onclick="toggleMonthlyPrintedItem('${escapeHtml(itemKey)}')">
-        <div class="prep-sub-left">
-          <button type="button" class="check-box-btn ${isDone ? 'checked' : ''}" aria-pressed="${isDone ? 'true' : 'false'}" onclick="event.stopPropagation();toggleMonthlyPrintedItem('${escapeHtml(itemKey)}')">${checkSymbol}</button>
-          <div>
-            <div class="prep-sub-title">${escapeHtml(title)}</div>
-            <div class="prep-sub-meta">${escapeHtml(subtitle)}</div>
-          </div>
-        </div>
-        <div class="prep-sub-right">
-          <span class="pill ${isDone ? 'green' : 'gray'}">${isDone ? 'Concluído' : 'Pendente'}</span>
-        </div>
+  const sectionHtml = (key, title, open, rowsHtml) => `
+    <div class="prep-compact-section ${open ? '' : 'is-collapsed'}">
+      <div class="prep-compact-section-head" onclick="togglePrepSection('${key}')">
+        <span>${title}</span>
+        <span class="block-chevron">▼</span>
       </div>
-    `;
-  };
-
-  const betelPrintItems = [
-    { key: 'betel_s26', title: 'Folha de contas (S-26)', sub: 'Para enviar a Betel' },
-    { key: 'betel_s30', title: 'Relatório mensal de contas da congregação (S-30)', sub: 'Para enviar a Betel' },
-    { key: 'betel_to62', title: 'Registro de transferência de fundos (TO-62)', sub: 'Para enviar a Betel' }
-  ];
-  const betelDoneCount = betelPrintItems.filter(it => isImpressoItemDone(it.key, false)).length;
-  const betelSubOpen = subExpandedMap.betel !== false;
-
-  const contasPrintItems = [
-    { key: 'contas_extrato', title: 'Extrato bancário', sub: 'Para pasta de contas' },
-    { key: 'contas_solicitado', title: 'Solicitado para Betel', sub: 'Opcional (sem anexo na Pasta de contas)' },
-    { key: 'contas_extrato_betel', title: 'Extrato enviado por Betel', sub: 'Para pasta de contas' },
-    { key: 'contas_agradecimento', title: 'Carta de Agradecimento', sub: 'Para pasta de contas' }
-  ];
-  const contasDoneCount = contasPrintItems.filter(it => isImpressoItemDone(it.key, false)).length;
-  const contasSubOpen = subExpandedMap.contas !== false;
-
-  const recolhidoEntries = getMovementAttachmentsForPrep(monthStr, 'recolhidos');
-  const recolhidoPrintRows = recolhidoEntries.length
-    ? recolhidoEntries.map(entry => {
-        const key = `mov_recolhido_${entry.date}`;
-        const done = isImpressoItemDone(key, false);
-        return renderImpressoCheckRow(key, entry.title, entry.subtitle, done);
-      }).join('')
-    : '<p class="muted" style="margin:4px 0;font-size:12.5px">Nenhum donativo recolhido neste mês.</p>';
-  const recolhidoDoneCount = recolhidoEntries.filter(entry => isImpressoItemDone(`mov_recolhido_${entry.date}`, false)).length;
-  const recolhidoSubOpen = subExpandedMap.recolhidos !== false;
-
-  const depositoEntries = getMovementAttachmentsForPrep(monthStr, 'depositos');
-  const depositoPrintRows = depositoEntries.length
-    ? depositoEntries.map(entry => {
-        const key = `mov_deposito_${entry.id}`;
-        const done = isImpressoItemDone(key, false);
-        return renderImpressoCheckRow(key, entry.title, entry.subtitle, done);
-      }).join('')
-    : '<p class="muted" style="margin:4px 0;font-size:12.5px">Nenhum depósito registrado neste mês.</p>';
-  const depositoDoneCount = depositoEntries.filter(entry => isImpressoItemDone(`mov_deposito_${entry.id}`, false)).length;
-  const depositoSubOpen = subExpandedMap.depositos !== false;
-
-  const eletronicoEntries = getMovementAttachmentsForPrep(monthStr, 'eletronicos');
-  const eletronicoPrintRows = eletronicoEntries.length
-    ? eletronicoEntries.map(entry => {
-        const key = `mov_eletronico_${entry.id}`;
-        const done = isImpressoItemDone(key, false);
-        return renderImpressoCheckRow(key, entry.title, entry.subtitle, done);
-      }).join('')
-    : '<p class="muted" style="margin:4px 0;font-size:12.5px">Nenhum donativo eletrônico neste mês.</p>';
-  const eletronicoDoneCount = eletronicoEntries.filter(entry => isImpressoItemDone(`mov_eletronico_${entry.id}`, false)).length;
-  const eletronicoSubOpen = subExpandedMap.eletronicos !== false;
-
-  const pagamentoEntries = getMovementAttachmentsForPrep(monthStr, 'pagamentos');
-  const pagamentoPrintRows = pagamentoEntries.length
-    ? pagamentoEntries.map(entry => {
-        const key = `mov_pagamento_${entry.id}`;
-        const done = isImpressoItemDone(key, false);
-        return renderImpressoCheckRow(key, entry.title, entry.subtitle, done);
-      }).join('')
-    : '<p class="muted" style="margin:4px 0;font-size:12.5px">Nenhuma despesa registrada neste mês.</p>';
-  const pagamentoDoneCount = pagamentoEntries.filter(entry => isImpressoItemDone(`mov_pagamento_${entry.id}`, false)).length;
-  const pagamentoSubOpen = subExpandedMap.pagamentos !== false;
-
-  const betelMovEntries = getMovementAttachmentsForPrep(monthStr, 'betel');
-  const betelMovPrintRows = betelMovEntries.length
-    ? betelMovEntries.map(entry => {
-        const key = `mov_betel_${entry.id}`;
-        const done = isImpressoItemDone(key, false);
-        return renderImpressoCheckRow(key, entry.title, entry.subtitle, done);
-      }).join('')
-    : '<p class="muted" style="margin:4px 0;font-size:12.5px">Nenhuma movimentação de Betel neste mês.</p>';
-  const betelMovDoneCount = betelMovEntries.filter(entry => isImpressoItemDone(`mov_betel_${entry.id}`, false)).length;
-  const betelMovSubOpen = subExpandedMap.betelMov !== false;
-
-  const totalImpressoItens = betelPrintItems.length + contasPrintItems.length + recolhidoEntries.length + depositoEntries.length + eletronicoEntries.length + pagamentoEntries.length + betelMovEntries.length;
-  const totalImpressoConcluidos = betelDoneCount + contasDoneCount + recolhidoDoneCount + depositoDoneCount + eletronicoDoneCount + pagamentoDoneCount + betelMovDoneCount;
-
-  const impressoContentHtml = `
-    <div class="impresso-subgroup ${betelSubOpen ? '' : 'is-collapsed'}">
-      <div class="impresso-subgroup-head" onclick="toggleImpressoSubgroup('betel')">
-        <span>Para enviar a Betel (${betelDoneCount}/${betelPrintItems.length})</span>
-        <button type="button" class="impresso-sub-toggle-btn" aria-label="Expandir ou recolher Para enviar a Betel">▼</button>
-      </div>
-      <div class="impresso-subgroup-body">
-        ${betelPrintItems.map(it => renderImpressoCheckRow(it.key, it.title, it.sub, isImpressoItemDone(it.key, false))).join('')}
-      </div>
-    </div>
-
-    <div class="impresso-subgroup ${contasSubOpen ? '' : 'is-collapsed'}">
-      <div class="impresso-subgroup-head" onclick="toggleImpressoSubgroup('contas')">
-        <span>Para pasta de contas (${contasDoneCount}/${contasPrintItems.length})</span>
-        <button type="button" class="impresso-sub-toggle-btn" aria-label="Expandir ou recolher Para pasta de contas">▼</button>
-      </div>
-      <div class="impresso-subgroup-body">
-        ${contasPrintItems.map(it => renderImpressoCheckRow(it.key, it.title, it.sub, isImpressoItemDone(it.key, false))).join('')}
-      </div>
-    </div>
-
-    <div class="impresso-subgroup ${recolhidoSubOpen ? '' : 'is-collapsed'}">
-      <div class="impresso-subgroup-head" onclick="toggleImpressoSubgroup('recolhidos')">
-        <span>Donativos recolhidos (${recolhidoDoneCount}/${recolhidoEntries.length})</span>
-        <button type="button" class="impresso-sub-toggle-btn" aria-label="Expandir ou recolher Donativos recolhidos">▼</button>
-      </div>
-      <div class="impresso-subgroup-body">
-        ${recolhidoPrintRows}
-      </div>
-    </div>
-
-    <div class="impresso-subgroup ${depositoSubOpen ? '' : 'is-collapsed'}">
-      <div class="impresso-subgroup-head" onclick="toggleImpressoSubgroup('depositos')">
-        <span>Depósitos (${depositoDoneCount}/${depositoEntries.length})</span>
-        <button type="button" class="impresso-sub-toggle-btn" aria-label="Expandir ou recolher Depósitos">▼</button>
-      </div>
-      <div class="impresso-subgroup-body">
-        ${depositoPrintRows}
-      </div>
-    </div>
-
-    <div class="impresso-subgroup ${eletronicoSubOpen ? '' : 'is-collapsed'}">
-      <div class="impresso-subgroup-head" onclick="toggleImpressoSubgroup('eletronicos')">
-        <span>Donativos eletrônicos (${eletronicoDoneCount}/${eletronicoEntries.length})</span>
-        <button type="button" class="impresso-sub-toggle-btn" aria-label="Expandir ou recolher Donativos eletrônicos">▼</button>
-      </div>
-      <div class="impresso-subgroup-body">
-        ${eletronicoPrintRows}
-      </div>
-    </div>
-
-    <div class="impresso-subgroup ${pagamentoSubOpen ? '' : 'is-collapsed'}">
-      <div class="impresso-subgroup-head" onclick="toggleImpressoSubgroup('pagamentos')">
-        <span>Despesas (${pagamentoDoneCount}/${pagamentoEntries.length})</span>
-        <button type="button" class="impresso-sub-toggle-btn" aria-label="Expandir ou recolher Despesas">▼</button>
-      </div>
-      <div class="impresso-subgroup-body">
-        ${pagamentoPrintRows}
-      </div>
-    </div>
-
-    <div class="impresso-subgroup ${betelMovSubOpen ? '' : 'is-collapsed'}">
-      <div class="impresso-subgroup-head" onclick="toggleImpressoSubgroup('betelMov')">
-        <span>Movimentações de Betel (${betelMovDoneCount}/${betelMovEntries.length})</span>
-        <button type="button" class="impresso-sub-toggle-btn" aria-label="Expandir ou recolher Movimentações de Betel">▼</button>
-      </div>
-      <div class="impresso-subgroup-body">
-        ${betelMovPrintRows}
-      </div>
+      <div class="prep-compact-rows">${rowsHtml}</div>
     </div>
   `;
 
   document.getElementById('prepBlocksContainer').innerHTML = `
-    <div class="prep-block-card ${betelOpen ? '' : 'is-collapsed'}">
-      <div class="prep-block-head betel-block-head" onclick="togglePrepSection('betel')">
-        <span>🟡 Enviar a Betel</span>
-        <span class="block-chevron">▼</span>
+    <div class="prep-block-card prep-compact-card">
+      <div class="prep-block-head">
+        <span>📋 Preparação do mês</span>
+        <span class="prep-compact-progress">
+          <span class="pill ${st.missingAttachItems.length ? 'red' : 'green'}">Anexos: ${st.missingAttachItems.length ? st.missingAttachItems.length + ' pendente(s)' : 'ok'}</span>
+          <span class="pill ${totalImpressoConcluidos >= totalImpressoItens ? 'green' : 'blue'}">🖨️ Impresso ${totalImpressoConcluidos}/${totalImpressoItens}</span>
+        </span>
       </div>
-      <div class="prep-sublist">
-        ${betelCats.map(renderChecklistRow).join('')}
-      </div>
-    </div>
-
-    <div class="prep-block-card ${contasOpen ? '' : 'is-collapsed'}">
-      <div class="prep-block-head" onclick="togglePrepSection('contas')">
-        <span>📁 Pasta de Contas</span>
-        <span class="block-chevron">▼</span>
-      </div>
-      <div class="prep-sublist">
-        ${contasCats.map(renderChecklistRow).join('')}
-      </div>
-    </div>
-
-    <div class="prep-block-card ${movOpen ? '' : 'is-collapsed'}">
-      <div class="prep-block-head" onclick="togglePrepSection('mov')">
-        <span>📎 Anexos das Movimentações</span>
-        <span class="block-chevron">▼</span>
-      </div>
-      <div class="prep-sublist">
-        ${movRowsHtml}
-      </div>
-    </div>
-
-    <div class="prep-block-card ${impressoOpen ? '' : 'is-collapsed'}">
-      <div class="prep-block-head" onclick="togglePrepSection('impresso')">
-        <span>🖨️ Impresso (${totalImpressoConcluidos}/${totalImpressoItens})</span>
-        <span class="block-chevron">▼</span>
-      </div>
-      <div class="prep-sublist">
-        ${impressoContentHtml}
-      </div>
+      ${sectionHtml('betel', '🟡 Enviar a Betel', betelOpen, betelRowsHtml)}
+      ${sectionHtml('contas', '📁 Pasta de Contas', contasOpen, contasRowsHtml)}
+      ${sectionHtml('mov', '📎 Movimentações', movOpen, movRowsHtml)}
     </div>
   `;
+}
+
+async function refreshOpenPrepModal() {
+  if (!currentPrepModal || !prepDetailModal.classList.contains('open')) return;
+  if (currentPrepModal.kind === 'cat') await openPrepCategoryModal(currentPrepModal.catKey);
+  else if (currentPrepModal.kind === 'mode') await openPrepMovementListModal(currentPrepModal.mode);
 }
 
 window.toggleMonthlyPrintedItem = async function(itemKey) {
@@ -7917,40 +7925,88 @@ window.toggleMonthlyPrintedItem = async function(itemKey) {
   db.monthlyPrintedItems[monthStr][itemKey] = !currentVal;
   markMonthDirty(monthStr);
   await save(monthStr);
+  await refreshOpenPrepModal();
 };
 
-window.openPrepMovementListModal = function(mode) {
+/* Caixinha da linha compacta de movimentações: marca/desmarca todos os
+   lançamentos do tema de uma vez (parcial quando só alguns estão). */
+window.togglePrepMovementPrinted = async function(mode) {
   const monthStr = document.getElementById('prepMonth')?.value || document.getElementById('monthView')?.value || monthNow();
   const entries = getMovementAttachmentsForPrep(monthStr, mode);
-  document.getElementById('prepDetailModalTitle').textContent = `Comprovantes do mês (${formatMonthLabel(monthStr)})`;
+  if (!entries.length) return;
+  if (!db.monthlyPrintedItems || typeof db.monthlyPrintedItems !== 'object') db.monthlyPrintedItems = {};
+  if (!db.monthlyPrintedItems[monthStr] || typeof db.monthlyPrintedItems[monthStr] !== 'object') db.monthlyPrintedItems[monthStr] = {};
+  const allDone = entries.every(e => Boolean(db.monthlyPrintedItems[monthStr][prepMovementPrintedKey(mode, e)]));
+  entries.forEach(e => {
+    db.monthlyPrintedItems[monthStr][prepMovementPrintedKey(mode, e)] = !allDone;
+  });
+  markMonthDirty(monthStr);
+  await save(monthStr);
+  await refreshOpenPrepModal();
+};
+
+window.openPrepMovementListModal = async function(mode) {
+  const monthStr = document.getElementById('prepMonth')?.value || document.getElementById('monthView')?.value || monthNow();
+  const entries = getMovementAttachmentsForPrep(monthStr, mode);
+  const modeLabels = {
+    recolhidos: 'Recibos S-24 (Donativos recolhidos)',
+    depositos: 'Comprovantes de depósitos',
+    eletronicos: 'Comprovantes de donativos eletrônicos',
+    pagamentos: 'Comprovantes de pagamentos / despesas',
+    betel: 'Comprovantes de envio / fundos Betel'
+  };
+  currentPrepModal = { kind: 'mode', mode };
+  document.getElementById('prepDetailModalTitle').textContent = `${modeLabels[mode] || 'Comprovantes'} (${formatMonthLabel(monthStr)})`;
   const body = document.getElementById('prepDetailBody');
+  prepDetailModal.classList.add('open');
+  prepDetailModal.setAttribute('aria-hidden', 'false');
 
   if (!entries.length) {
     body.innerHTML = '<p class="muted">Nenhum lançamento deste tipo neste mês.</p>';
-  } else {
-    body.innerHTML = entries.map(en => {
-      const attButtons = en.attachments.length
-        ? en.attachments.map(a => `
-            <button type="button" class="secondary" style="padding:5px 9px;font-size:12px" onclick="shareSingleAttachment('${a.driveFileId || ''}', '${escapeHtml(a.name)}')">Compartilhar</button>
-          `).join('')
-        : '<span class="pill gray">Sem anexo</span>';
-      return `
-        <div class="doc-item" style="cursor:default">
-          <div style="min-width:0;flex:1">
-            <b>${escapeHtml(en.title)}</b>
-            <div class="muted" style="font-size:12px">${escapeHtml(en.subtitle)}</div>
-          </div>
-          <div class="doc-actions">
-            ${attButtons}
-            <button type="button" class="attach-mini-btn" onclick="closePrepDetailModal();openPrepMovementModal('${mode}', '${en.id}')">Editar / Anexar</button>
-          </div>
-        </div>
-      `;
-    }).join('');
+    return;
   }
 
-  prepDetailModal.classList.add('open');
-  prepDetailModal.setAttribute('aria-hidden', 'false');
+  body.innerHTML = '<p class="muted">Carregando comprovantes…</p>';
+  const cards = await Promise.all(entries.map(async en => {
+    const printedKey = prepMovementPrintedKey(mode, en);
+    const done = isPrepPrintedDone(monthStr, printedKey);
+    const attsHtml = en.attachments.length
+      ? (await Promise.all(en.attachments.map(async a => {
+          const viewKey = registerPrepAttachmentView(a);
+          const src = await resolvePrepAttachmentSrc(a);
+          const thumb = (src && isImageAsset(a, src))
+            ? `<img src="${src}" class="doc-preview" alt="" onclick="viewPrepAttachment('${viewKey}')" title="Ver comprovante">`
+            : `<div class="doc-badge" onclick="viewPrepAttachment('${viewKey}')" title="Ver comprovante">${isPdfAsset(a, src) ? 'PDF' : 'DOC'}</div>`;
+          return `
+            <div class="prep-entry-att">
+              ${thumb}
+              <div style="min-width:0;flex:1">
+                <div class="prep-sub-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(a.name || 'Comprovante')}</div>
+                <div class="doc-actions" style="margin-top:4px">
+                  <button type="button" class="secondary" style="padding:5px 9px;font-size:12px" onclick="viewPrepAttachment('${viewKey}')">👁️ Ver</button>
+                  ${src ? `<a class="btn-link" href="${src}" download="${escapeHtml(a.name || 'comprovante')}">Baixar</a>` : ''}
+                  <button type="button" class="secondary" style="padding:5px 9px;font-size:12px" onclick="shareSingleAttachment('${a.driveFileId || ''}', '${escapeHtml(a.name || 'comprovante')}')">Compartilhar</button>
+                </div>
+              </div>
+            </div>`;
+        }))).join('')
+      : '<span class="pill gray">Sem anexo</span>';
+    return `
+      <div class="doc-item" style="cursor:default;align-items:flex-start">
+        <button type="button" class="check-box-btn ${done ? 'checked' : ''}" aria-pressed="${done ? 'true' : 'false'}" title="Marcar como impresso" aria-label="Marcar como impresso" onclick="toggleMonthlyPrintedItem('${escapeHtml(printedKey)}')">${done ? '✓' : ''}</button>
+        <div style="min-width:0;flex:1">
+          <b>${escapeHtml(en.title)}</b>
+          <div class="muted" style="font-size:12px">${escapeHtml(en.subtitle)} · ${done ? 'Impresso ✔' : 'Falta imprimir'}</div>
+          <div class="prep-entry-atts">${attsHtml}</div>
+        </div>
+        <div class="doc-actions">
+          <button type="button" class="attach-mini-btn" onclick="closePrepDetailModal();openPrepMovementModal('${mode}', '${en.id}')">Editar / Anexar</button>
+        </div>
+      </div>
+    `;
+  }));
+  if (!currentPrepModal || currentPrepModal.kind !== 'mode' || currentPrepModal.mode !== mode) return;
+  body.innerHTML = cards.join('');
 };
 
 document.getElementById('docScopeSelect').onchange = e => {
@@ -8506,35 +8562,12 @@ function ensurePrintSelectionForMonth(monthStr, groups) {
   return printSelectionState[key];
 }
 
-function isPrintGroupExpanded(groupId) {
-  const map = getUiPrefs().printGroupsExpanded;
-  if (!map || typeof map !== 'object') return false;
-  return Boolean(map[groupId]);
-}
-
-window.togglePrintGroupExpand = async function(groupId) {
-  const prefs = getUiPrefs();
-  if (!prefs.printGroupsExpanded || typeof prefs.printGroupsExpanded !== 'object') {
-    prefs.printGroupsExpanded = {};
-  }
-  prefs.printGroupsExpanded[groupId] = !Boolean(prefs.printGroupsExpanded[groupId]);
-  await saveUiPreferencesOnly();
-};
-
 window.togglePrintPreviewPanel = async function() {
   const prefs = getUiPrefs();
   prefs.printPreviewExpanded = prefs.printPreviewExpanded === false ? true : false;
   const panel = document.getElementById('printPreviewPanel');
   if (panel) panel.classList.toggle('is-open', Boolean(prefs.printPreviewExpanded));
   await saveUiPreferencesOnly();
-};
-
-window.togglePrintItem = function(itemId) {
-  const monthStr = getPrintMonthStr();
-  const sel = printSelectionState[getPrintSelectionKey(monthStr)] || {};
-  sel[itemId] = !Boolean(sel[itemId]);
-  printSelectionState[getPrintSelectionKey(monthStr)] = sel;
-  renderPrint();
 };
 
 window.togglePrintGroupAll = function(groupId, forceState = null) {
@@ -8685,9 +8718,9 @@ async function renderPrint() {
   const groups = buildPrintCatalog(monthStr);
   const sel = ensurePrintSelectionForMonth(monthStr, groups);
 
-  /* Grupo compacto acima do "Escolha o que Imprimir": uma linha por
-     categoria, com caixinha (marcar/desmarcar todos dela) e chavinhas
-     de Título e Descrição. Sem linhas/colunas visíveis. */
+  /* "Escolha o que imprimir": uma linha por categoria, com caixinha
+     (marcar/desmarcar todos dela) e chavinhas de Título e Descrição.
+     Sem linhas/colunas visíveis e sem seleção item a item. */
   const catContainer = document.getElementById('printCategoryControls');
   if (catContainer) {
     const switchHtml = (on, onclick, label) => `
@@ -8714,60 +8747,11 @@ async function renderPrint() {
       }).join('')}`;
   }
 
-  const choiceGroup = document.getElementById('printChoiceGroup');
-  if (choiceGroup) {
-    choiceGroup.classList.toggle('is-open', getUiPrefs().printChoiceExpanded !== false);
-  }
   const choicePill = document.getElementById('printChoiceCountPill');
   if (choicePill) {
     const totalItems = groups.reduce((n, g) => n + g.items.length, 0);
     const totalChecked = groups.reduce((n, g) => n + g.items.filter(it => Boolean(sel[it.id])).length, 0);
     choicePill.textContent = `${totalChecked}/${totalItems} itens`;
-  }
-
-  const selContainer = document.getElementById('printSelectionBlocks');
-  if (selContainer) {
-    selContainer.innerHTML = groups.map(g => {
-      const checkedCount = g.items.filter(it => Boolean(sel[it.id])).length;
-      const allChecked = g.items.length > 0 && checkedCount === g.items.length;
-      const partialChecked = checkedCount > 0 && !allChecked;
-      const groupCheckSymbol = allChecked ? '✓' : (partialChecked ? '–' : '');
-      const expanded = isPrintGroupExpanded(g.id);
-      const rowsHtml = g.items.length
-        ? g.items.map(it => {
-            const isChecked = Boolean(sel[it.id]);
-            const itemCheckSymbol = isChecked ? '✓' : '';
-            return `
-              <div class="prep-sub-row clickable" onclick="togglePrintItem('${escapeHtml(it.id)}')">
-                <div class="prep-sub-left">
-                  <button type="button" class="check-box-btn ${isChecked ? 'checked' : ''}" aria-pressed="${isChecked ? 'true' : 'false'}" onclick="event.stopPropagation();togglePrintItem('${escapeHtml(it.id)}')">${itemCheckSymbol}</button>
-                  <div>
-                    <div class="prep-sub-title">${escapeHtml(it.label)}</div>
-                    <div class="prep-sub-meta">${escapeHtml(it.sub || '')}</div>
-                  </div>
-                </div>
-              </div>
-            `;
-          }).join('')
-        : '<p class="muted" style="margin:4px 0;font-size:12.5px">Nenhum item disponível neste bloco para o mês.</p>';
-
-      const headVariantClass = g.isBetel ? 'betel-block-head' : (g.isCyan ? 'cyan-block-head' : '');
-      const checkBtnVariantClass = (g.isBetel || g.isCyan) ? '' : 'on-dark';
-      return `
-        <div class="prep-block-card">
-          <div class="prep-block-head ${headVariantClass}" onclick="togglePrintGroupExpand('${escapeHtml(g.id)}')" style="cursor:pointer">
-            <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1" onclick="event.stopPropagation();togglePrintGroupAll('${escapeHtml(g.id)}')">
-              <button type="button" class="check-box-btn ${checkBtnVariantClass} ${allChecked ? 'checked' : (partialChecked ? 'partial' : '')}" aria-pressed="${allChecked ? 'true' : 'false'}" title="Marcar ou desmarcar todos deste bloco">${groupCheckSymbol}</button>
-              <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(g.title)} (${checkedCount}/${g.items.length})</span>
-            </div>
-            <button type="button" class="print-group-toggle-btn" title="${expanded ? 'Recolher itens' : 'Expandir itens'}" aria-expanded="${expanded ? 'true' : 'false'}">${expanded ? '▲' : '▼'}</button>
-          </div>
-          <div class="prep-sublist ${expanded ? '' : 'hidden'}">
-            ${rowsHtml}
-          </div>
-        </div>
-      `;
-    }).join('');
   }
 
   const pages = [];
