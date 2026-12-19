@@ -5195,31 +5195,19 @@ function wrapTwoColumnLayout(leftHtml, rightHtml, middleFullHtml = '', bottomNot
 
 /* OCR-RECIBO-INICIO */
 /* ---------- Reconhecimento do recibo pela foto (OCR no próprio aparelho) ----------
-   Ao anexar uma foto em nova transação, lê o recibo no celular (Tesseract.js
-   carregado sob demanda) e preenche data/valores destacados pra conferir.
-   A foto NÃO é enviada pra nenhum servidor de reconhecimento. Se a leitura
-   falhar ou não achar nada, o preenchimento segue manual como sempre. */
-let ocrTesseractLoading = null;
-function loadOcrTesseract() {
-  if (window.Tesseract) return Promise.resolve(window.Tesseract);
-  if (!ocrTesseractLoading) {
-    ocrTesseractLoading = new Promise((resolve, reject) => {
-      const s = document.createElement('script');
-      s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
-      s.onload = () => window.Tesseract ? resolve(window.Tesseract) : reject(new Error('leitor não carregou'));
-      s.onerror = () => { ocrTesseractLoading = null; reject(new Error('sem conexão para baixar o leitor de foto')); };
-      document.head.appendChild(s);
-    });
-  }
-  return ocrTesseractLoading;
-}
+   Ao anexar uma foto em nova transação, lê o recibo no celular e preenche
+   data/valores destacados pra conferir. A foto NÃO é enviada pra nenhum
+   servidor de reconhecimento: o leitor (PP-OCR latino, via CDN na primeira
+   vez) roda no aparelho. Se a leitura falhar, o preenchimento segue manual.
+
+   Por que não só Tesseract: ele lê bem o impresso, mas praticamente nada da
+   caligrafia dos valores/data do S-24 (testado nos recibos reais: "15,00"
+   virava lixo). O PP-OCR lê boa parte dos dígitos manuscritos; o restante é
+   recuperado com as regras do formulário: candidatos por campo (com trocas
+   de dígitos confundíveis da caligrafia: 1↔3/5/J, 0↔9/O/Q...), conferência
+   Obra + Congregação = TOTAL e derivação do campo que faltar. Campo
+   preenchido fica destacado e nada é salvo só pelo reconhecimento. */
 const ocrNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-function ocrMoneyValue(text) {
-  const m = String(text || '').match(/(\d{1,3}(?:\.\d{3})+|\d+)[,.](\d{2})(?!\d)/);
-  if (!m) return null;
-  const v = Number(m[1].replace(/\./g, '') + '.' + m[2]);
-  return Number.isFinite(v) && v > 0 ? v : null;
-}
 function ocrValidDate(d, mo, y) {
   if (y < 100) y += 2000;
   if (d < 1 || d > 31 || mo < 1 || mo > 12 || y < 2000 || y > 2100) return null;
@@ -5227,79 +5215,279 @@ function ocrValidDate(d, mo, y) {
   if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
   return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
-function ocrFindDate(text) {
-  const re = /(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/g;
-  let m;
-  while ((m = re.exec(String(text || '')))) {
-    const iso = ocrValidDate(Number(m[1]), Number(m[2]), Number(m[3]));
-    if (iso) return iso;
-  }
-  return null;
+/* Troca letras que a caligrafia faz o leitor confundir com dígitos. */
+function ocrDigitize(text) {
+  return String(text || '')
+    .replace(/[JjIl|!]/g, '1').replace(/[OoQq°º]/g, '0')
+    .replace(/[Ss]/g, '5').replace(/B/g, '8').replace(/Z/g, '2').replace(/G/g, '6');
 }
-/* Junta tokens vizinhos na mesma linha ("260," + "10" -> "260,10") e
-   devolve os tokens de valor com posição. */
-function ocrMoneyTokens(words) {
-  const ws = (words || []).filter(w => w && w.bbox && String(w.text || '').trim());
-  const tokens = [];
-  for (let i = 0; i < ws.length; i++) {
-    const w = ws[i];
-    let value = ocrMoneyValue(w.text);
-    let bbox = w.bbox;
-    if (value === null && /^\d+[,.]$/.test(String(w.text).trim()) && ws[i + 1] && /^\d{2}$/.test(String(ws[i + 1].text).trim())) {
-      const n = ws[i + 1];
-      const sameLine = Math.abs(((w.bbox.y0 + w.bbox.y1) / 2) - ((n.bbox.y0 + n.bbox.y1) / 2)) < Math.max(10, (w.bbox.y1 - w.bbox.y0) * 0.8);
-      if (sameLine) {
-        value = ocrMoneyValue(String(w.text).trim() + String(n.text).trim());
-        bbox = { x0: w.bbox.x0, y0: Math.min(w.bbox.y0, n.bbox.y0), x1: n.bbox.x1, y1: Math.max(w.bbox.y1, n.bbox.y1) };
-        i++;
+/* Direção: dígito lido -> dígito que provavelmente era na caligrafia. */
+const OCR_DIGIT_SWAPS = { '0': ['9', '6'], '3': ['1', '5', '8'], '4': ['7', '9'], '5': ['1', '6'], '6': ['5', '8'], '7': ['1'], '8': ['3', '6', '9'], '9': ['0', '8'] };
+/* Candidatos de valor a partir de um texto lido, com nota (maior = melhor).
+   Inclui variantes com até 2 dígitos trocados por confundíveis, com desconto. */
+function ocrMoneyCandidates(text, baseScore, exactOnly) {
+  const out = new Map();
+  const add = (cents, score) => {
+    if (!Number.isFinite(cents) || cents < 0 || cents > 99999999) return;
+    if (!out.has(cents) || out.get(cents) < score) out.set(cents, score);
+  };
+  const cleaned = ocrDigitize(text).replace(/\s+/g, '');
+  const tokens = cleaned.match(/\d[\d.,]*\d|\d/g) || [];
+  for (const tok of tokens) {
+    const readings = [];
+    let m;
+    if ((m = tok.match(/^(\d{1,6})[,.](\d{2})$/))) readings.push({ cents: Number(m[1]) * 100 + Number(m[2]), score: 20 });
+    else if ((m = tok.match(/^(\d{1,6})[,.](\d)$/))) readings.push({ cents: Number(m[1]) * 100 + Number(m[2]) * 10, score: 12 });
+    else if ((m = tok.match(/^(\d{3,8})$/))) {
+      readings.push({ cents: Number(m[1]), score: 16 });
+      if (m[1].length === 3) readings.push({ cents: Number(m[1]) * 10, score: 9 });
+    } else if ((m = tok.match(/^(\d{1,6})$/))) readings.push({ cents: Number(m[1]) * 100, score: 6 });
+    for (const r of readings) {
+      if (exactOnly && r.score < 20) continue;
+      add(r.cents, baseScore + r.score);
+      if (exactOnly) continue;
+      const digits = String(r.cents).padStart(3, '0');
+      for (let i = 0; i < digits.length; i++) {
+        for (const alt of (OCR_DIGIT_SWAPS[digits[i]] || [])) {
+          add(Number(digits.slice(0, i) + alt + digits.slice(i + 1)), baseScore + r.score - (i === 0 && alt === '1' ? 3 : 7));
+          for (let j = i + 1; j < digits.length; j++) {
+            for (const alt2 of (OCR_DIGIT_SWAPS[digits[j]] || [])) {
+              const d2 = digits.slice(0, i) + alt + digits.slice(i + 1, j) + alt2 + digits.slice(j + 1);
+              add(Number(d2), baseScore + r.score - 14);
+            }
+          }
+        }
       }
     }
-    if (value !== null) tokens.push({ value, bbox, cy: (bbox.y0 + bbox.y1) / 2, cx: (bbox.x0 + bbox.x1) / 2 });
   }
-  return tokens;
+  return out;
 }
-function ocrPickNearLabel(tokens, labelWord, used) {
-  if (!labelWord) return null;
-  const cy = (labelWord.bbox.y0 + labelWord.bbox.y1) / 2;
-  const lineH = Math.max(18, labelWord.bbox.y1 - labelWord.bbox.y0);
-  let best = null, bestScore = Infinity;
-  for (const t of tokens) {
-    if (used.has(t) || t.bbox.x0 < labelWord.bbox.x0) continue;
-    const dy = Math.abs(t.cy - cy);
-    if (dy > lineH * 2.2) continue;
-    const score = dy + Math.max(0, labelWord.bbox.x1 - t.bbox.x0) * 0.01;
-    if (score < bestScore) { bestScore = score; best = t; }
+function ocrMergeCandidates(target, source) {
+  for (const [cents, score] of source) {
+    if (target.has(cents)) target.set(cents, Math.max(target.get(cents), score));
+    else target.set(cents, score);
   }
-  if (best) used.add(best);
+  return target;
+}
+/* Candidatos de data (manuscrita ou impressa) a partir de textos lidos.
+   O mês manuscrito "11" costuma sair 15/13/33/55 e "12" sair 32/52: mês
+   inválido com dígitos 3/5 vira 1. Ano de 1 dígito ou ausente usa o atual. */
+function ocrDateCandidates(texts, nowYear) {
+  const weighted = (texts || []).map((text, i) => ({ text, bonus: i === 0 ? 6 : 0 }));
+  const out = new Map();
+  const add = (iso, score) => { if (iso && (!out.has(iso) || out.get(iso) < score)) out.set(iso, score); };
+  const monthFix = mo => {
+    if (mo >= 1 && mo <= 12) return { mo, penalty: 0 };
+    const s = String(mo).padStart(2, '0');
+    const fixed = Number(s.replace(/[35]/g, '1'));
+    if (fixed >= 1 && fixed <= 12) return { mo: fixed, penalty: 2 };
+    return null;
+  };
+  for (const { text, bonus } of weighted) {
+    const t = ocrDigitize(text);
+    let m;
+    const re = /(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{1,4})/g;
+    while ((m = re.exec(t))) {
+      const mf = monthFix(Number(m[2]));
+      if (!mf) continue;
+      let y = Number(m[3]);
+      let penalty = mf.penalty;
+      if (m[3].length === 1) { y = nowYear; penalty += 2; }
+      if (y >= 100 && y < 2000) continue;
+      if (y < 100 && (y < (nowYear % 100) - 2 || y > (nowYear % 100) + 1)) penalty += 3;
+      add(ocrValidDate(Number(m[1]), mf.mo, y), 10 - penalty + bonus);
+    }
+    const reConcat = /(\d{1,2})\s*[\/.\-]\s*(\d{2})(\d{2})(?!\d)/g;
+    while ((m = reConcat.exec(t))) {
+      const mf = monthFix(Number(m[2]));
+      if (mf) add(ocrValidDate(Number(m[1]), mf.mo, Number(m[3])), 9 - mf.penalty + bonus);
+    }
+    const reSlashDigit = /(\d{1,2})\s*[\/.\-]\s*[35](\d{2})(\d{2})(?!\d)/g;
+    while ((m = reSlashDigit.exec(t))) {
+      const mf = monthFix(Number(m[2]));
+      if (mf) add(ocrValidDate(Number(m[1]), mf.mo, Number(m[3])), 9 - mf.penalty + bonus);
+    }
+    const reSlashDigit2 = /(\d{1,2})\s*[\/.\-]\s*[35](\d{2})(\d)(?!\d)/g;
+    while ((m = reSlashDigit2.exec(t))) {
+      const mf = monthFix(Number(m[2]));
+      if (mf) add(ocrValidDate(Number(m[1]), mf.mo, nowYear), 8 - mf.penalty + bonus);
+    }
+    const re2 = /(\d{1,2})\s*[\/.\-]\s*(\d{1,2})(?![\d\/.\-])/g;
+    const reSingle = /(\d{1,2})\s*[\/.\-]\s*([35])\s*[\/.\-]\s*(\d{1,2})/g;
+    while ((m = reSingle.exec(t))) {
+      add(ocrValidDate(Number(m[1]), 11, m[3].length === 1 ? nowYear : Number(m[3])), 7 + bonus);
+    }
+    while ((m = re2.exec(t))) {
+      const mf = monthFix(Number(m[2]));
+      if (mf) add(ocrValidDate(Number(m[1]), mf.mo, nowYear), 6 - mf.penalty + bonus);
+    }
+    const digitSeq = t.replace(/\D/g, '');
+    const seqVariants = [digitSeq];
+    if (digitSeq.length === 7) for (let i = 2; i < 7; i++) seqVariants.push(digitSeq.slice(0, i) + digitSeq.slice(i + 1));
+    for (const seq of seqVariants) {
+      if (seq.length === 6) {
+        const mf = monthFix(Number(seq.slice(2, 4)));
+        if (mf) add(ocrValidDate(Number(seq.slice(0, 2)), mf.mo, Number(seq.slice(4))), 8 - mf.penalty + bonus - (seq === digitSeq ? 0 : 1));
+      } else if (seq.length === 5) {
+        const mf = monthFix(Number(seq.slice(2, 4)));
+        if (mf) add(ocrValidDate(Number(seq.slice(0, 2)), mf.mo, nowYear), 6 - mf.penalty + bonus);
+      }
+    }
+    const months = { jan: 1, fev: 2, mar: 3, abr: 4, mai: 5, jun: 6, jul: 7, ago: 8, set: 9, out: 10, nov: 11, dez: 12 };
+    const re3 = /(\d{1,2})[\s\/.\-]*(?:de\s*)?(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-z]*\.?(?:\s*(?:de\s*)?(\d{2,4}))?/gi;
+    while ((m = re3.exec(ocrNorm(text)))) {
+      add(ocrValidDate(Number(m[1]), months[m[2]], m[3] ? Number(m[3]) : nowYear), 10 + bonus);
+    }
+  }
+  return out;
+}
+function ocrBestDate(texts, nowYear, todayIso) {
+  const cands = ocrDateCandidates(texts, nowYear);
+  const today = todayIso ? new Date(todayIso + 'T12:00:00') : new Date();
+  let best = null, bestScore = -Infinity;
+  for (const [iso, score0] of cands) {
+    const diffDays = (today - new Date(iso + 'T12:00:00')) / 86400000;
+    let score = score0;
+    if (diffDays >= -7 && diffDays <= 45) score += 4;
+    else if (diffDays < -7) score -= 4;
+    else if (diffDays > 120) score -= 2;
+    if (score > bestScore) { bestScore = score; best = iso; }
+  }
   return best;
 }
-/* Interpreta a leitura: recibo S-24 (valores por posição ao lado dos rótulos)
-   ou recibo/comprovante comum (valor perto de total/valor/R$, senão o maior). */
-function parseReceiptOcr(words, text) {
-  const ws = (words || []).filter(w => w && w.bbox);
-  const normText = ocrNorm(text);
-  const findWord = (...names) => ws.find(w => names.includes(ocrNorm(w.text).replace(/[^a-z0-9]/g, '')));
-  const tokens = ocrMoneyTokens(ws);
+/* Escolhe Obra/Congregação/TOTAL combinando candidatos: premia soma batendo
+   e concordância entre leituras; deriva o campo que faltar dos outros dois. */
+function ocrPickS24Values(obraC, congC, totalC) {
+  const top = (map, allowEmpty) => {
+    const arr = [...map.entries()].map(([cents, score]) => ({ cents, score }))
+      .sort((a, b) => b.score - a.score).slice(0, 60);
+    if (allowEmpty) arr.push({ cents: 0, score: 2, empty: true });
+    return arr;
+  };
+  const obras = top(obraC, true), congs = top(congC, true), totals = top(totalC, false);
+  if (!totals.length && !obras.some(o => o.cents) && !congs.some(c => c.cents)) return null;
+  if (!totals.length) totals.push({ cents: null, score: 0 });
+  let best = null;
+  for (const o of obras) for (const c of congs) for (const t of totals) {
+    let score = o.score + c.score + t.score - Math.max(0, ((t.cents || 0) - 30000) / 1000);
+    for (const v of [o.cents, c.cents, t.cents || 0]) if ([1, 9, 99].includes(v % 100)) score -= 2;
+    let total = t.cents, derived = null;
+    if (total === null) { total = o.cents + c.cents; derived = 'total'; }
+    else if (o.cents + c.cents === total) score += 18;
+    else if (o.empty && c.cents && total > c.cents) { score += 14; derived = 'obra'; }
+    else if (c.empty && o.cents && total > o.cents) { score += 14; derived = 'congregacao'; }
+    else score -= Math.min(20, Math.abs(o.cents + c.cents - total) / 100);
+    if (!best || score > best.score) {
+      best = {
+        score, total,
+        obra: derived === 'obra' ? total - c.cents : o.cents,
+        congregacao: derived === 'congregacao' ? total - o.cents : c.cents,
+        derived,
+        sumOk: (derived === 'obra' ? total - c.cents : o.cents) + (derived === 'congregacao' ? total - o.cents : c.cents) === total
+      };
+    }
+  }
+  return best;
+}
+/* Interpreta as linhas lidas (página inteira) + recortes das células do S-24.
+   lines/cells: [{text, bbox:{x0,y0,x1,y1}, confidence}] */
+function parseReceiptOcr(lines, cells, opts) {
+  const nowYear = (opts && opts.nowYear) || new Date().getFullYear();
+  const ls = (lines || []).filter(l => l && String(l.text || '').trim());
+  const normText = ocrNorm(ls.map(l => l.text).join('\n'));
+  const result = { isS24: false, kind: 'comum', date: null, obra: null, congregacao: null, total: null, amount: null, description: null, dueDate: null, warnings: [] };
   const isS24 = (normText.includes('obra mundial') && normText.includes('congrega')) || /s[\s\-]?24/.test(normText);
-  const result = { isS24, date: ocrFindDate(text), obra: null, congregacao: null, total: null, amount: null, dataLabel: null };
-  const dataWord = ws.find(w => ocrNorm(w.text).startsWith('data'));
-  if (dataWord) result.dataLabel = dataWord.bbox;
   if (isS24) {
-    const used = new Set();
-    const obraTok = ocrPickNearLabel(tokens, findWord('mundial'), used);
-    const congTok = ocrPickNearLabel(tokens, findWord('local', 'congregacao'), used);
-    const totalTok = ocrPickNearLabel(tokens, findWord('total', 'tomar', 'torta'), used)
-      || tokens.filter(t => !used.has(t)).sort((a, b) => b.cy - a.cy)[0] || null;
-    if (obraTok) result.obra = obraTok.value;
-    if (congTok) result.congregacao = congTok.value;
-    if (totalTok && totalTok !== obraTok && totalTok !== congTok) result.total = totalTok.value;
+    result.isS24 = true; result.kind = 's24';
+    const obraC = new Map(), congC = new Map(), totalC = new Map();
+    const cellTexts = name => ((cells && cells[name]) || []).map(l => l.text);
+    for (const t of cellTexts('obra')) ocrMergeCandidates(obraC, ocrMoneyCandidates(t, 6));
+    for (const t of cellTexts('cong')) ocrMergeCandidates(congC, ocrMoneyCandidates(t, 6));
+    for (const t of cellTexts('total')) ocrMergeCandidates(totalC, ocrMoneyCandidates(t, 6));
+    /* Coluna da direita inteira: fragmentos vizinhos ("J5" + "00") e valores
+       que o recorte da célula perdeu; entra nos três campos com nota menor,
+       e a soma decide onde cada valor pertence. */
+    for (const t of cellTexts('rightcolObra')) ocrMergeCandidates(obraC, ocrMoneyCandidates(t, 3));
+    for (const t of cellTexts('rightcolCong')) ocrMergeCandidates(congC, ocrMoneyCandidates(t, 3));
+    const rightTexts = cellTexts('rightcol');
+    for (const t of rightTexts) {
+      ocrMergeCandidates(obraC, ocrMoneyCandidates(t, 0));
+      ocrMergeCandidates(congC, ocrMoneyCandidates(t, 0));
+    }
+    if (rightTexts.length > 1) {
+      const joined = rightTexts.join('');
+      ocrMergeCandidates(obraC, ocrMoneyCandidates(joined, 3));
+      ocrMergeCandidates(congC, ocrMoneyCandidates(joined, 3));
+    }
+    /* Valores soltos na página inteira, na coluna da direita. */
+    const pageW = Math.max(1, ...ls.map(l => l.bbox ? l.bbox.x1 : 0));
+    const rowOf = (l) => {
+      const cy = (l.bbox.y0 + l.bbox.y1) / 2;
+      const rows = [['obra', ls.find(x => x.bbox && ocrNorm(x.text).includes('obra mundial'))],
+        ['cong', ls.find(x => x.bbox && ocrNorm(x.text).includes('congrega'))],
+        ['total', ls.find(x => x.bbox && ocrNorm(x.text).replace(/[^a-z]/g, '').startsWith('total'))]]
+        .filter(([, label]) => label)
+        .map(([name, label]) => [name, Math.abs(cy - (label.bbox.y0 + label.bbox.y1) / 2)]);
+      rows.sort((a, b) => a[1] - b[1]);
+      return rows.length ? rows[0][0] : null;
+    };
+    for (const l of ls) {
+      if (l.bbox && l.bbox.x0 > pageW * 0.68 && /\d/.test(l.text) && !ocrNorm(l.text).includes('data')) {
+        const row = rowOf(l);
+        const target = row === 'obra' ? obraC : row === 'cong' ? congC : row === 'total' ? totalC : null;
+        if (target) ocrMergeCandidates(target, ocrMoneyCandidates(l.text, 2));
+      }
+    }
+    const pick = ocrPickS24Values(obraC, congC, totalC);
+    if (pick) {
+      result.obra = pick.obra / 100;
+      result.congregacao = pick.congregacao / 100;
+      result.total = pick.total / 100;
+      if (pick.derived === 'obra') result.warnings.push('o valor da Obra Mundial foi calculado pelo TOTAL menos a congregação');
+      if (pick.derived === 'congregacao') result.warnings.push('o valor da congregação foi calculado pelo TOTAL menos a Obra Mundial');
+      if (!pick.sumOk) result.warnings.push('⚠️ Obra + Congregação não bate com o TOTAL lido — confira os valores');
+    }
+    const dateTexts = [...cellTexts('date'), ...ls.filter(l => ocrNorm(l.text).includes('data')).map(l => l.text)];
+    result.date = ocrBestDate(dateTexts, nowYear, opts && opts.today);
     return result;
   }
-  if (tokens.length) {
-    const anchor = findWord('total', 'valor', 'r$') || ws.find(w => /r\$/i.test(w.text || ''));
-    let pick = anchor ? ocrPickNearLabel(tokens, anchor, new Set()) : null;
-    if (!pick) pick = tokens.slice().sort((a, b) => b.value - a.value)[0];
-    result.amount = pick ? pick.value : null;
+  /* Comprovantes impressos/digitais: água, energia, internet, Pix etc. */
+  const amountC = new Map();
+  ls.forEach((l, i) => {
+    const norm = ocrNorm(l.text);
+    if (/cnpj|cpf|transacao|documento n|nosso numero|inscricao|localizacao|agencia|codigo/.test(norm)) return;
+    if (/\d{9,}/.test(l.text.replace(/\D/g, '')) && !/[,.]\d{2}/.test(l.text)) return;
+    const nearAnchor = /valor|total|r\$/.test(norm)
+      || ls.some((o, j) => j !== i && /valor|total/.test(ocrNorm(o.text)) && o.bbox && l.bbox
+        && Math.abs(o.bbox.y0 - l.bbox.y0) < 60);
+    for (const [cents, score] of ocrMoneyCandidates(l.text, nearAnchor ? 8 : 0, true)) {
+      if (cents >= 100) ocrMergeCandidates(amountC, new Map([[cents, score]]));
+    }
+    const rsInt = l.text.match(/R\$\s*(\d{1,6})(?![\d,.])/i);
+    if (rsInt) ocrMergeCandidates(amountC, new Map([[Number(rsInt[1]) * 100, 14]]));
+  });
+  let bestAmount = null, bestAmountScore = -Infinity;
+  for (const [cents, score] of amountC) if (score > bestAmountScore) { bestAmountScore = score; bestAmount = cents; }
+  if (bestAmount !== null) result.amount = bestAmount / 100;
+  const allText = ls.map(l => l.text);
+  const dueTexts = ls.filter(l => /vencimento/.test(ocrNorm(l.text))).map(l => l.text);
+  result.dueDate = ocrBestDate(dueTexts, nowYear, opts && opts.today);
+  const payTexts = ls.filter(l => /pg\.|pago|pagamento|aprovado|comprovante|transferencia/.test(ocrNorm(l.text))).map(l => l.text);
+  result.date = ocrBestDate([...payTexts, ...allText.filter(t => !dueTexts.includes(t))], nowYear, opts && opts.today) || result.dueDate;
+  if (result.date && result.dueDate && result.date === result.dueDate && !payTexts.length) {
+    result.warnings.push('a data preenchida é a do vencimento — ajuste se pagou em outro dia');
+  }
+  if (/saae|agua e esgoto/.test(normText)) { result.kind = 'agua'; result.description = 'Conta de água'; }
+  else if (/eletricidade|energia|coelba|neoenergia/.test(normText)) { result.kind = 'energia'; result.description = 'Conta de energia elétrica'; }
+  else if (/telecom|internet/.test(normText)) {
+    result.kind = 'internet'; result.description = 'Provedor de internet';
+    if (result.amount !== null && Number.isInteger(result.amount)) {
+      result.warnings.push('confira os centavos — no print eles ficam pequenos ao lado do valor');
+    }
+  } else if (/comprovante de transferencia/.test(normText)) {
+    result.kind = 'pix';
+    const idx = ls.findIndex(l => ocrNorm(l.text).trim() === 'descricao');
+    if (idx >= 0 && ls[idx + 1]) result.description = ls[idx + 1].text.trim();
   }
   return result;
 }
@@ -5321,66 +5509,158 @@ function ocrMarkFilled(input) {
   input.addEventListener('input', clear, { once: true });
   input.addEventListener('change', clear, { once: true });
 }
-/* Segunda leitura focada só na data manuscrita do S-24 (recorte ao lado do
-   rótulo "Data:", só dígitos) — a leitura da página inteira costuma tropeçar nela. */
-async function ocrReadS24DateCrop(worker, file, dataLabel) {
-  try {
-    const bmp = await createImageBitmap(file);
-    const x0 = Math.max(0, Math.floor(dataLabel.x1 - 15));
-    const y0 = Math.max(0, Math.floor(dataLabel.y0 - (dataLabel.y1 - dataLabel.y0) * 0.45));
-    const w = Math.floor(bmp.width * 0.97) - x0;
-    const h = Math.min(bmp.height - y0, Math.ceil((dataLabel.y1 - dataLabel.y0) * 1.4));
-    if (w < 40 || h < 20) return null;
-    const canvas = document.createElement('canvas');
-    canvas.width = w * 2; canvas.height = h * 2;
-    canvas.getContext('2d').drawImage(bmp, x0, y0, w, h, 0, 0, canvas.width, canvas.height);
-    await worker.setParameters({ tessedit_pageseg_mode: '7', tessedit_char_whitelist: '0123456789/.,' });
-    const { data } = await worker.recognize(canvas);
-    await worker.setParameters({ tessedit_pageseg_mode: '3', tessedit_char_whitelist: '' });
-    let iso = ocrFindDate(data && data.text);
-    if (!iso) return null;
-    /* Ano manuscrito é o dígito que mais confunde: se sair um ano improvável
-       pra um recibo recente, usa o ano atual — o campo fica destacado pra conferir. */
-    const year = Number(iso.slice(0, 4));
-    const nowYear = new Date().getFullYear();
-    let adjusted = false;
-    if (year < nowYear - 1 || year > nowYear) { iso = nowYear + iso.slice(4); adjusted = true; }
-    return { iso, adjusted };
-  } catch (e) {
-    return null;
+/* Motor principal: PP-OCR latino no aparelho (modelos baixados na 1ª vez e
+   guardados pelo navegador). Reserva: Tesseract, se o PP-OCR não carregar. */
+let ocrPaddleLoading = null;
+function loadOcrPaddle() {
+  if (!ocrPaddleLoading) {
+    ocrPaddleLoading = (async () => {
+      const mod = await import('https://cdn.jsdelivr.net/npm/ppu-paddle-ocr@6.12.0/web/+esm');
+      const service = new mod.PaddleOcrService({ model: mod.MODEL_PRESETS['v5-latin-mobile'] });
+      await service.initialize();
+      return service;
+    })().catch(e => { ocrPaddleLoading = null; throw e; });
   }
+  return ocrPaddleLoading;
+}
+let ocrTesseractLoading = null;
+function loadOcrTesseract() {
+  if (window.Tesseract) return Promise.resolve(window.Tesseract);
+  if (!ocrTesseractLoading) {
+    ocrTesseractLoading = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+      s.onload = () => window.Tesseract ? resolve(window.Tesseract) : reject(new Error('leitor não carregou'));
+      s.onerror = () => { ocrTesseractLoading = null; reject(new Error('sem conexão para baixar o leitor de foto')); };
+      document.head.appendChild(s);
+    });
+  }
+  return ocrTesseractLoading;
+}
+function ocrLinesFromPaddle(result) {
+  return ((result && result.lines) || []).flat()
+    .filter(l => l && String(l.text || '').trim())
+    .map(l => ({
+      text: l.text, confidence: l.confidence || 0,
+      bbox: l.box ? { x0: l.box.x, y0: l.box.y, x1: l.box.x + l.box.width, y1: l.box.y + l.box.height } : null
+    }));
+}
+async function ocrRecognizeCanvas(service, canvas) {
+  return ocrLinesFromPaddle(await service.recognize(canvas));
+}
+/* Detector de texto do próprio Chrome/Android (ML Kit), quando existir:
+   lê caligrafia muito bem e não baixa nada. Na maioria dos aparelhos a
+   função não está liberada; aí segue pro PP-OCR. */
+async function ocrTryNativeDetector(canvas) {
+  if (typeof window.TextDetector !== 'function') return null;
+  try {
+    const detector = new window.TextDetector();
+    const found = await Promise.race([
+      detector.detect(canvas),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 8000))
+    ]);
+    const lines = (found || []).filter(d => d && String(d.rawValue || '').trim()).map(d => ({
+      text: d.rawValue, confidence: 1,
+      bbox: d.boundingBox ? { x0: d.boundingBox.x, y0: d.boundingBox.y, x1: d.boundingBox.x + d.boundingBox.width, y1: d.boundingBox.y + d.boundingBox.height } : null
+    }));
+    return lines.length >= 3 ? lines : null;
+  } catch (e) { return null; }
+}
+function ocrCropCanvas(source, x0, y0, x1, y1, scale) {
+  x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0));
+  x1 = Math.min(source.width, Math.ceil(x1)); y1 = Math.min(source.height, Math.ceil(y1));
+  if (x1 - x0 < 30 || y1 - y0 < 20) return null;
+  const border = 30;
+  const canvas = document.createElement('canvas');
+  canvas.width = (x1 - x0) * scale + border * 2;
+  canvas.height = (y1 - y0) * scale + border * 2;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(source, x0, y0, x1 - x0, y1 - y0, border, border, (x1 - x0) * scale, (y1 - y0) * scale);
+  return canvas;
+}
+/* Recortes das células de valor/data do S-24, guiados pela posição dos
+   rótulos impressos lidos na página inteira. */
+async function ocrReadS24Cells(service, source, lines) {
+  const find = (...words) => lines.find(l => l.bbox && words.every(w => ocrNorm(l.text).includes(w)));
+  const mundial = find('obra', 'mundial');
+  const local = find('congrega', 'local') || find('congrega');
+  const total = lines.find(l => l.bbox && ocrNorm(l.text).replace(/[^a-z]/g, '').startsWith('total'));
+  const dataLabel = lines.find(l => l.bbox && ocrNorm(l.text).includes('data'));
+  if (!mundial || !local) return {};
+  const lh = Math.max(20, mundial.bbox.y1 - mundial.bbox.y0);
+  const colX0 = total ? total.bbox.x1 + lh * 1.1 : source.width * 0.72;
+  const colX1 = Math.min(source.width, colX0 + lh * 9.5);
+  const regions = {
+    obra: [colX0, mundial.bbox.y0 - lh * 1.55, colX1, mundial.bbox.y1 + lh * 0.15, 1],
+    cong: [colX0, local.bbox.y0 - lh * 0.75, colX1, local.bbox.y1 + lh * 0.35, 1],
+    rightcol: [colX0, mundial.bbox.y0 - lh * 1.55, colX1, local.bbox.y1 + lh * 0.35, 2]
+  };
+  if (total) regions.total = [colX0, total.bbox.y0 - lh * 1.1, colX1, total.bbox.y1 + lh * 0.35, 1];
+  if (dataLabel) regions.date = [dataLabel.bbox.x1 - lh * 0.2, dataLabel.bbox.y0 - lh * 1.1, Math.min(source.width, dataLabel.bbox.x1 + lh * 10), dataLabel.bbox.y1 + lh * 0.5, 1];
+  const cells = {};
+  for (const [name, [x0, y0, x1, y1, scale]] of Object.entries(regions)) {
+    const crop = ocrCropCanvas(source, x0, y0, x1, y1, scale);
+    if (!crop) continue;
+    try { cells[name] = await ocrRecognizeCanvas(service, crop); } catch (e) { cells[name] = []; }
+    if (name === 'rightcol' && cells.rightcol) {
+      /* Divide a coluna pela altura: metade de cima é Obra, de baixo é
+         congregação (os valores são escritos acima da linha de cada um). */
+      const midY = ((mundial.bbox.y0 + mundial.bbox.y1) / 2 + (local.bbox.y0 + local.bbox.y1) / 2) / 2;
+      const threshold = (midY - y0) * scale + 30;
+      cells.rightcolObra = cells.rightcol.filter(l => !l.bbox || (l.bbox.y0 + l.bbox.y1) / 2 < threshold);
+      cells.rightcolCong = cells.rightcol.filter(l => l.bbox && (l.bbox.y0 + l.bbox.y1) / 2 >= threshold);
+    }
+  }
+  return cells;
 }
 async function ocrHandleAttachment(file) {
   const form = document.getElementById('transactionForm');
   if (!form || !file || !(file.type || '').startsWith('image/')) return;
   const typeAtStart = currentType;
   ocrSetStatus('📷 Lendo o recibo da foto… (na primeira vez baixa o leitor; depois fica guardado no aparelho)');
-  let worker = null;
   try {
-    const Tesseract = await loadOcrTesseract();
-    worker = await Tesseract.createWorker('por', 1, {
-      logger: m => { if (m.status === 'recognizing text') ocrSetStatus('📷 Lendo o recibo da foto… ' + Math.round((m.progress || 0) * 100) + '%'); }
-    });
-    const { data } = await worker.recognize(file);
-    const words = (data && data.words) || ((data && data.blocks) || []).flatMap(b => (b.paragraphs || []).flatMap(p => (p.lines || []).flatMap(l => l.words || [])));
-    const parsed = parseReceiptOcr(words, (data && data.text) || '');
-    let dateAdjusted = false;
-    if (parsed.isS24 && !parsed.date && parsed.dataLabel) {
-      const crop = await ocrReadS24DateCrop(worker, file, parsed.dataLabel);
-      if (crop) { parsed.date = crop.iso; dateAdjusted = crop.adjusted; }
+    const bmp = await createImageBitmap(file);
+    const maxW = 2200;
+    const scale = Math.min(1, maxW / bmp.width);
+    const source = document.createElement('canvas');
+    source.width = Math.round(bmp.width * scale);
+    source.height = Math.round(bmp.height * scale);
+    source.getContext('2d').drawImage(bmp, 0, 0, source.width, source.height);
+    let lines = await ocrTryNativeDetector(source);
+    let cells = {};
+    if (!lines) {
+      try {
+        const service = await loadOcrPaddle();
+        lines = await ocrRecognizeCanvas(service, source);
+        const normText = ocrNorm(lines.map(l => l.text).join('\n'));
+        if (normText.includes('obra mundial') && normText.includes('congrega')) {
+          ocrSetStatus('📷 Lendo os valores manuscritos do recibo…');
+          cells = await ocrReadS24Cells(service, source, lines);
+        }
+      } catch (e) {
+        const Tesseract = await loadOcrTesseract();
+        const worker = await Tesseract.createWorker('por', 1, {
+          logger: m => { if (m.status === 'recognizing text') ocrSetStatus('📷 Lendo o recibo da foto… ' + Math.round((m.progress || 0) * 100) + '%'); }
+        });
+        try {
+          const { data } = await worker.recognize(source);
+          const words = (data && data.words) || ((data && data.blocks) || []).flatMap(b => (b.paragraphs || []).flatMap(p => (p.lines || []).flatMap(l => l.words || [])));
+          lines = words.filter(w => String(w.text || '').trim()).map(w => ({ text: w.text, bbox: w.bbox, confidence: (w.confidence || 0) / 100 }));
+        } finally { try { await worker.terminate(); } catch (err) {} }
+      }
     }
     if (currentType !== typeAtStart) { ocrSetStatus(''); return; }
+    const parsed = parseReceiptOcr(lines, cells, {});
     const filled = [];
-    const warnings = [];
+    const warnings = [...(parsed.warnings || [])];
     const dateInput = form.querySelector('input[name="date"]');
     if (parsed.date && dateInput) {
       const keepTime = timeOnly(dateInput.value) || localISOTime();
       dateInput.value = dateInput.type === 'datetime-local' ? `${parsed.date}T${keepTime}` : parsed.date;
-      ocrMarkFilled(dateInput);
-      filled.push('data ' + dateBR(parsed.date));
-      if (dateAdjusted) warnings.push('o ano da data foi ajustado para o ano atual');
       dateInput.dispatchEvent(new Event('change', { bubbles: true }));
       ocrMarkFilled(dateInput);
+      filled.push('data ' + dateBR(parsed.date));
     }
     const fillAmount = (name, value, label) => {
       const input = form.querySelector(`input[name="${name}"]`);
@@ -5394,30 +5674,40 @@ async function ocrHandleAttachment(file) {
       filled.push(`${label} ${money(value)}`);
       return true;
     };
-    if (parsed.isS24 && (parsed.obra !== null || parsed.congregacao !== null)) {
-      const emptyChk = document.getElementById('emptyBoxInput');
-      if (emptyChk && emptyChk.checked) { emptyChk.checked = false; emptyChk.dispatchEvent(new Event('change', { bubbles: true })); }
-      fillAmount('amount_obra', parsed.obra, 'Obra Mundial');
-      fillAmount('amount_congregacao', parsed.congregacao, 'Congregação');
-      if (parsed.obra === null) warnings.push('não achei o valor da Obra Mundial na foto');
-      if (parsed.congregacao === null) warnings.push('não achei o valor da congregação na foto');
-      if (parsed.total !== null && parsed.obra !== null && parsed.congregacao !== null) {
-        const sum = parsed.obra + parsed.congregacao;
-        if (Math.abs(sum - parsed.total) > 0.005) warnings.push(`⚠️ Obra + Congregação (${money(sum)}) não bate com o TOTAL lido (${money(parsed.total)}) — confira os valores`);
+    if (parsed.isS24 && form.querySelector('input[name="amount_obra"]')) {
+      if (parsed.obra !== null || parsed.congregacao !== null) {
+        const emptyChk = document.getElementById('emptyBoxInput');
+        const isEmpty = !parsed.obra && !parsed.congregacao;
+        if (emptyChk) {
+          emptyChk.checked = isEmpty;
+          emptyChk.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        fillAmount('amount_obra', parsed.obra, 'Obra Mundial');
+        fillAmount('amount_congregacao', parsed.congregacao, 'Congregação');
+        if (isEmpty) filled.push('caixa vazia');
       }
+    } else if (parsed.isS24 && parsed.total !== null) {
+      fillAmount('amount', parsed.total, 'valor');
     } else if (parsed.amount !== null) {
       fillAmount('amount', parsed.amount, 'valor');
     }
+    if (parsed.description) {
+      const descInput = form.querySelector('input[name="description"]');
+      if (descInput && !descInput.value.trim()) {
+        descInput.value = parsed.description;
+        ocrMarkFilled(descInput);
+        filled.push('descrição "' + parsed.description + '"');
+      }
+    }
+    if (parsed.dueDate && parsed.kind !== 's24') warnings.push('vencimento na foto: ' + dateBR(parsed.dueDate));
     if (!filled.length) {
-      ocrSetStatus('📷 Não consegui identificar data/valores nessa foto. Preencha manualmente, ou tente outra foto mais nítida e reta.', 'warn');
+      ocrSetStatus('📷 Não consegui identificar data/valores nessa foto. Preencha manualmente, ou tente outra foto mais nítida e reta, com o recibo inteiro aparecendo.', 'warn');
       return;
     }
     const kind = warnings.length ? '' : 'ok';
     ocrSetStatus(`📷 Preenchido pela foto: <b>${filled.map(escapeHtml).join(' · ')}</b>. Confira os campos destacados antes de salvar.${warnings.length ? '<br>' + warnings.map(escapeHtml).join('<br>') : ''}`, kind);
   } catch (e) {
     ocrSetStatus('📷 Não consegui ler a foto (' + escapeHtml(e.message || 'erro') + '). Preencha manualmente — o anexo continua valendo.', 'warn');
-  } finally {
-    if (worker) { try { await worker.terminate(); } catch (e) {} }
   }
 }
 function wireOcrOnAttachments() {
