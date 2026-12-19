@@ -1009,6 +1009,11 @@ main{
   font-size:13px;
   line-height:1.45;
 }
+.pending-table{border-collapse:collapse;margin-top:6px;font-size:13px}
+.pending-table th,.pending-table td{border:none;padding:2px 18px 2px 0;text-align:left;vertical-align:top}
+.pending-table th{color:var(--muted);font-weight:700;font-size:12px}
+.pending-table td.pending-day{font-weight:700}
+.pending-table td.pending-amount{white-space:nowrap;font-variant-numeric:tabular-nums}
 
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px}
 .metric{background:#ffffff;border:1px solid var(--line);padding:11px 12px;border-radius:10px}
@@ -2365,20 +2370,6 @@ input.ocr-filled{background:#fff7ed !important;border-color:#f59e0b !important;b
         <div id="budgetStatusBanner" class="budget-banner ok" style="display:none"></div>
       </div>
 
-      <!-- GRANDES DESPESAS PREVISTAS (OCULTO POR PADRÃO, EXPANSÍVEL) -->
-      <div class="panel panel-collapsible" id="plannedGoalsPanel">
-        <div class="panel-collapsible-head" onclick="toggleHomePanel('plannedGoals')">
-          <h2>Grandes Despesas Previstas</h2>
-          <div class="summary-header-right">
-            <span class="pill blue" id="plannedGoalsTotalPill">Total reservado: R$ 0,00</span>
-            <span class="block-chevron">▼</span>
-          </div>
-        </div>
-        <div class="panel-collapsible-body">
-          <div id="plannedGoalsSummaryList"></div>
-        </div>
-      </div>
-
       <!-- MOVIMENTAÇÕES DO MÊS (OCULTO/MINIMIZADO POR PADRÃO, EXPANSÍVEL) -->
       <div class="panel panel-collapsible" id="transactionsPanel">
         <div class="panel-collapsible-head" onclick="toggleHomePanel('transactions')">
@@ -2403,6 +2394,20 @@ input.ocr-filled{background:#fff7ed !important;border-color:#f59e0b !important;b
           </div>
         </div>
       </div>
+      <!-- GRANDES DESPESAS PREVISTAS (OCULTO POR PADRÃO, EXPANSÍVEL) -->
+      <div class="panel panel-collapsible" id="plannedGoalsPanel">
+        <div class="panel-collapsible-head" onclick="toggleHomePanel('plannedGoals')">
+          <h2>Grandes Despesas Previstas</h2>
+          <div class="summary-header-right">
+            <span class="pill blue" id="plannedGoalsTotalPill">Total reservado: R$ 0,00</span>
+            <span class="block-chevron">▼</span>
+          </div>
+        </div>
+        <div class="panel-collapsible-body">
+          <div id="plannedGoalsSummaryList"></div>
+        </div>
+      </div>
+
     </section>
 
     <!-- ABA PREPARAÇÃO MENSAL -->
@@ -6266,17 +6271,21 @@ function renderAll() {
 
   let pendingDetailsHtml = '';
   if (b.pendingRecolhidos.length) {
-    const itemsTxt = b.pendingRecolhidos
-      .map(item => `<b>${dateBR(item.date)}</b> (${item.fund || 'Geral'}): ${money(item.amount)}${item.note ? ' — ' + item.note : ''}`)
-      .join(' · ');
+    const fundOrder = fund => fund === 'Obra Mundial' ? 0 : fund === 'Congregação' ? 1 : 2;
+    const rowsHtml = b.pendingRecolhidos.slice()
+      .sort((x, y) => x.date.localeCompare(y.date) || fundOrder(x.fund) - fundOrder(y.fund))
+      .map(item => {
+        const day = Number(dateOnly(item.date).slice(8, 10)) || dateOnly(item.date).slice(8, 10);
+        return `<tr><td class="pending-day">${day}</td><td class="pending-amount">${money(item.amount)}</td><td>${escapeHtml(item.fund || 'Geral')}</td></tr>`;
+      })
+      .join('');
     pendingDetailsHtml = `
       <div class="pending-box">
-        <b>Não depositados (${money(b.naoDepositadosMes)}):</b> ${itemsTxt}
-      </div>`;
-  } else {
-    pendingDetailsHtml = `
-      <div class="pending-box">
-        <b>Não depositados (${money(0)}):</b> Todos os donativos recolhidos do mês já foram depositados ou ainda não há recolhimentos pendentes.
+        <b>Não depositado (${money(b.naoDepositadosMes)})</b>
+        <table class="pending-table">
+          <thead><tr><th>Dia</th><th></th><th></th></tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
       </div>`;
   }
 
