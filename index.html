@@ -3188,13 +3188,21 @@ async function setDocWithRetry(ref, data, options) {
 }
 
 async function saveUiPreferencesOnly() {
-  if (!currentUser) {
-    refreshUI();
+  const uid = currentPendingUid();
+  if (uid && ensurePendingOwner(uid)) {
+    generalDataDirty = true;
+    persistPendingState(uid);
+  }
+  refreshUI();
+  if (!currentUser || !firestore) {
+    if (uid && hasPendingSync()) {
+      showSaveErrorBar('⚠️ Alteração guardada neste aparelho. Vou sincronizar assim que a conta reconectar.');
+    }
     return;
   }
-  try { localStorage.setItem(getLocalBackupKey(currentUser.uid), JSON.stringify(db)); } catch (_) {}
-  refreshUI();
-  if (!firestore) return;
+  if (pendingOwnerUid !== currentUser.uid) return;
+  if (dbOwnerUid && dbOwnerUid !== currentUser.uid) return;
+  const generalSignature = generalPayloadSignature(buildGeneralPayload());
   try {
     const userDocRef = doc(firestore, 'contas_congregacao', currentUser.uid);
     await setDocWithRetry(userDocRef, sanitizeForFirestore({
@@ -3203,9 +3211,14 @@ async function saveUiPreferencesOnly() {
       updatedAt: new Date().toISOString(),
       general: buildGeneralPayload()
     }), { merge: true });
-    generalDataDirty = false;
+    if (generalPayloadSignature(buildGeneralPayload()) === generalSignature) {
+      generalDataDirty = false;
+    }
+    persistPendingState(currentUser.uid);
+    if (!hasPendingSync()) showSaveErrorBar('');
   } catch (err) {
     generalDataDirty = true;
+    persistPendingState(currentUser.uid);
     console.warn('Não foi possível salvar preferências de visualização na nuvem:', err);
     showSaveErrorBar(`⚠️ Uma parte dos dados ainda não sincronizou (dados gerais/preferências — ${describeSaveError(err)}). O restante salvou; vou tentar de novo no próximo salvamento.`);
   }
@@ -3371,14 +3384,22 @@ function saveBootCache(user) {
 function clearLocalCacheForUid(uid) {
   if (!uid) return;
   try {
-    const prefixes = [
-      `contasCongregacao_backup_${uid}`,
+    /* Pendência ainda não enviada não se apaga ao sair/trocar de conta:
+       backup e registro de pendência ficam guardados, chaveados por uid,
+       pra reenviar quando esta conta voltar. Sem pendência, limpa tudo
+       como antes. Token e pastas do Drive sempre saem. */
+    const keepPending = hasPersistedPending(uid);
+    const exactKeys = [
       `cc_drive_token_${uid}`,
-      `contasCongregacao_driveFolder_${uid}`,
-      `contasCongregacao_driveMonthFolder_${uid}_`
+      `contasCongregacao_driveFolder_${uid}`
     ];
+    if (!keepPending) {
+      exactKeys.push(getLocalBackupKey(uid), getPendingKey(uid));
+    }
+    exactKeys.forEach(k => localStorage.removeItem(k));
+    const monthFolderPrefix = `contasCongregacao_driveMonthFolder_${uid}_`;
     Object.keys(localStorage)
-      .filter(k => prefixes.some(pre => k === pre || k.startsWith(pre)))
+      .filter(k => k.startsWith(monthFolderPrefix))
       .forEach(k => localStorage.removeItem(k));
     sessionStorage.removeItem(`cc_drive_token_${uid}`);
     const boot = JSON.parse(localStorage.getItem(BOOT_CACHE_KEY) || 'null');
@@ -3574,6 +3595,11 @@ function isDriveTokenValid() {
 
 window.addEventListener('online', async () => {
   if (currentUser) {
+    /* Voltou a internet: reenvia o que ficou pendente nesta sessão,
+       comparando com a nuvem antes de escrever. */
+    if (pendingOwnerUid === currentUser.uid && hasPendingSync()) {
+      await flushPendingSync(currentUser);
+    }
     if (isDriveTokenValid() || restoreDriveTokenSession(currentUser.uid)) {
       updateDriveRingStatus('green');
       syncDriveInBackground({ forceReorganize: false });
@@ -4352,17 +4378,169 @@ function getPrintMonthStr() {
 
 let dirtyMonths = new Set();
 let deletedMonths = new Set();
+/* pendencia-persistente-v1
+   Alteração que ainda não subiu pra nuvem fica registrada no aparelho,
+   chaveada pelo uid, junto do backup local dos dados. Ao reabrir, a
+   pendência é comparada com a nuvem e reenviada; baixar da nuvem nunca
+   sobrescreve mês (nem dados gerais) com alteração pendente. Sair ou
+   trocar de conta não apaga pendência não enviada, e pendência de um
+   uid nunca é mostrada nem enviada na conta de outro. */
+let pendingOwnerUid = '';
+let dbOwnerUid = '';
+let pendingBackupStale = false;
 
-function getMonthKeyFromTx(tx) {
-  if (tx && tx.date && /^\d{4}-\d{2}/.test(tx.date)) return tx.date.slice(0, 7);
-  return db.lastActiveMonth || monthNow();
+function getPendingKey(uid) {
+  return `contasCongregacao_pending_${uid}`;
 }
 
-function getMonthKeyFromDoc(docItem) {
+function readPersistedPending(uid) {
+  const empty = { dirtyMonths: [], deletedMonths: [], generalDirty: false };
+  if (!uid) return empty;
+  try {
+    const raw = localStorage.getItem(getPendingKey(uid));
+    if (!raw) return empty;
+    const parsed = JSON.parse(raw);
+    if (!parsed || parsed.uid !== uid) return empty;
+    const validMonths = list => Array.isArray(list)
+      ? [...new Set(list.filter(mk => /^\d{4}-\d{2}$/.test(mk || '')))]
+      : [];
+    return {
+      dirtyMonths: validMonths(parsed.dirtyMonths),
+      deletedMonths: validMonths(parsed.deletedMonths),
+      generalDirty: Boolean(parsed.generalDirty)
+    };
+  } catch (_) {
+    return empty;
+  }
+}
+
+function hasPersistedPending(uid) {
+  const pending = readPersistedPending(uid);
+  return pending.dirtyMonths.length > 0 || pending.deletedMonths.length > 0 || pending.generalDirty;
+}
+
+function hasPendingSync() {
+  return dirtyMonths.size > 0 || deletedMonths.size > 0 || generalDataDirty;
+}
+
+function currentPendingUid() {
+  return currentUser?.uid || bootCacheUid || '';
+}
+
+function loadPersistedPendingForUid(uid) {
+  if (!uid) return;
+  const persisted = readPersistedPending(uid);
+  if (pendingOwnerUid && pendingOwnerUid !== uid) {
+    /* Pendência em memória é de outra conta: sai da memória (o registro
+       dela continua guardado no aparelho) e entra só a deste uid. */
+    dirtyMonths = new Set(persisted.dirtyMonths);
+    deletedMonths = new Set(persisted.deletedMonths);
+    generalDataDirty = persisted.generalDirty;
+  } else {
+    persisted.dirtyMonths.forEach(mk => dirtyMonths.add(mk));
+    persisted.deletedMonths.forEach(mk => { if (!dirtyMonths.has(mk)) deletedMonths.add(mk); });
+    if (persisted.generalDirty) generalDataDirty = true;
+  }
+  pendingOwnerUid = uid;
+}
+
+function ensurePendingOwner(uid) {
+  if (!uid) return false;
+  if (pendingOwnerUid === uid) return true;
+  if (!pendingOwnerUid || dbOwnerUid === uid) {
+    loadPersistedPendingForUid(uid);
+    return true;
+  }
+  return false;
+}
+
+function clearInMemoryPending() {
+  dirtyMonths = new Set();
+  deletedMonths = new Set();
+  generalDataDirty = false;
+  pendingOwnerUid = '';
+}
+
+function persistPendingState(uid = currentPendingUid()) {
+  if (!uid) return;
+  if (pendingOwnerUid && pendingOwnerUid !== uid) return;
+  if (!pendingOwnerUid) loadPersistedPendingForUid(uid);
+  try {
+    if (hasPendingSync()) {
+      localStorage.setItem(getPendingKey(uid), JSON.stringify({
+        uid,
+        dirtyMonths: [...dirtyMonths],
+        deletedMonths: [...deletedMonths],
+        generalDirty: Boolean(generalDataDirty),
+        updatedAt: new Date().toISOString()
+      }));
+    } else {
+      localStorage.removeItem(getPendingKey(uid));
+    }
+  } catch (_) {}
+  /* Backup só é gravado se os dados em memória são deste uid; assim
+     sair/trocar de conta nunca sobrescreve o backup guardado com a
+     tela vazia ou com dados de outra conta. */
+  if (dbOwnerUid === uid) {
+    try {
+      localStorage.setItem(getLocalBackupKey(uid), JSON.stringify(db));
+      pendingBackupStale = false;
+    } catch (_) {
+      pendingBackupStale = true;
+    }
+  }
+}
+
+function canonicalJson(value) {
+  if (value === undefined) return 'undefined';
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return '[' + value.map(canonicalJson).join(',') + ']';
+  return '{' + Object.keys(value).sort()
+    .filter(key => value[key] !== undefined)
+    .map(key => JSON.stringify(key) + ':' + canonicalJson(value[key]))
+    .join(',') + '}';
+}
+
+function monthPayloadSignature(payload) {
+  if (!payload) return '';
+  const { updatedAt, ...rest } = payload;
+  return canonicalJson(sanitizeForFirestore(rest));
+}
+
+function generalPayloadSignature(general) {
+  return canonicalJson(sanitizeForFirestore(general || {}));
+}
+
+function normalizeCloudMonthPayload(monthKey, data) {
+  const source = data || {};
+  return {
+    month: monthKey,
+    transactions: Array.isArray(source.transactions) ? source.transactions : [],
+    currentDocs: Array.isArray(source.currentDocs) ? source.currentDocs.map(d => ({
+      ...d,
+      startMonth: d.startMonth || d.month || monthKey,
+      endMonth: d.endMonth || d.startMonth || d.month || monthKey,
+      month: d.month || monthKey
+    })) : [],
+    monthlyPrepDocs: Array.isArray(source.monthlyPrepDocs)
+      ? source.monthlyPrepDocs.map(d => ({ ...d, month: d.month || monthKey }))
+      : [],
+    monthlyPrintedItems: (source.monthlyPrintedItems && typeof source.monthlyPrintedItems === 'object')
+      ? source.monthlyPrintedItems
+      : {}
+  };
+}
+
+function getMonthKeyFromTx(tx, sourceDb = db) {
+  if (tx && tx.date && /^\d{4}-\d{2}/.test(tx.date)) return tx.date.slice(0, 7);
+  return sourceDb.lastActiveMonth || monthNow();
+}
+
+function getMonthKeyFromDoc(docItem, sourceDb = db) {
   if (docItem && docItem.startMonth && /^\d{4}-\d{2}$/.test(docItem.startMonth)) return docItem.startMonth;
   if (docItem && docItem.month && /^\d{4}-\d{2}$/.test(docItem.month)) return docItem.month;
   if (docItem && docItem.date && /^\d{4}-\d{2}/.test(docItem.date)) return docItem.date.slice(0, 7);
-  return db.lastActiveMonth || monthNow();
+  return sourceDb.lastActiveMonth || monthNow();
 }
 
 function isCurrentDocActiveInMonth(docItem, targetMonth) {
@@ -4372,58 +4550,96 @@ function isCurrentDocActiveInMonth(docItem, targetMonth) {
   return targetMonth >= startM && targetMonth <= endM;
 }
 
-function buildMonthPayload(monthKey) {
+function extractMonthSlice(sourceDb, monthKey) {
+  return {
+    transactions: (sourceDb.transactions || []).filter(x => getMonthKeyFromTx(x, sourceDb) === monthKey),
+    currentDocs: (sourceDb.currentDocs || []).filter(d => getMonthKeyFromDoc(d, sourceDb) === monthKey),
+    monthlyPrepDocs: (sourceDb.monthlyPrepDocs || []).filter(d => d.month === monthKey),
+    monthlyPrintedItems: (sourceDb.monthlyPrintedItems && sourceDb.monthlyPrintedItems[monthKey]) || {}
+  };
+}
+
+function applyMonthSlice(targetDb, monthKey, slice) {
+  targetDb.transactions = (targetDb.transactions || [])
+    .filter(x => getMonthKeyFromTx(x, targetDb) !== monthKey)
+    .concat(slice.transactions || []);
+  targetDb.currentDocs = (targetDb.currentDocs || [])
+    .filter(d => getMonthKeyFromDoc(d, targetDb) !== monthKey)
+    .concat(slice.currentDocs || []);
+  targetDb.monthlyPrepDocs = (targetDb.monthlyPrepDocs || [])
+    .filter(d => d.month !== monthKey)
+    .concat(slice.monthlyPrepDocs || []);
+  if (!targetDb.monthlyPrintedItems || typeof targetDb.monthlyPrintedItems !== 'object') {
+    targetDb.monthlyPrintedItems = {};
+  }
+  targetDb.monthlyPrintedItems[monthKey] = slice.monthlyPrintedItems || {};
+}
+
+function buildMonthPayload(monthKey, sourceDb = db) {
   return {
     month: monthKey,
-    transactions: (db.transactions || []).filter(x => getMonthKeyFromTx(x) === monthKey),
-    currentDocs: (db.currentDocs || []).filter(d => getMonthKeyFromDoc(d) === monthKey),
-    monthlyPrepDocs: (db.monthlyPrepDocs || []).filter(d => d.month === monthKey),
-    monthlyPrintedItems: (db.monthlyPrintedItems && db.monthlyPrintedItems[monthKey]) || {},
+    ...extractMonthSlice(sourceDb, monthKey),
     updatedAt: new Date().toISOString()
   };
 }
 
-function buildGeneralPayload() {
+function buildGeneralPayload(sourceDb = db) {
   return {
-    permanentDocs: db.permanentDocs || [],
-    resolutions: db.resolutions || [],
-    monthlyExpenseLimit: Number(db.monthlyExpenseLimit || 0),
-    plannedExpenses: db.plannedExpenses || [],
-    expenseTemplates: db.expenseTemplates || [],
-    openingMonth: db.openingMonth || monthNow(),
-    congregationOpeningBalance: Number(db.congregationOpeningBalance || 0),
-    betelOpeningBalance: Number(db.betelOpeningBalance || 0),
-    lastActiveMonth: db.lastActiveMonth || monthNow(),
-    uiPreferences: getUiPrefs()
+    permanentDocs: sourceDb.permanentDocs || [],
+    resolutions: sourceDb.resolutions || [],
+    monthlyExpenseLimit: Number(sourceDb.monthlyExpenseLimit || 0),
+    plannedExpenses: sourceDb.plannedExpenses || [],
+    expenseTemplates: sourceDb.expenseTemplates || [],
+    openingMonth: sourceDb.openingMonth || monthNow(),
+    congregationOpeningBalance: Number(sourceDb.congregationOpeningBalance || 0),
+    betelOpeningBalance: Number(sourceDb.betelOpeningBalance || 0),
+    lastActiveMonth: sourceDb.lastActiveMonth || monthNow(),
+    uiPreferences: sourceDb === db ? getUiPrefs() : (sourceDb.uiPreferences || getDefaultUiPreferences())
   };
 }
 
-function markMonthDirty(monthKey) {
-  if (/^\d{4}-\d{2}$/.test(monthKey || '')) {
-    dirtyMonths.add(monthKey);
-    deletedMonths.delete(monthKey);
+function overlayPendingOnto(targetDb, pendingDb) {
+  if (!pendingDb || !hasPendingSync()) return;
+  new Set([...dirtyMonths, ...deletedMonths]).forEach(monthKey => {
+    applyMonthSlice(targetDb, monthKey, extractMonthSlice(pendingDb, monthKey));
+  });
+  if (generalDataDirty) {
+    const general = buildGeneralPayload(pendingDb);
+    Object.keys(general).forEach(field => { targetDb[field] = general[field]; });
   }
+}
+
+function readPendingBackupDb(uid) {
+  if (pendingBackupStale && dbOwnerUid === uid) return db;
+  try {
+    const cached = localStorage.getItem(getLocalBackupKey(uid));
+    if (cached) return normalizeDb(JSON.parse(cached));
+  } catch (_) {}
+  return dbOwnerUid === uid ? db : null;
+}
+
+function markMonthDirty(monthKey) {
+  if (!/^\d{4}-\d{2}$/.test(monthKey || '')) return;
+  const uid = currentPendingUid();
+  if (uid) ensurePendingOwner(uid);
+  dirtyMonths.add(monthKey);
+  deletedMonths.delete(monthKey);
+  if (uid && pendingOwnerUid === uid) persistPendingState(uid);
 }
 
 async function ensureMonthLoaded(monthKey) {
   if (!firestore || !currentUser || !/^\d{4}-\d{2}$/.test(monthKey || '')) return;
+  const uid = currentUser.uid;
+  /* Mês com alteração pendente nunca é sobrescrito pelo que está na
+     nuvem: vale o que está guardado neste aparelho até subir. */
+  if (pendingOwnerUid === uid && (dirtyMonths.has(monthKey) || deletedMonths.has(monthKey))) return;
   try {
-    const mDocRef = doc(firestore, 'contas_congregacao', currentUser.uid, 'anexos_por_mes', monthKey);
+    const mDocRef = doc(firestore, 'contas_congregacao', uid, 'anexos_por_mes', monthKey);
     const snap = await getDoc(mDocRef);
+    if (!currentUser || currentUser.uid !== uid) return;
+    if (pendingOwnerUid === uid && (dirtyMonths.has(monthKey) || deletedMonths.has(monthKey))) return;
     if (snap.exists()) {
-      const data = snap.data() || {};
-      const mTxs = Array.isArray(data.transactions) ? data.transactions : [];
-      const mDocs = Array.isArray(data.currentDocs) ? data.currentDocs.map(d => ({
-        ...d,
-        startMonth: d.startMonth || d.month || monthKey,
-        endMonth: d.endMonth || d.startMonth || d.month || monthKey,
-        month: d.month || monthKey
-      })) : [];
-      const mPrep = Array.isArray(data.monthlyPrepDocs) ? data.monthlyPrepDocs.map(d => ({ ...d, month: d.month || monthKey })) : [];
-      if (data.monthlyPrintedItems && typeof data.monthlyPrintedItems === 'object') { db.monthlyPrintedItems[monthKey] = data.monthlyPrintedItems; }
-      db.transactions = (db.transactions || []).filter(x => getMonthKeyFromTx(x) !== monthKey).concat(mTxs);
-      db.currentDocs = (db.currentDocs || []).filter(d => getMonthKeyFromDoc(d) !== monthKey).concat(mDocs);
-      db.monthlyPrepDocs = (db.monthlyPrepDocs || []).filter(d => d.month !== monthKey).concat(mPrep);
+      applyMonthSlice(db, monthKey, normalizeCloudMonthPayload(monthKey, snap.data() || {}));
     }
   } catch (err) {
     console.warn('Não foi possível carregar mês específico:', monthKey, err);
@@ -4432,40 +4648,51 @@ async function ensureMonthLoaded(monthKey) {
 
 async function loadCloudData(user) {
   updateDriveRingStatus(isDriveTokenValid() ? 'yellow' : 'red', 'Carregando dados...');
-  dirtyMonths = new Set();
-  deletedMonths = new Set();
   if (!firestore || !user) {
     syncMonthUI(db.lastActiveMonth || monthNow());
     refreshUI();
     return;
   }
+  if (currentUser && currentUser.uid !== user.uid) return;
+  /* Pendência guardada deste uid (e só dele) entra na memória; o
+     conteúdo dela vem do backup local chaveado pelo mesmo uid. */
+  loadPersistedPendingForUid(user.uid);
+  const pendingDb = hasPendingSync() ? readPendingBackupDb(user.uid) : null;
+  let cloudDb = null;
+  const cloudSnapshot = { months: new Map(), general: null };
   const userDocRef = doc(firestore, 'contas_congregacao', user.uid);
   try {
     const snap = await getDoc(userDocRef);
+    if (currentUser && currentUser.uid !== user.uid) return;
     if (snap.exists()) {
       const rootData = snap.data() || {};
       if (rootData.payload) {
-        const legacyDb = normalizeDb(rootData.payload);
-        db = legacyDb;
+        cloudDb = normalizeDb(rootData.payload);
+        overlayPendingOnto(cloudDb, pendingDb);
         const allMonths = new Set([
-          db.lastActiveMonth || monthNow(),
-          ...db.transactions.map(getMonthKeyFromTx),
-          ...db.currentDocs.map(getMonthKeyFromDoc)
+          cloudDb.lastActiveMonth || monthNow(),
+          ...cloudDb.transactions.map(tx => getMonthKeyFromTx(tx, cloudDb)),
+          ...cloudDb.currentDocs.map(d => getMonthKeyFromDoc(d, cloudDb)),
+          ...dirtyMonths
         ]);
         for (const mk of allMonths) {
           if (/^\d{4}-\d{2}$/.test(mk)) {
-            await setDoc(doc(firestore, 'contas_congregacao', user.uid, 'anexos_por_mes', mk), buildMonthPayload(mk));
+            const payload = buildMonthPayload(mk, cloudDb);
+            await setDoc(doc(firestore, 'contas_congregacao', user.uid, 'anexos_por_mes', mk), payload);
+            cloudSnapshot.months.set(mk, normalizeCloudMonthPayload(mk, payload));
           }
         }
         await setDoc(userDocRef, {
           email: user.email || '',
           displayName: user.displayName || '',
           updatedAt: new Date().toISOString(),
-          general: buildGeneralPayload()
+          general: buildGeneralPayload(cloudDb)
         });
+        cloudSnapshot.general = buildGeneralPayload(cloudDb);
       } else {
         const gen = rootData.general || {};
-        db = normalizeDb({
+        cloudSnapshot.general = gen;
+        cloudDb = normalizeDb({
           ...gen,
           transactions: [],
           currentDocs: [],
@@ -4479,43 +4706,44 @@ async function loadCloudData(user) {
         monthsSnap.forEach(mDoc => {
           const mData = mDoc.data() || {};
           const mk = mData.month || mDoc.id;
-          if (Array.isArray(mData.transactions)) loadedTxs.push(...mData.transactions);
-          if (Array.isArray(mData.currentDocs)) {
-            loadedCurrentDocs.push(...mData.currentDocs.map(d => ({
-              ...d,
-              startMonth: d.startMonth || d.month || mk,
-              endMonth: d.endMonth || d.startMonth || d.month || mk,
-              month: d.month || mk
-            })));
-          }
-          if (Array.isArray(mData.monthlyPrepDocs)) {
-            loadedPrepDocs.push(...mData.monthlyPrepDocs.map(d => ({ ...d, month: d.month || mk })));
-          }
-          if (mData.monthlyPrintedItems && typeof mData.monthlyPrintedItems === 'object') {
-            db.monthlyPrintedItems[mk] = mData.monthlyPrintedItems;
-          }
+          const payload = normalizeCloudMonthPayload(mk, mData);
+          cloudSnapshot.months.set(mk, payload);
+          loadedTxs.push(...payload.transactions);
+          loadedCurrentDocs.push(...payload.currentDocs);
+          loadedPrepDocs.push(...payload.monthlyPrepDocs);
+          cloudDb.monthlyPrintedItems[mk] = payload.monthlyPrintedItems;
         });
-        db.transactions = loadedTxs;
-        db.currentDocs = loadedCurrentDocs;
-        db.monthlyPrepDocs = loadedPrepDocs;
+        cloudDb.transactions = loadedTxs;
+        cloudDb.currentDocs = loadedCurrentDocs;
+        cloudDb.monthlyPrepDocs = loadedPrepDocs;
+        /* Baixar da nuvem nunca sobrescreve alteração pendente: o mês
+           (e os dados gerais) pendente volta por cima do que baixou. */
+        overlayPendingOnto(cloudDb, pendingDb);
       }
     } else {
       const legacyRaw = localStorage.getItem('contasCongregacao_v1');
       if (legacyRaw) {
-        try { db = normalizeDb(JSON.parse(legacyRaw)); } catch (e) { db = createEmptyDb(); }
+        try { cloudDb = normalizeDb(JSON.parse(legacyRaw)); } catch (e) { cloudDb = createEmptyDb(); }
       } else {
-        db = createEmptyDb();
+        cloudDb = createEmptyDb();
       }
+      overlayPendingOnto(cloudDb, pendingDb);
       await setDoc(userDocRef, {
         email: user.email || '',
         displayName: user.displayName || '',
         updatedAt: new Date().toISOString(),
-        general: buildGeneralPayload()
+        general: buildGeneralPayload(cloudDb)
       });
-      const activeM = db.lastActiveMonth || monthNow();
-      await setDoc(doc(firestore, 'contas_congregacao', user.uid, 'anexos_por_mes', activeM), buildMonthPayload(activeM));
+      cloudSnapshot.general = buildGeneralPayload(cloudDb);
+      const activeM = cloudDb.lastActiveMonth || monthNow();
+      const payload = buildMonthPayload(activeM, cloudDb);
+      await setDoc(doc(firestore, 'contas_congregacao', user.uid, 'anexos_por_mes', activeM), payload);
+      cloudSnapshot.months.set(activeM, normalizeCloudMonthPayload(activeM, payload));
     }
-    try { localStorage.setItem(getLocalBackupKey(user.uid), JSON.stringify(db)); } catch (e) {}
+    if (currentUser && currentUser.uid !== user.uid) return;
+    db = cloudDb;
+    dbOwnerUid = user.uid;
+    persistPendingState(user.uid);
     syncMonthUI(db.lastActiveMonth || monthNow());
     updateDriveRingStatus(isDriveTokenValid() ? 'green' : 'red');
   } catch (err) {
@@ -4523,67 +4751,102 @@ async function loadCloudData(user) {
     const cached = localStorage.getItem(getLocalBackupKey(user.uid));
     let usedCache = false;
     if (cached) {
-      try { db = normalizeDb(JSON.parse(cached)); usedCache = true; } catch (e) {}
+      try {
+        db = normalizeDb(JSON.parse(cached));
+        dbOwnerUid = user.uid;
+        usedCache = true;
+      } catch (e) {}
     }
     syncMonthUI(db.lastActiveMonth || monthNow());
     updateDriveRingStatus('red', 'Erro ao carregar dados');
     if (!usedCache) {
       alert('Não foi possível carregar os dados do Firestore. Verifique se o Firestore Database foi criado e se as regras permitem acesso ao usuário autenticado.');
     }
+    refreshUI();
+    return;
   }
   refreshUI();
+  /* Compara a pendência com o que acabou de baixar e reenvia só o que
+     ainda não está na nuvem. */
+  await flushPendingSync(user, cloudSnapshot);
 }
 
 async function save(targetMonths = null) {
   refreshUI();
-  if (!currentUser || !firestore) return;
-
-  try { localStorage.setItem(getLocalBackupKey(currentUser.uid), JSON.stringify(db)); } catch (e) {}
+  const uid = currentPendingUid();
+  const explicitMonths = Array.isArray(targetMonths)
+    ? targetMonths
+    : (typeof targetMonths === 'string' && targetMonths ? [targetMonths] : []);
+  if (uid) {
+    if (dbOwnerUid && dbOwnerUid !== uid) return;
+    if (!ensurePendingOwner(uid)) return;
+    explicitMonths.forEach(mk => {
+      if (/^\d{4}-\d{2}$/.test(mk || '')) {
+        dirtyMonths.add(mk);
+        deletedMonths.delete(mk);
+      }
+    });
+    /* Pendência + backup gravados antes de qualquer tentativa de nuvem
+       (e mesmo sem sessão): fechar/recarregar não perde a alteração. */
+    persistPendingState(uid);
+  }
+  if (!currentUser || !firestore) {
+    if (uid && hasPendingSync()) {
+      showSaveErrorBar('⚠️ Alteração guardada neste aparelho. Vou sincronizar assim que a conta reconectar.');
+    }
+    return;
+  }
+  if (pendingOwnerUid !== currentUser.uid) return;
 
   if (isDriveTokenValid()) {
     updateDriveRingStatus('yellow', 'Sincronizando dados...');
   }
 
   /* Cada documento (mês e dados gerais) salva separado: se um falhar,
-     os outros continuam, o que falhou fica marcado como pendente pra
-     tentar de novo no próximo salvamento, e o aviso mostra o motivo
+     os outros continuam, o que falhou fica marcado como pendente
+     (gravado no aparelho) pra tentar de novo no próximo salvamento,
+     na volta da internet ou ao reabrir, e o aviso mostra o motivo
      real em vez de um alerta genérico de conexão. */
   const failures = [];
   let savedSomething = false;
 
-  const monthsToSave = new Set(dirtyMonths);
-  if (Array.isArray(targetMonths)) targetMonths.forEach(mk => monthsToSave.add(mk));
-  else if (typeof targetMonths === 'string' && targetMonths) monthsToSave.add(targetMonths);
-  if (!monthsToSave.size) {
-    monthsToSave.add(document.getElementById('monthView')?.value || db.lastActiveMonth || monthNow());
-  }
+  const monthsToSave = new Set([...dirtyMonths, ...deletedMonths]);
 
   for (const mk of monthsToSave) {
     if (!/^\d{4}-\d{2}$/.test(mk)) continue;
+    const monthPayload = sanitizeForFirestore(buildMonthPayload(mk));
+    const monthSignature = monthPayloadSignature(monthPayload);
+    const hasAnyItem = monthPayload.transactions.length > 0 || monthPayload.currentDocs.length > 0 || monthPayload.monthlyPrepDocs.length > 0 || Object.keys(monthPayload.monthlyPrintedItems || {}).length > 0;
+    const deletingMonth = !hasAnyItem && deletedMonths.has(mk);
     try {
-      const monthPayload = sanitizeForFirestore(buildMonthPayload(mk));
-      const hasAnyItem = monthPayload.transactions.length > 0 || monthPayload.currentDocs.length > 0 || monthPayload.monthlyPrepDocs.length > 0 || Object.keys(monthPayload.monthlyPrintedItems || {}).length > 0;
       const mDocRef = doc(firestore, 'contas_congregacao', currentUser.uid, 'anexos_por_mes', mk);
-      if (!hasAnyItem && deletedMonths.has(mk)) {
+      if (deletingMonth) {
         await deleteDoc(mDocRef);
       } else {
         const serializedMonthSize = new TextEncoder().encode(JSON.stringify(monthPayload)).length;
         if (serializedMonthSize > 950000) {
           failures.push(`mês ${formatMonthLabel(mk)} perto do limite de 1 MB do banco — use "Apagar anexos do mês" após imprimir`);
+          dirtyMonths.add(mk);
+          persistPendingState(uid);
           continue;
         }
         await setDocWithRetry(mDocRef, monthPayload);
       }
-      dirtyMonths.delete(mk);
-      deletedMonths.delete(mk);
+      /* Só limpa a pendência se o mês não mudou de novo durante o envio. */
+      if (monthPayloadSignature(buildMonthPayload(mk)) === monthSignature) {
+        dirtyMonths.delete(mk);
+        deletedMonths.delete(mk);
+      }
       savedSomething = true;
     } catch (err) {
       console.error(`Erro ao salvar o mês ${mk} no Firestore:`, err);
       failures.push(`mês ${formatMonthLabel(mk)} (${describeSaveError(err)})`);
-      /* dirtyMonths mantém o mês: tenta de novo no próximo salvamento. */
+      if (!deletingMonth) dirtyMonths.add(mk);
     }
+    persistPendingState(uid);
   }
 
+  const generalSignature = generalPayloadSignature(buildGeneralPayload());
   try {
     const userDocRef = doc(firestore, 'contas_congregacao', currentUser.uid);
     const generalPayload = sanitizeForFirestore({
@@ -4598,7 +4861,9 @@ async function save(targetMonths = null) {
       failures.push('dados gerais perto do limite de 1 MB do banco');
     } else {
       await setDocWithRetry(userDocRef, generalPayload, { merge: true });
-      generalDataDirty = false;
+      if (generalPayloadSignature(buildGeneralPayload()) === generalSignature) {
+        generalDataDirty = false;
+      }
       savedSomething = true;
     }
   } catch (err) {
@@ -4606,16 +4871,138 @@ async function save(targetMonths = null) {
     console.error('Erro ao salvar os dados gerais no Firestore:', err);
     failures.push(`dados gerais (${describeSaveError(err)})`);
   }
+  persistPendingState(uid);
 
-  if (!failures.length) {
+  if (!failures.length && !hasPendingSync()) {
     showSaveErrorBar('');
     updateDriveRingStatus(isDriveTokenValid() ? 'green' : 'red');
+  } else if (!failures.length) {
+    updateDriveRingStatus('yellow', 'Alteração guardada neste aparelho, aguardando sincronização');
+    showSaveErrorBar('⚠️ Alteração guardada neste aparelho. Vou sincronizar assim que der.');
   } else if (savedSomething) {
     updateDriveRingStatus('yellow', 'Parte dos dados não sincronizou');
-    showSaveErrorBar(`⚠️ Quase tudo salvou, mas uma parte ainda não sincronizou: ${failures.join('; ')}. Vou tentar de novo no próximo salvamento — se continuar, me manda esta mensagem.`);
+    showSaveErrorBar(`⚠️ Quase tudo salvou, mas uma parte ainda não sincronizou: ${failures.join('; ')}. Está guardado neste aparelho e tento de novo no próximo salvamento ou ao reabrir — se continuar, me manda esta mensagem.`);
   } else {
     updateDriveRingStatus('red', 'Falha ao salvar dados');
-    showSaveErrorBar(`⚠️ Não consegui salvar na nuvem agora: ${failures.join('; ')}. Os dados estão guardados neste aparelho e tento de novo no próximo salvamento — se continuar, me manda esta mensagem.`);
+    showSaveErrorBar(`⚠️ Não consegui salvar na nuvem agora: ${failures.join('; ')}. Os dados estão guardados neste aparelho e tento de novo no próximo salvamento ou ao reabrir — se continuar, me manda esta mensagem.`);
+  }
+}
+
+/* Reenvia a pendência guardada comparando com a nuvem antes de
+   escrever: o que já está igual lá (ex.: subiu, mas o aplicativo
+   fechou antes de limpar a pendência) só limpa a marca, sem
+   sobrescrever nada. O que difere é enviado e só então a pendência
+   daquele mês/dados gerais é apagada do aparelho. */
+async function flushPendingSync(user, cloudSnapshot = null) {
+  if (!user || !firestore || !hasPendingSync()) return;
+  if (pendingOwnerUid !== user.uid) return;
+  if (dbOwnerUid && dbOwnerUid !== user.uid) return;
+  const failures = [];
+  let savedSomething = false;
+
+  const monthsToFlush = new Set([...dirtyMonths, ...deletedMonths]);
+  for (const mk of monthsToFlush) {
+    if (currentUser && currentUser.uid !== user.uid) return;
+    const monthPayload = sanitizeForFirestore(buildMonthPayload(mk));
+    const monthSignature = monthPayloadSignature(monthPayload);
+    const hasAnyItem = monthPayload.transactions.length > 0 || monthPayload.currentDocs.length > 0 || monthPayload.monthlyPrepDocs.length > 0 || Object.keys(monthPayload.monthlyPrintedItems || {}).length > 0;
+    const deletingMonth = !hasAnyItem && deletedMonths.has(mk);
+    try {
+      let cloudPayload = null;
+      if (cloudSnapshot) {
+        cloudPayload = cloudSnapshot.months.get(mk) || null;
+      } else {
+        const snap = await getDoc(doc(firestore, 'contas_congregacao', user.uid, 'anexos_por_mes', mk));
+        cloudPayload = snap.exists() ? normalizeCloudMonthPayload(mk, snap.data() || {}) : null;
+      }
+      if (cloudPayload && monthPayloadSignature(cloudPayload) === monthSignature) {
+        if (monthPayloadSignature(buildMonthPayload(mk)) === monthSignature) {
+          dirtyMonths.delete(mk);
+          deletedMonths.delete(mk);
+        }
+        persistPendingState(user.uid);
+        continue;
+      }
+      const mDocRef = doc(firestore, 'contas_congregacao', user.uid, 'anexos_por_mes', mk);
+      if (deletingMonth) {
+        if (cloudPayload) await deleteDoc(mDocRef);
+      } else {
+        const serializedMonthSize = new TextEncoder().encode(JSON.stringify(monthPayload)).length;
+        if (serializedMonthSize > 950000) {
+          failures.push(`mês ${formatMonthLabel(mk)} perto do limite de 1 MB do banco — use "Apagar anexos do mês" após imprimir`);
+          dirtyMonths.add(mk);
+          persistPendingState(user.uid);
+          continue;
+        }
+        await setDocWithRetry(mDocRef, monthPayload);
+      }
+      savedSomething = true;
+      if (monthPayloadSignature(buildMonthPayload(mk)) === monthSignature) {
+        dirtyMonths.delete(mk);
+        deletedMonths.delete(mk);
+      }
+    } catch (err) {
+      console.error(`Erro ao reenviar o mês pendente ${mk} no Firestore:`, err);
+      failures.push(`mês ${formatMonthLabel(mk)} (${describeSaveError(err)})`);
+      if (!deletingMonth) dirtyMonths.add(mk);
+    }
+    persistPendingState(user.uid);
+  }
+
+  if (generalDataDirty) {
+    if (currentUser && currentUser.uid !== user.uid) return;
+    const localGeneral = buildGeneralPayload();
+    const generalSignature = generalPayloadSignature(localGeneral);
+    try {
+      let cloudGeneral = null;
+      if (cloudSnapshot) {
+        cloudGeneral = cloudSnapshot.general;
+      } else {
+        const snap = await getDoc(doc(firestore, 'contas_congregacao', user.uid));
+        cloudGeneral = snap.exists() ? (snap.data()?.general || {}) : null;
+      }
+      if (cloudGeneral && generalPayloadSignature(cloudGeneral) === generalSignature) {
+        if (generalPayloadSignature(buildGeneralPayload()) === generalSignature) {
+          generalDataDirty = false;
+        }
+        persistPendingState(user.uid);
+      } else {
+        const generalPayload = sanitizeForFirestore({
+          email: user.email || '',
+          displayName: user.displayName || '',
+          updatedAt: new Date().toISOString(),
+          general: localGeneral
+        });
+        const serializedGeneralSize = new TextEncoder().encode(JSON.stringify(generalPayload)).length;
+        if (serializedGeneralSize > 950000) {
+          failures.push('dados gerais perto do limite de 1 MB do banco');
+        } else {
+          await setDocWithRetry(doc(firestore, 'contas_congregacao', user.uid), generalPayload, { merge: true });
+          savedSomething = true;
+          if (generalPayloadSignature(buildGeneralPayload()) === generalSignature) {
+            generalDataDirty = false;
+          }
+        }
+      }
+    } catch (err) {
+      console.error('Erro ao reenviar os dados gerais pendentes no Firestore:', err);
+      failures.push(`dados gerais (${describeSaveError(err)})`);
+    }
+    persistPendingState(user.uid);
+  }
+
+  if (!failures.length && !hasPendingSync()) {
+    showSaveErrorBar('');
+    updateDriveRingStatus(isDriveTokenValid() ? 'green' : 'red');
+  } else if (!failures.length) {
+    updateDriveRingStatus('yellow', 'Alteração guardada neste aparelho, aguardando sincronização');
+    showSaveErrorBar('⚠️ Alteração guardada neste aparelho. Vou sincronizar assim que der.');
+  } else if (savedSomething) {
+    updateDriveRingStatus('yellow', 'Parte dos dados não sincronizou');
+    showSaveErrorBar(`⚠️ Quase tudo salvou, mas uma parte ainda não sincronizou: ${failures.join('; ')}. Está guardado neste aparelho e tento de novo ao reabrir ou quando a internet voltar — se continuar, me manda esta mensagem.`);
+  } else {
+    updateDriveRingStatus('red', 'Falha ao salvar dados');
+    showSaveErrorBar(`⚠️ Não consegui sincronizar a alteração guardada neste aparelho: ${failures.join('; ')}. Ela continua guardada aqui e tento de novo ao reabrir ou quando a internet voltar — se continuar, me manda esta mensagem.`);
   }
 }
 
@@ -4642,6 +5029,8 @@ function refreshUI() {
     const cached = localStorage.getItem(getLocalBackupKey(boot.uid));
     if (!cached) return;
     db = normalizeDb(JSON.parse(cached));
+    dbOwnerUid = boot.uid;
+    loadPersistedPendingForUid(boot.uid);
     bootCacheUid = boot.uid;
     bootCacheActive = true;
     document.getElementById('userName').textContent = boot.displayName || 'Conta Google';
@@ -4663,6 +5052,9 @@ function refreshUI() {
     syncMonthUI(db.lastActiveMonth || monthNow());
     refreshUI();
     syncReconnectBar();
+    if (hasPendingSync()) {
+      showSaveErrorBar('⚠️ Há alteração guardada neste aparelho aguardando sincronização. Vou enviar assim que a conta reconectar.');
+    }
   } catch (_) {}
 })();
 
@@ -4707,19 +5099,28 @@ if (!isFirebaseConfigured) {
 
     onAuthStateChanged(auth, async (user) => {
       if (user) {
-        if (bootCacheActive && bootCacheUid && bootCacheUid !== user.uid) {
-          // Outro usuário neste aparelho: nunca mostrar dados do anterior.
-          clearDriveTokenSession(bootCacheUid);
-          clearLocalCacheForUid(bootCacheUid);
+        const previousUid = (bootCacheActive && bootCacheUid && bootCacheUid !== user.uid)
+          ? bootCacheUid
+          : (currentUser && currentUser.uid !== user.uid ? currentUser.uid : '');
+        if (previousUid) {
+          /* Outro usuário neste aparelho: nunca mostrar nem enviar dados
+             do anterior. A pendência não enviada dele fica guardada,
+             chaveada pelo uid dele, pra quando ele voltar. */
+          if (pendingOwnerUid === previousUid) persistPendingState(previousUid);
+          clearDriveTokenSession(previousUid);
+          clearLocalCacheForUid(previousUid);
+          clearInMemoryPending();
           driveFolderId = '';
           driveMonthFolderCache.clear();
           driveAssetCache.clear();
           pdfRenderedPagesCache.clear();
           db = createEmptyDb();
+          dbOwnerUid = '';
         }
         bootCacheActive = false;
         bootCacheUid = user.uid;
         currentUser = user;
+        dbOwnerUid = user.uid;
         saveBootCache(user);
         provider.setCustomParameters({ login_hint: user.email || '' });
         restoreDriveTokenSession(user.uid);
@@ -4764,21 +5165,29 @@ if (!isFirebaseConfigured) {
         syncDriveInBackground({ forceReorganize: false });
       } else {
         const prevUid = currentUser?.uid || null;
+        const cacheUid = prevUid || (explicitLogout ? bootCacheUid : null);
         currentUser = null;
-        if (explicitLogout || prevUid) {
-          clearLocalCacheForUid(prevUid || bootCacheUid);
+        if (cacheUid) {
+          /* Sair não apaga pendência ainda não enviada: ela fica
+             guardada por uid e é reenviada quando a conta voltar.
+             clearLocalCacheForUid só apaga backup/pendência se não
+             houver nada pendente. */
+          if (pendingOwnerUid === cacheUid) persistPendingState(cacheUid);
+          clearLocalCacheForUid(cacheUid);
           idbAssetCache.clear();
         }
         explicitLogout = false;
         bootCacheActive = false;
         bootCacheUid = '';
-        clearDriveTokenSession(prevUid);
+        clearDriveTokenSession(cacheUid || prevUid);
+        clearInMemoryPending();
         driveFolderId = '';
         driveMonthFolderCache.clear();
         driveAssetCache.clear();
         pdfRenderedPagesCache.clear();
         printSelectedMonth = '';
         db = createEmptyDb();
+        dbOwnerUid = '';
         appShell.classList.add('hidden');
         authScreen.classList.remove('hidden');
         googleLoginBtn.disabled = false;
@@ -4825,9 +5234,38 @@ document.getElementById('logoutBtn').onclick = async () => {
   closeMenuDropdown();
   backLayerStack.length = 0;
   explicitLogout = true;
-  clearLocalCacheForUid(currentUser?.uid || bootCacheUid);
-  idbAssetCache.clear();
+  const uid = currentUser?.uid || bootCacheUid || '';
+  /* Grava pendência + backup antes de sair; sair não apaga alteração
+     ainda não enviada (ela é reenviada quando esta conta voltar). */
+  if (uid && pendingOwnerUid === uid) persistPendingState(uid);
   await signOut(auth);
+  /* Se não havia sessão do Firebase (só cache de abertura), o
+     onAuthStateChanged pode não disparar: limpa a tela aqui, sem
+     apagar pendência não enviada (clearLocalCacheForUid preserva). */
+  if (!currentUser && bootCacheActive) {
+    explicitLogout = false;
+    if (uid) {
+      clearLocalCacheForUid(uid);
+      clearDriveTokenSession(uid);
+    }
+    idbAssetCache.clear();
+    clearInMemoryPending();
+    bootCacheActive = false;
+    bootCacheUid = '';
+    driveFolderId = '';
+    driveMonthFolderCache.clear();
+    driveAssetCache.clear();
+    pdfRenderedPagesCache.clear();
+    printSelectedMonth = '';
+    db = createEmptyDb();
+    dbOwnerUid = '';
+    appShell.classList.add('hidden');
+    authScreen.classList.remove('hidden');
+    googleLoginBtn.disabled = false;
+    authStatus.textContent = 'Faça login para acessar as contas.';
+    updateDriveRingStatus('red');
+    syncReconnectBar();
+  }
 };
 
 window.toggleSettingsAcc = function(accId) {
