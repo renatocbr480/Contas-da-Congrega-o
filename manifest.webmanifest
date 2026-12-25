@@ -1,11 +1,11 @@
 {
-  "name": "Contas da Congregação",
-  "short_name": "Contas",
+  "name": "Contas Genuss",
+  "short_name": "Contas Genuss",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",
-  "background_color": "#5b3a8e",
-  "theme_color": "#5b3a8e",
+  "background_color": "#e8e8e8",
+  "theme_color": "#e8e8e8",
   "icons": [
     {
       "src": "icon.svg",
