@@ -810,6 +810,11 @@ main{
 }
 .view{display:none}
 .view.active{display:block}
+.rt-dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-left:8px;vertical-align:middle;background:#94a3b8}
+.rt-dot.rt-green{background:#22c55e;animation:rtPulse 1.6s ease-in-out infinite}
+.rt-dot.rt-yellow{background:#eab308;animation:rtPulse 1s ease-in-out infinite}
+.rt-dot.rt-red{background:#ef4444}
+@keyframes rtPulse{0%,100%{opacity:1}50%{opacity:.35}}
 .page-title{font-size:23px;margin:0 0 4px}
 .sub{color:var(--muted);margin:0 0 14px;font-size:13.5px}
 .panel{background:white;border:1px solid var(--line);border-radius:14px;padding:15px 16px;margin:11px 0;box-shadow:0 2px 8px #0f172a08}
@@ -2349,7 +2354,7 @@ input.ocr-filled{background:#fff7ed !important;border-color:#f59e0b !important;b
     <div id="saveErrorBar" class="save-error-bar hidden" role="status"><span id="saveErrorText"></span><button type="button" class="secondary" onclick="document.getElementById('saveErrorBar').classList.add('hidden')">Fechar</button></div>
     <!-- ABA CONTAS -->
     <section id="contas" class="view active">
-      <h1 class="page-title">Contas</h1>
+      <h1 class="page-title">Contas<span id="rtDot" class="rt-dot" title="Sincronização em tempo real: desligada"></span></h1><!-- tempo-real-v1 -->
 
       <!-- BLOCO SEPARADO E CENTRALIZADO DO MÊS CONSULTADO -->
       <div class="month-hero-panel">
@@ -2802,7 +2807,8 @@ import {
   getDoc,
   getDocs,
   setDoc,
-  deleteDoc
+  deleteDoc,
+  onSnapshot
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 if (window.pdfjsLib) {
@@ -3204,7 +3210,7 @@ async function saveUiPreferencesOnly() {
   if (dbOwnerUid && dbOwnerUid !== currentUser.uid) return;
   const generalSignature = generalPayloadSignature(buildGeneralPayload());
   try {
-    const userDocRef = doc(firestore, 'contas_congregacao', currentUser.uid);
+    const userDocRef = generalDocRef(currentUser);
     await setDocWithRetry(userDocRef, sanitizeForFirestore({
       email: currentUser.email || '',
       displayName: currentUser.displayName || '',
@@ -3269,6 +3275,48 @@ let app = null;
 let auth = null;
 let firestore = null;
 let provider = null;
+
+
+/* tempo-real-v1 — sincronização compartilhada (24/12/2026).
+   Dados compartilhados em contasCongregacao/equipe (geral) e
+   contasCongregacao/equipe/meses/{AAAA-MM}. O caminho antigo
+   contas_congregacao/{uid}/... fica intacto como backup e é a fonte
+   da migração na primeira abertura. Foto/anexo continua no Drive. */
+const CONTAS_TEAM_EMAILS = ['renatocbr480@gmail.com'];
+let useSharedData = false;
+let rtUnsubscribers = [];
+function isContasTeamUser(user) {
+  return Boolean(user && user.emailVerified !== false
+    && CONTAS_TEAM_EMAILS.includes(String(user.email || '').toLowerCase()));
+}
+function setRtDot(state, title) {
+  const dot = document.getElementById('rtDot');
+  if (!dot) return;
+  dot.classList.remove('rt-green', 'rt-yellow', 'rt-red');
+  if (state === 'green') dot.classList.add('rt-green');
+  else if (state === 'yellow') dot.classList.add('rt-yellow');
+  else if (state === 'red') dot.classList.add('rt-red');
+  dot.title = title || 'Sincronização em tempo real';
+}
+function generalDocRef(user) {
+  return useSharedData
+    ? doc(firestore, 'contasCongregacao', 'equipe')
+    : generalDocRef(user);
+}
+function monthDocRef(uid, monthKey) {
+  return useSharedData
+    ? doc(firestore, 'contasCongregacao', 'equipe', 'meses', monthKey)
+    : monthDocRef(uid, monthKey);
+}
+function monthsCollectionRef(user) {
+  return useSharedData
+    ? collection(firestore, 'contasCongregacao', 'equipe', 'meses')
+    : monthsCollectionRef(user);
+}
+function stopRealtimeSync() {
+  rtUnsubscribers.forEach(fn => { try { fn(); } catch (_) {} });
+  rtUnsubscribers = [];
+}
 
 let currentUser = null;
 let driveAccessToken = '';
@@ -4634,7 +4682,7 @@ async function ensureMonthLoaded(monthKey) {
      nuvem: vale o que está guardado neste aparelho até subir. */
   if (pendingOwnerUid === uid && (dirtyMonths.has(monthKey) || deletedMonths.has(monthKey))) return;
   try {
-    const mDocRef = doc(firestore, 'contas_congregacao', uid, 'anexos_por_mes', monthKey);
+    const mDocRef = monthDocRef(uid, monthKey);
     const snap = await getDoc(mDocRef);
     if (!currentUser || currentUser.uid !== uid) return;
     if (pendingOwnerUid === uid && (dirtyMonths.has(monthKey) || deletedMonths.has(monthKey))) return;
@@ -4646,7 +4694,154 @@ async function ensureMonthLoaded(monthKey) {
   }
 }
 
+
+/* Migração legado -> compartilhado: copia geral + todos os meses do
+   db em memória (já com pendência local por cima) pro caminho novo.
+   O legado NÃO é apagado nem alterado aqui: fica como backup. */
+async function migrateLegacyToShared(user) {
+  const monthKeys = new Set([
+    db.lastActiveMonth || monthNow(),
+    ...(db.transactions || []).map(tx => getMonthKeyFromTx(tx, db)),
+    ...(db.currentDocs || []).map(d => getMonthKeyFromDoc(d, db)),
+    ...(db.monthlyPrepDocs || []).map(d => d.month),
+    ...Object.keys(db.monthlyPrintedItems || {})
+  ]);
+  for (const mk of monthKeys) {
+    if (!/^\d{4}-\d{2}$/.test(mk || '')) continue;
+    const payload = sanitizeForFirestore(buildMonthPayload(mk, db));
+    if (new TextEncoder().encode(JSON.stringify(payload)).length > 950000) continue;
+    await setDocWithRetry(monthDocRef(user.uid, mk), payload);
+  }
+  await setDocWithRetry(generalDocRef(user), sanitizeForFirestore({
+    email: user.email || '',
+    displayName: user.displayName || '',
+    updatedAt: new Date().toISOString(),
+    updatedBy: user.email || '',
+    migratedFromLegacyAt: new Date().toISOString(),
+    general: buildGeneralPayload(db)
+  }), { merge: true });
+}
+
+/* Meses que só existem no legado (ex.: lançamento feito num aparelho
+   antes da migração) entram no compartilhado sem duplicar: mês que
+   já existe no compartilhado não é tocado. */
+async function mergeMissingLegacyMonths(user) {
+  const sharedSnap = await getDocs(monthsCollectionRef(user));
+  const sharedMonths = new Set();
+  sharedSnap.forEach(d => sharedMonths.add(d.id));
+  const legacySnap = await getDocs(
+    collection(firestore, 'contas_congregacao', user.uid, 'anexos_por_mes'));
+  for (const legacyDoc of legacySnap.docs) {
+    const mk = legacyDoc.id;
+    if (!/^\d{4}-\d{2}$/.test(mk) || sharedMonths.has(mk)) continue;
+    const payload = normalizeCloudMonthPayload(mk, legacyDoc.data() || {});
+    const hasAny = payload.transactions.length || payload.currentDocs.length
+      || payload.monthlyPrepDocs.length
+      || Object.keys(payload.monthlyPrintedItems || {}).length;
+    if (!hasAny) continue;
+    await setDocWithRetry(monthDocRef(user.uid, mk),
+      sanitizeForFirestore({ ...payload, updatedAt: new Date().toISOString() }));
+  }
+  await setDocWithRetry(generalDocRef(user), {
+    migratedFromLegacyAt: new Date().toISOString()
+  }, { merge: true });
+}
+
+function startRealtimeSync(user) {
+  stopRealtimeSync();
+  if (!useSharedData || !firestore) { setRtDot('gray', 'Sincronização em tempo real: desligada'); return; }
+  setRtDot('yellow', 'Sincronização em tempo real: conectando...');
+  const onErr = (err) => {
+    console.warn('Tempo real:', err);
+    setRtDot('red', 'Sincronização em tempo real: erro (' + describeSaveError(err) + ')');
+    showSaveErrorBar('⚠️ Sincronização em tempo real com erro: ' + describeSaveError(err) + '. Os dados deste aparelho estão guardados; vou tentar de novo ao reabrir.');
+  };
+  rtUnsubscribers.push(onSnapshot(monthsCollectionRef(user), (snap) => {
+    if (!currentUser || currentUser.uid !== user.uid) return;
+    setRtDot('green', 'Sincronização em tempo real: ligada');
+    let changed = false;
+    snap.docChanges().forEach(change => {
+      const mk = change.doc.id;
+      if (!/^\d{4}-\d{2}$/.test(mk)) return;
+      /* Mês com alteração pendente neste aparelho não é sobrescrito. */
+      if (pendingOwnerUid === user.uid && (dirtyMonths.has(mk) || deletedMonths.has(mk))) return;
+      const remote = normalizeCloudMonthPayload(mk, change.doc.data() || {});
+      const local = normalizeCloudMonthPayload(mk, buildMonthPayload(mk));
+      if (monthPayloadSignature(remote) === monthPayloadSignature(local)) return;
+      applyMonthSlice(db, mk, change.type === 'removed'
+        ? { transactions: [], currentDocs: [], monthlyPrepDocs: [], monthlyPrintedItems: {} }
+        : remote);
+      changed = true;
+    });
+    if (changed) { persistPendingState(user.uid); refreshUI(); }
+  }, onErr));
+  rtUnsubscribers.push(onSnapshot(generalDocRef(user), (snap) => {
+    if (!currentUser || currentUser.uid !== user.uid) return;
+    setRtDot('green', 'Sincronização em tempo real: ligada');
+    if (!snap.exists() || generalDataDirty) return;
+    const remoteGeneral = (snap.data() || {}).general;
+    if (!remoteGeneral) return;
+    if (generalPayloadSignature(remoteGeneral) === generalPayloadSignature(buildGeneralPayload())) return;
+    /* Preferências de tela são de cada aparelho: não sobrescreve a daqui. */
+    const keepPrefs = getUiPrefs();
+    Object.keys(remoteGeneral).forEach(field => { db[field] = remoteGeneral[field]; });
+    db.uiPreferences = keepPrefs;
+    persistPendingState(user.uid);
+    refreshUI();
+  }, onErr));
+}
+
 async function loadCloudData(user) {
+  if (!firestore || !user || !isContasTeamUser(user)) {
+    useSharedData = false;
+    setRtDot('gray', 'Sincronização em tempo real: desligada');
+    return loadCloudDataFromCurrentPath(user);
+  }
+  setRtDot('yellow', 'Sincronização em tempo real: conectando...');
+  let sharedSnap = null;
+  try {
+    useSharedData = true;
+    sharedSnap = await getDoc(generalDocRef(user));
+  } catch (err) {
+    /* Regras novas ainda não publicadas (ou sem permissão): volta pro
+       caminho antigo, que continua funcionando, e avisa o motivo. */
+    console.warn('Caminho compartilhado indisponível:', err);
+    useSharedData = false;
+    setRtDot('red', 'Sincronização em tempo real: erro (' + describeSaveError(err) + ')');
+    await loadCloudDataFromCurrentPath(user);
+    showSaveErrorBar('⚠️ Tempo real ainda não ligou (' + describeSaveError(err) + '). Continuei no caminho antigo, sem perder nada; quando as regras forem publicadas, feche e reabra o aplicativo.');
+    return;
+  }
+  if (!sharedSnap.exists()) {
+    /* Primeira abertura: carrega do legado (com pendência local por
+       cima), copia tudo pro compartilhado e passa a usar ele. */
+    useSharedData = false;
+    await loadCloudDataFromCurrentPath(user);
+    try {
+      useSharedData = true;
+      await migrateLegacyToShared(user);
+      dirtyMonths.clear(); deletedMonths.clear(); generalDataDirty = false;
+      persistPendingState(user.uid);
+      showSaveErrorBar('');
+    } catch (err) {
+      console.warn('Migração pro compartilhado falhou:', err);
+      useSharedData = false;
+      setRtDot('red', 'Sincronização em tempo real: erro (' + describeSaveError(err) + ')');
+      showSaveErrorBar('⚠️ Não consegui migrar pro tempo real agora (' + describeSaveError(err) + '). Seus dados continuam no caminho antigo, sem perda; tento de novo ao reabrir.');
+      return;
+    }
+  } else {
+    useSharedData = true;
+    if (!(sharedSnap.data() || {}).migratedFromLegacyAt) {
+      try { await mergeMissingLegacyMonths(user); }
+      catch (err) { console.warn('Mescla de meses do legado falhou:', err); }
+    }
+    await loadCloudDataFromCurrentPath(user);
+  }
+  startRealtimeSync(user);
+}
+
+async function loadCloudDataFromCurrentPath(user) {
   updateDriveRingStatus(isDriveTokenValid() ? 'yellow' : 'red', 'Carregando dados...');
   if (!firestore || !user) {
     syncMonthUI(db.lastActiveMonth || monthNow());
@@ -4660,7 +4855,7 @@ async function loadCloudData(user) {
   const pendingDb = hasPendingSync() ? readPendingBackupDb(user.uid) : null;
   let cloudDb = null;
   const cloudSnapshot = { months: new Map(), general: null };
-  const userDocRef = doc(firestore, 'contas_congregacao', user.uid);
+  const userDocRef = generalDocRef(user);
   try {
     const snap = await getDoc(userDocRef);
     if (currentUser && currentUser.uid !== user.uid) return;
@@ -4678,7 +4873,7 @@ async function loadCloudData(user) {
         for (const mk of allMonths) {
           if (/^\d{4}-\d{2}$/.test(mk)) {
             const payload = buildMonthPayload(mk, cloudDb);
-            await setDoc(doc(firestore, 'contas_congregacao', user.uid, 'anexos_por_mes', mk), payload);
+            await setDoc(monthDocRef(user.uid, mk), payload);
             cloudSnapshot.months.set(mk, normalizeCloudMonthPayload(mk, payload));
           }
         }
@@ -4698,7 +4893,7 @@ async function loadCloudData(user) {
           currentDocs: [],
           monthlyPrepDocs: []
         });
-        const monthsColRef = collection(firestore, 'contas_congregacao', user.uid, 'anexos_por_mes');
+        const monthsColRef = monthsCollectionRef(user);
         const monthsSnap = await getDocs(monthsColRef);
         const loadedTxs = [];
         const loadedCurrentDocs = [];
@@ -4737,7 +4932,7 @@ async function loadCloudData(user) {
       cloudSnapshot.general = buildGeneralPayload(cloudDb);
       const activeM = cloudDb.lastActiveMonth || monthNow();
       const payload = buildMonthPayload(activeM, cloudDb);
-      await setDoc(doc(firestore, 'contas_congregacao', user.uid, 'anexos_por_mes', activeM), payload);
+      await setDoc(monthDocRef(user.uid, activeM), payload);
       cloudSnapshot.months.set(activeM, normalizeCloudMonthPayload(activeM, payload));
     }
     if (currentUser && currentUser.uid !== user.uid) return;
@@ -4819,7 +5014,7 @@ async function save(targetMonths = null) {
     const hasAnyItem = monthPayload.transactions.length > 0 || monthPayload.currentDocs.length > 0 || monthPayload.monthlyPrepDocs.length > 0 || Object.keys(monthPayload.monthlyPrintedItems || {}).length > 0;
     const deletingMonth = !hasAnyItem && deletedMonths.has(mk);
     try {
-      const mDocRef = doc(firestore, 'contas_congregacao', currentUser.uid, 'anexos_por_mes', mk);
+      const mDocRef = monthDocRef(currentUser.uid, mk);
       if (deletingMonth) {
         await deleteDoc(mDocRef);
       } else {
@@ -4848,7 +5043,7 @@ async function save(targetMonths = null) {
 
   const generalSignature = generalPayloadSignature(buildGeneralPayload());
   try {
-    const userDocRef = doc(firestore, 'contas_congregacao', currentUser.uid);
+    const userDocRef = generalDocRef(currentUser);
     const generalPayload = sanitizeForFirestore({
       email: currentUser.email || '',
       displayName: currentUser.displayName || '',
@@ -4912,7 +5107,7 @@ async function flushPendingSync(user, cloudSnapshot = null) {
       if (cloudSnapshot) {
         cloudPayload = cloudSnapshot.months.get(mk) || null;
       } else {
-        const snap = await getDoc(doc(firestore, 'contas_congregacao', user.uid, 'anexos_por_mes', mk));
+        const snap = await getDoc(monthDocRef(user.uid, mk));
         cloudPayload = snap.exists() ? normalizeCloudMonthPayload(mk, snap.data() || {}) : null;
       }
       if (cloudPayload && monthPayloadSignature(cloudPayload) === monthSignature) {
@@ -4923,7 +5118,7 @@ async function flushPendingSync(user, cloudSnapshot = null) {
         persistPendingState(user.uid);
         continue;
       }
-      const mDocRef = doc(firestore, 'contas_congregacao', user.uid, 'anexos_por_mes', mk);
+      const mDocRef = monthDocRef(user.uid, mk);
       if (deletingMonth) {
         if (cloudPayload) await deleteDoc(mDocRef);
       } else {
@@ -4958,7 +5153,7 @@ async function flushPendingSync(user, cloudSnapshot = null) {
       if (cloudSnapshot) {
         cloudGeneral = cloudSnapshot.general;
       } else {
-        const snap = await getDoc(doc(firestore, 'contas_congregacao', user.uid));
+        const snap = await getDoc(generalDocRef(user));
         cloudGeneral = snap.exists() ? (snap.data()?.general || {}) : null;
       }
       if (cloudGeneral && generalPayloadSignature(cloudGeneral) === generalSignature) {
@@ -4977,7 +5172,7 @@ async function flushPendingSync(user, cloudSnapshot = null) {
         if (serializedGeneralSize > 950000) {
           failures.push('dados gerais perto do limite de 1 MB do banco');
         } else {
-          await setDocWithRetry(doc(firestore, 'contas_congregacao', user.uid), generalPayload, { merge: true });
+          await setDocWithRetry(generalDocRef(user), generalPayload, { merge: true });
           savedSomething = true;
           if (generalPayloadSignature(buildGeneralPayload()) === generalSignature) {
             generalDataDirty = false;
@@ -5120,6 +5315,7 @@ if (!isFirebaseConfigured) {
         bootCacheActive = false;
         bootCacheUid = user.uid;
         currentUser = user;
+        useSharedData = isContasTeamUser(user);
         dbOwnerUid = user.uid;
         saveBootCache(user);
         provider.setCustomParameters({ login_hint: user.email || '' });
@@ -5164,6 +5360,8 @@ if (!isFirebaseConfigured) {
         syncReconnectBar();
         syncDriveInBackground({ forceReorganize: false });
       } else {
+        stopRealtimeSync();
+        setRtDot('gray', 'Sincronização em tempo real: desligada');
         const prevUid = currentUser?.uid || null;
         const cacheUid = prevUid || (explicitLogout ? bootCacheUid : null);
         currentUser = null;
