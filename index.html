@@ -4840,13 +4840,43 @@ async function mergeMissingLegacyMonths(user) {
   const sharedSnap = await getDocs(monthsCollectionRef(user));
   const sharedByMonth = new Map();
   sharedSnap.forEach(d => sharedByMonth.set(d.id, d.data() || {}));
-  const legacySnap = await getDocs(
-    collection(firestore, 'contas_congregacao', user.uid, 'anexos_por_mes'));
+  /* A regra antiga pode permitir ler documento conhecido mas negar
+     LISTAR a coleção legada (foi o permission-denied de 25/12/2026
+     às 15:34 no celular do Renato). Se listar falhar, lê mês a mês
+     com getDoc, só dos meses que faltam no compartilhado. */
+  let legacyDocs = [];
+  try {
+    const legacySnap = await getDocs(
+      collection(firestore, 'contas_congregacao', user.uid, 'anexos_por_mes'));
+    legacyDocs = legacySnap.docs.map(d => ({ id: d.id, data: d.data() || {} }));
+  } catch (listErr) {
+    console.warn('Listar meses do legado negado, lendo mês a mês:', listErr);
+    const now = new Date();
+    let firstErr = null;
+    for (let i = 36; i >= -1; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const mk = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+      if (sharedByMonth.has(mk)) {
+        const sp = normalizeCloudMonthPayload(mk, sharedByMonth.get(mk));
+        if (sp.transactions.length || sp.currentDocs.length || sp.monthlyPrepDocs.length
+          || Object.keys(sp.monthlyPrintedItems || {}).length) continue;
+      }
+      try {
+        const snap = await getDoc(
+          doc(firestore, 'contas_congregacao', user.uid, 'anexos_por_mes', mk));
+        if (snap.exists()) legacyDocs.push({ id: mk, data: snap.data() || {} });
+      } catch (err) { if (!firstErr) firstErr = err; }
+    }
+    if (!legacyDocs.length && firstErr) {
+      throw new Error('ler os meses antigos um a um também foi negado ('
+        + describeSaveError(firstErr) + ')');
+    }
+  }
   const tooBig = [];
-  for (const legacyDoc of legacySnap.docs) {
+  for (const legacyDoc of legacyDocs) {
     const mk = legacyDoc.id;
     if (!/^\d{4}-\d{2}$/.test(mk)) continue;
-    const legacyPayload = normalizeCloudMonthPayload(mk, legacyDoc.data() || {});
+    const legacyPayload = normalizeCloudMonthPayload(mk, legacyDoc.data || {});
     const hasAny = legacyPayload.transactions.length || legacyPayload.currentDocs.length
       || legacyPayload.monthlyPrepDocs.length
       || Object.keys(legacyPayload.monthlyPrintedItems || {}).length;
@@ -4902,8 +4932,35 @@ async function mergeMissingLegacyMonths(user) {
         general: rescued
       }), { merge: true });
     }
+    /* Formato bem antigo: banco inteiro dentro de payload no
+       documento raiz do legado. Mês que falta no compartilhado e
+       existe nesse payload também volta, sem duplicar. */
+    if (legacyData.payload) {
+      const legacyDb = normalizeDb(legacyData.payload);
+      const payloadMonths = new Set([
+        ...(legacyDb.transactions || []).map(tx => getMonthKeyFromTx(tx, legacyDb)),
+        ...(legacyDb.currentDocs || []).map(d => getMonthKeyFromDoc(d, legacyDb)),
+        ...(legacyDb.monthlyPrepDocs || []).map(d => d.month)
+      ]);
+      for (const mk of payloadMonths) {
+        if (!/^\d{4}-\d{2}$/.test(mk || '')) continue;
+        if (sharedByMonth.has(mk)) {
+          const sp = normalizeCloudMonthPayload(mk, sharedByMonth.get(mk));
+          if (sp.transactions.length || sp.currentDocs.length || sp.monthlyPrepDocs.length
+            || Object.keys(sp.monthlyPrintedItems || {}).length) continue;
+        }
+        let payload = sanitizeForFirestore(buildMonthPayload(mk, legacyDb));
+        if (monthPayloadBytes(payload) > 950000) {
+          payload = sanitizeForFirestore(stripEmbeddedPhotosWithDriveCopy(payload));
+        }
+        if (monthPayloadBytes(payload) > 950000) { tooBig.push(mk); continue; }
+        await setDocWithRetry(monthDocRef(user.uid, mk), payload);
+        sharedByMonth.set(mk, payload);
+      }
+    }
   } catch (err) {
     console.warn('Resgate dos dados gerais do legado falhou:', err);
+    if (!legacyDocs.length) throw err;
   }
   if (tooBig.length) {
     throw new Error(`mês ${tooBig.join(', ')} perto do limite de 1 MB do banco mesmo sem foto embutida duplicada no Drive — os dados continuam guardados no caminho antigo`);
