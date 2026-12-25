@@ -4767,6 +4767,24 @@ async function ensureMonthLoaded(monthKey) {
 }
 
 
+/* Foto embutida em base64 só sai quando a mesma foto já está no
+   Drive (photoDriveId/driveFileId): o anexo continua acessível pelo
+   Drive e o documento do mês cabe no limite de 1 MB do banco. */
+function stripEmbeddedPhotosWithDriveCopy(value) {
+  if (Array.isArray(value)) return value.map(stripEmbeddedPhotosWithDriveCopy);
+  if (!value || typeof value !== 'object') return value;
+  const hasDriveCopy = Boolean(value.photoDriveId || value.driveFileId);
+  const out = {};
+  Object.entries(value).forEach(([k, v]) => {
+    if (hasDriveCopy && typeof v === 'string' && v.startsWith('data:') && v.length > 1000) return;
+    out[k] = stripEmbeddedPhotosWithDriveCopy(v);
+  });
+  return out;
+}
+function monthPayloadBytes(payload) {
+  return new TextEncoder().encode(JSON.stringify(payload)).length;
+}
+
 /* Migração legado -> compartilhado: copia geral + todos os meses do
    db em memória (já com pendência local por cima) pro caminho novo.
    O legado NÃO é apagado nem alterado aqui: fica como backup. */
@@ -4787,8 +4805,16 @@ async function migrateLegacyToShared(user) {
       ? mergeMonthPayloads(mk, existingSnap.data() || {}, buildMonthPayload(mk, db))
       : normalizeCloudMonthPayload(mk, buildMonthPayload(mk, db));
     applyMonthSlice(db, mk, merged);
-    const payload = sanitizeForFirestore({ ...merged, updatedAt: new Date().toISOString() });
-    if (new TextEncoder().encode(JSON.stringify(payload)).length > 950000) continue;
+    let payload = sanitizeForFirestore({ ...merged, updatedAt: new Date().toISOString() });
+    if (monthPayloadBytes(payload) > 950000) {
+      payload = sanitizeForFirestore(stripEmbeddedPhotosWithDriveCopy(payload));
+    }
+    /* Mês grande demais NUNCA é pulado em silêncio (foi assim que
+       novembro sumiu da tela em 25/12/2026): falha visível e a
+       migração não é marcada como concluída. */
+    if (monthPayloadBytes(payload) > 950000) {
+      throw new Error(`mês ${mk} perto do limite de 1 MB do banco mesmo sem foto embutida duplicada no Drive`);
+    }
     await setDocWithRetry(monthDocRef(user.uid, mk), payload);
   }
   await setDocWithRetry(generalDocRef(user), sanitizeForFirestore({
@@ -4801,15 +4827,22 @@ async function migrateLegacyToShared(user) {
   }), { merge: true });
 }
 
-/* Meses que só existem no legado (ex.: lançamento feito num aparelho
-   antes da migração) entram no compartilhado sem duplicar: mês que
-   já existe no compartilhado não é tocado. */
+/* Resgate do legado (25/12/2026): novembro sumiu da tela depois da
+   migração — o mês não subiu pro compartilhado e a mescla antiga só
+   rodava uma vez. Agora, em toda abertura, mês que está AUSENTE ou
+   VAZIO no compartilhado mas tem dados no legado é copiado de volta,
+   sem duplicar e sem tocar em mês que já tem dados (lançamento
+   apagado depois da migração não ressuscita). Dados gerais vazios no
+   compartilhado (resoluções, documentos permanentes, saldos de
+   abertura zerados) também são resgatados do legado quando ele tem.
+   Nada é apagado nem sobrescrito: só entra o que falta. */
 async function mergeMissingLegacyMonths(user) {
   const sharedSnap = await getDocs(monthsCollectionRef(user));
   const sharedByMonth = new Map();
   sharedSnap.forEach(d => sharedByMonth.set(d.id, d.data() || {}));
   const legacySnap = await getDocs(
     collection(firestore, 'contas_congregacao', user.uid, 'anexos_por_mes'));
+  const tooBig = [];
   for (const legacyDoc of legacySnap.docs) {
     const mk = legacyDoc.id;
     if (!/^\d{4}-\d{2}$/.test(mk)) continue;
@@ -4818,19 +4851,63 @@ async function mergeMissingLegacyMonths(user) {
       || legacyPayload.monthlyPrepDocs.length
       || Object.keys(legacyPayload.monthlyPrintedItems || {}).length;
     if (!hasAny) continue;
-    /* Mês já no compartilhado: mescla o legado sem duplicar o mesmo
-       lançamento (data+destino+valor) nem apagar o que já subiu. */
-    const payload = sharedByMonth.has(mk)
-      ? mergeMonthPayloads(mk, sharedByMonth.get(mk), legacyPayload)
-      : legacyPayload;
-    if (sharedByMonth.has(mk)
-      && monthPayloadSignature(payload) === monthPayloadSignature(normalizeCloudMonthPayload(mk, sharedByMonth.get(mk)))) continue;
-    await setDocWithRetry(monthDocRef(user.uid, mk),
-      sanitizeForFirestore({ ...payload, updatedAt: new Date().toISOString() }));
+    if (sharedByMonth.has(mk)) {
+      const sharedPayload = normalizeCloudMonthPayload(mk, sharedByMonth.get(mk));
+      const sharedHasAny = sharedPayload.transactions.length || sharedPayload.currentDocs.length
+        || sharedPayload.monthlyPrepDocs.length
+        || Object.keys(sharedPayload.monthlyPrintedItems || {}).length;
+      if (sharedHasAny) continue;
+    }
+    let payload = sanitizeForFirestore({ ...legacyPayload, updatedAt: new Date().toISOString() });
+    if (monthPayloadBytes(payload) > 950000) {
+      payload = sanitizeForFirestore(stripEmbeddedPhotosWithDriveCopy(payload));
+    }
+    if (monthPayloadBytes(payload) > 950000) { tooBig.push(mk); continue; }
+    await setDocWithRetry(monthDocRef(user.uid, mk), payload);
   }
-  await setDocWithRetry(generalDocRef(user), {
-    migratedFromLegacyAt: new Date().toISOString()
-  }, { merge: true });
+  /* Dados gerais: só preenche o que está vazio/zerado aqui e existe
+     no legado (ex.: fundos mantidos em Betel = saldo de abertura). */
+  try {
+    const [sharedGeneralSnap, legacyGeneralSnap] = await Promise.all([
+      getDoc(generalDocRef(user)),
+      getDoc(doc(firestore, 'contas_congregacao', user.uid))
+    ]);
+    const sharedGeneral = (sharedGeneralSnap.exists() && (sharedGeneralSnap.data() || {}).general) || {};
+    const legacyData = legacyGeneralSnap.exists() ? (legacyGeneralSnap.data() || {}) : {};
+    const legacyGeneral = legacyData.general || legacyData.payload || {};
+    const rescued = { ...sharedGeneral };
+    let changed = false;
+    ['permanentDocs', 'resolutions', 'plannedExpenses', 'expenseTemplates'].forEach(field => {
+      if ((!Array.isArray(rescued[field]) || !rescued[field].length)
+        && Array.isArray(legacyGeneral[field]) && legacyGeneral[field].length) {
+        rescued[field] = legacyGeneral[field];
+        changed = true;
+      }
+    });
+    if (!Number(rescued.congregationOpeningBalance || 0)
+      && !Number(rescued.betelOpeningBalance || 0)
+      && (Number(legacyGeneral.congregationOpeningBalance || 0)
+        || Number(legacyGeneral.betelOpeningBalance || 0))) {
+      rescued.congregationOpeningBalance = Number(legacyGeneral.congregationOpeningBalance || 0);
+      rescued.betelOpeningBalance = Number(legacyGeneral.betelOpeningBalance || 0);
+      if (legacyGeneral.openingMonth) rescued.openingMonth = legacyGeneral.openingMonth;
+      changed = true;
+    }
+    if (changed) {
+      await setDocWithRetry(generalDocRef(user), sanitizeForFirestore({
+        email: user.email || '',
+        displayName: user.displayName || '',
+        updatedAt: new Date().toISOString(),
+        updatedBy: user.email || '',
+        general: rescued
+      }), { merge: true });
+    }
+  } catch (err) {
+    console.warn('Resgate dos dados gerais do legado falhou:', err);
+  }
+  if (tooBig.length) {
+    throw new Error(`mês ${tooBig.join(', ')} perto do limite de 1 MB do banco mesmo sem foto embutida duplicada no Drive — os dados continuam guardados no caminho antigo`);
+  }
 }
 
 let rtConnectTimer = null;
@@ -4938,12 +5015,12 @@ async function loadCloudData(user) {
     }
   } else {
     useSharedData = true;
-    if (!(sharedSnap.data() || {}).migratedFromLegacyAt) {
-      try { await mergeMissingLegacyMonths(user); }
-      catch (err) {
-        console.warn('Mescla de meses do legado falhou:', err);
-        showSaveErrorBar('⚠️ Mescla dos dados antigos falhou (' + describeSaveError(err) + '); tento de novo ao reabrir, sem perder nada.');
-      }
+    /* Resgate em toda abertura (não só na primeira): mês ausente/vazio
+       aqui mas com dados no legado volta; mês com dados não é tocado. */
+    try { await mergeMissingLegacyMonths(user); }
+    catch (err) {
+      console.warn('Resgate de meses do legado falhou:', err);
+      showSaveErrorBar('⚠️ Resgate dos dados antigos falhou (' + describeSaveError(err) + '); tento de novo ao reabrir, sem perder nada.');
     }
     await loadCloudDataFromCurrentPath(user);
   }
